@@ -12,6 +12,7 @@
 import {MM} from '../lib.mjs'
 import {rng, range, add, mul, ringsMesh, tube, importMesh, merge, boxMesh, loft, stone, xform, bounds, touchAllOverlaps, meshVolume} from './mesh.mjs'
 import {restsOn, probe, finishProbes} from '../castle/kit.mjs'
+import {heap} from './heap.mjs'
 
 const LX = 9.5, LZ = 5.5, T = 0.75, WH = 1.9, PITCH = 50 * Math.PI / 180, TH = 0.35, EAVE = 0.30
 const HX = LX / 2, HZ = LZ / 2, IX = HX - T, IZ = HZ - T
@@ -108,47 +109,47 @@ export function buildCottage(b, {ruin = null} = {}) {
         const span = range(r, 2.0, 4.0), xc = range(r, 0.2, 1.6), low = range(r, 0.4, 1.0)
         for (let x = xc - span / 2; x < xc + span / 2 - 1e-6;) {
             const L = range(r, 0.3, 0.6), x1 = Math.min(xc + span / 2, x + L), f = 1 - Math.abs((x + x1) / 2 - xc) / (span / 2), y = Math.max(low, WH - Math.round(f * (WH - low) / COURSE) * COURSE)
-            cutters.push({min: [x, y, -HZ - 0.002], max: [x1, WH + 0.002, -IZ + 0.002], wall: 'wall-back'}); x = x1
+            cutters.push({min: [x, y, -HZ - 0.002], max: [x1, WH + 0.002, -IZ + 0.002], wall: 'wall-back', g: 'back'}); x = x1
         }
         // (2) the front-right corner lost: the front wall's end and the gable's corner stepped down to 1.0 m
-        for (let k = 0; k < 4; k++) cutters.push({min: [IX - 0.9 + k * 0.3, 1.0 + k * COURSE * 0.5, IZ - 0.002], max: [IX + 0.002, WH + 0.002, HZ + 0.002], wall: 'wall-front'})
-        for (let k = 0; k < 4; k++) cutters.push({min: [IX - 0.002, 1.0 + k * COURSE, HZ - 1.2 + k * 0.3], max: [HX + 0.002, WH + 0.2 + k * 0.6, HZ + 0.002], wall: 'wall-gable-r'})
+        for (let k = 0; k < 4; k++) cutters.push({min: [IX - 0.9 + k * 0.3, 1.0 + k * COURSE * 0.5, IZ - 0.002], max: [IX + 0.002, WH + 0.002, HZ + 0.002], wall: 'wall-front', g: 'corner'})
+        for (let k = 0; k < 4; k++) cutters.push({min: [IX - 0.002, 1.0 + k * COURSE, HZ - 1.2 + k * 0.3], max: [HX + 0.002, WH + 0.2 + k * 0.6, HZ + 0.002], wall: 'wall-gable-r', g: 'corner'})
         // (3) the lintels gone: over each window a V of the wall fallen (stepped), to the wallhead
         for (const o of ops) if (o.name !== 'door') for (let k = 0; k < 3; k++) {
             const zz = o.z > 0 ? [IZ - 0.002, HZ + 0.002] : [-HZ - 0.002, -IZ + 0.002], hw = o.w / 2 + 0.05 + k * 0.15
-            cutters.push({min: [o.x - hw, o.y1 - 0.002 + k * COURSE * 0 + (k ? 0.1 * k : 0), zz[0]], max: [o.x + hw, WH + 0.002, zz[1]], wall: o.z > 0 ? 'wall-front' : 'wall-back', v: true})
+            cutters.push({min: [o.x - hw, o.y1 - 0.002 + k * COURSE * 0 + (k ? 0.1 * k : 0), zz[0]], max: [o.x + hw, WH + 0.002, zz[1]], wall: o.z > 0 ? 'wall-front' : 'wall-back', v: true, g: o.name})
         }
-        // the volume they take out (boxes against the walls' boxes: the overlaps of the cutters taken once)
+        // the volume they take out, per break (sampled on a 5 cm grid against the walls' boxes: the cutters overlap)
         const wallBox = {'wall-front': [[-IX, 0, IZ], [IX, WH, HZ]], 'wall-back': [[-IX, 0, -HZ], [IX, WH, -IZ]], 'wall-gable-r': [[IX, 0, -HZ], [HX, WH, HZ]]}
-        // (sampled on a 5 cm grid: the cutters overlap each other)
-        for (const [w, [mn, mx]] of Object.entries(wallBox)) { let n = 0; const st = 0.05
-            for (let x = mn[0] + st / 2; x < mx[0]; x += st) for (let y = mn[1] + st / 2; y < mx[1]; y += st) for (let z = mn[2] + st / 2; z < mx[2]; z += st)
-                if (cutters.some(c => c.wall === w && x > c.min[0] && x < c.max[0] && y > c.min[1] && y < c.max[1] && z > c.min[2] && z < c.max[2]) && !ops.some(o => Math.abs(x - o.x) < o.w / 2 && y > o.y0 && y < o.y1 && Math.sign(z) === o.z)) n++
-            removed.v += n * st ** 3 }
-        // rubble: that volume x 1.3 as stones (about 0.5 x 0.3 x 0.4 m: 0.045 m³ each), heaped at 35° in layers by the breaks
-        const target = removed.v * 1.3, layerH = 0.30, piles = [{x: xc, z: -HZ - 1.3, sz: -1, w: span}, {x: xc, z: -IZ + 1.3, sz: 1, w: span}, {x: IX - 0.4, z: HZ + 1.3, sz: 1, w: 1.4}]
-        let vol = 0, k = 0
-        const stones = []
-        for (let layer = 0; vol < target && layer < 6; layer++) for (const p of piles) {
-            const shrink = layer * layerH / Math.tan(35 * Math.PI / 180), w = p.w + 1.2 - 2 * shrink, d = 2.4 - 2 * shrink
-            if (w < 0.5 || d < 0.45) continue
-            for (let ix = 0; ix * 0.55 < w - 0.5 && vol < target; ix++) for (let iz = 0; iz * 0.45 < d - 0.4 && vol < target; iz++) {
-                const sx = range(r, 0.42, 0.5), sy = layerH, sz2 = range(r, 0.34, 0.4)
-                // LOD 0 the dressed stone; LOD 1 and 2 a block on flat beds of the same volume (an octagon, a hexagon in plan)
-                const vRef = meshVolume(stone(700 + k, [sx, sy / 0.97, sz2], {seg: 6}))
-                const st = lod === 0 ? stone(700 + k, [sx, sy / 0.97, sz2], {seg: 8}) : (() => {
-                    const n = [8, 8, 6][lod], area = vRef / sy, a0 = n / 2 * Math.sin(2 * Math.PI / n) * (sx / 2) * (sz2 / 2), q = Math.sqrt(area / a0)
-                    const ring = y => Array.from({length: n}, (_, j) => [q * sx / 2 * Math.cos(2 * Math.PI * j / n), y, q * sz2 / 2 * Math.sin(2 * Math.PI * j / n)])
-                    return ringsMesh([ring(-sy / 2), ring(sy / 2)])
-                })(), bb = bounds(st)
-                const base = p.sz > 0 && p.z < 0 ? 0.05 : 0 // (the pile inside lies on the flags)
-                const c = [p.x - w / 2 + 0.25 + ix * 0.55 + (layer % 2) * 0.1, base + layer * layerH - bb.min[1], p.z - d / 2 + 0.2 + iz * 0.45]
-                if (P.fault === 'stone-float' && k === 100) c[1] += 0.01 // the planted fault: one stone 10 mm off the one under it
-                xform(st, {move: c})
-                const name = part(`rubble-${k}`, 'stone', st, {smooth: 50})
-                stones.push({name, layer, c, base}); vol += vRef; k++ // (counted at one resolution: the same stones at every level)
-            }
+        const byG = {}
+        for (const [w, [mn, mx]] of Object.entries(wallBox)) { const st = 0.05
+            for (let x = mn[0] + st / 2; x < mx[0]; x += st) for (let y = mn[1] + st / 2; y < mx[1]; y += st) for (let z = mn[2] + st / 2; z < mx[2]; z += st) {
+                const c = cutters.find(c => c.wall === w && x > c.min[0] && x < c.max[0] && y > c.min[1] && y < c.max[1] && z > c.min[2] && z < c.max[2])
+                if (c && !ops.some(o => Math.abs(x - o.x) < o.w / 2 && y > o.y0 && y < o.y1 && Math.sign(z) === o.z)) byG[c.g] = (byG[c.g] ?? 0) + st ** 3
+            } }
+        removed.v = Object.values(byG).reduce((s, v) => s + v, 0)
+        // rubble: that volume x 1.3 (bulking) as stones, each dropped at the foot of its break until it lies on the ground, the
+        // floor or the stones under it, rolling on where it would lie steeper than 35° (dwellings/heap.mjs): a heap at the
+        // wall's foot, inside and out, with stray stones thrown further
+        const target = removed.v * 1.3
+        const lin = (a, c) => t => a + (c - a) * t
+        const bx = lin(xc - span / 2, xc + span / 2), sources = [
+            {g: 'back', share: 0.55, inside: false, at: (t, d) => [bx(t), -HZ - d]}, {g: 'back', share: 0.45, inside: true, at: (t, d) => [bx(t), -IZ + d], spread: 1.6},
+            {g: 'corner', share: 0.6, inside: false, at: (t, d) => [lin(IX - 0.9, HX)(t), HZ + d]}, {g: 'corner', share: 0.4, inside: false, at: (t, d) => [HX + d, lin(HZ - 1.2, HZ)(t)]},
+            ...ops.filter(o => o.name !== 'door').flatMap(o => { const wx = lin(o.x - o.w / 2 - 0.35, o.x + o.w / 2 + 0.35)
+                return [{g: o.name, share: 0.5, inside: false, at: (t, d) => [wx(t), o.z * (HZ + d)]}, {g: o.name, share: 0.5, inside: true, at: (t, d) => [wx(t), o.z * (IZ - d)], spread: 1.2}] })]
+        for (const q of sources) q.volume = (byG[q.g] ?? 0) * 1.3 * q.share
+        // the couples that fall in (collapsed-roof, burnt) lie on the floor along these lines: no stone lies over them, in any variant
+        const coupleLines = coupleXs.filter(x => !(Math.abs(x - xc) < span / 2 + 0.2 || x > IX - 1.0))
+        const ground = (x, z) => {
+            if (Math.abs(x) < IX - 0.003 && Math.abs(z) < IZ - 0.003) return coupleLines.some(cx => Math.abs(x - cx) < 0.07) ? null : {y: 0.05, on: 'floor'}
+            if (Math.abs(x) <= HX && Math.abs(z) <= HZ) return null // the walls
+            return {y: 0, on: 'ground'}
         }
+        const heaped = heap({seed: (P.seed ?? 31) * 7 + 3, region: [-HX - 3, HX + 3, -HZ - 3, HZ + 3], ground, sources: sources.filter(q => q.volume > 0), lod, fault: P.fault === 'stone-float'})
+        const stones = heaped.map((h, k) => ({name: part(`rubble-${k}`, 'stone', h.m, {smooth: 50}), on: h.on}))
+        stones.forEach(s => { if (typeof s.on === 'number') s.on = stones[s.on].name })
+        let vol = heaped.reduce((s, h) => s + h.volume, 0); void vol
         b._rubble = {stones, target, removed: removed.v}
         // (4) the couples: two stubs in the wallhead (roofless), or fallen in, turned about their foot on the back wallhead
         if (ruin === 'roofless') for (const [k, x] of [-2.5, 1.5].entries()) part(`stub-${k}`, 'wood-raw', boxMesh([x - 0.04, WH, IZ + 0.2], [x + 0.04, WH + 0.25, IZ + 0.32]))
@@ -202,9 +203,9 @@ export function buildCottage(b, {ruin = null} = {}) {
             return {got: `${v.toFixed(2)} m³ of stones; ${R2.removed.toFixed(2)} m³ taken out (sampled on a 5 cm grid) x 1.3 = ${R2.target.toFixed(2)}`, want: '±10%', ok: Math.abs(v - R2.target) <= 0.1 * R2.target}
         })
         for (const s of R2.stones) {
-            if (s.layer === 0 && s.base) { b.touches(s.name, 'floor', 'on the flags'); restsOn(b, s.name, 'floor') }
-            else if (s.layer === 0) b.landmark(`${s.name} on the ground`, s.name, 'min', 'y', 0, 0.1 * MM)
-            else { const below = R2.stones.filter(q => q.layer === s.layer - 1).sort((p, q) => Math.hypot(p.c[0] - s.c[0], p.c[2] - s.c[2]) - Math.hypot(q.c[0] - s.c[0], q.c[2] - s.c[2]))[0]; if (below) restsOn(b, s.name, below.name, [0, -1, 0], 2 * MM) }
+            if (s.on === 'floor') { b.touches(s.name, 'floor', 'on the flags'); restsOn(b, s.name, 'floor', [0, -1, 0], 2 * MM) }
+            else if (s.on === 'ground') b.landmark(`${s.name} on the ground`, s.name, 'min', 'y', 0, 0.1 * MM)
+            else restsOn(b, s.name, s.on, [0, -1, 0], 2 * MM)
         }
         b.verify('no broken edge is a single plane: the broken rear top steps at least every 0.6 m', [], () => {
             const xs = cutters.filter(c => c.wall === 'wall-back' && !c.v).map(c => c.max[0] - c.min[0])

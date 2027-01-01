@@ -16,7 +16,7 @@ import {MM} from '../lib.mjs'
 import {rng, range, add, sub, mul, norm, len, lerp, ringsMesh, tube, importMesh, merge, bounds, boxMesh, sheet} from '../dwellings/mesh.mjs'
 import {restsOn, probe, finishProbes} from '../castle/kit.mjs'
 
-export const meta = {id: 'round-hut', label: 'Round hut (earth wall, thatched cone)', originPart: 'thatch', // the roof's cone, on the round plan's axis (the wall is cut by the door) colors: {thatch: '#a68b5b'},
+export const meta = {id: 'round-hut', label: 'Round hut (earth wall, thatched cone)', originPart: 'thatch', colors: {thatch: '#a68b5b'}, // origin: the roof's cone, on the round plan's axis (the wall is cut by the door)
     variants: {wattle: {params: {type: 'wattle', slotColors: {thatch: '#b59a62'}}},
         ...(process.env.DW_FAULT ? {fault: {params: {fault: process.env.DW_FAULT}}} : {})},
     poses: [{label: 'door open', params: {door: 95}}]}

@@ -1,0 +1,91 @@
+{
+  "name": "threepipe rustic and traditional dwellings (set 11)",
+  "tag": "dwellings",
+  "note": "Rustic and traditional dwellings at true size, each built the way the real one is built: a round-log cabin with scribed saddle notches, a Mongolian ger (lattice walls, 81 roof poles, felt and canvas), a Plains tipi, a snow-block igloo on a catenary, a cone-on-cylinder hut and an Iron Age roundhouse, a highland stilt house, a treehouse bolted to its host tree, a Highland rubble cottage and its ruin, and a survival lean-to. Sized from ethnography, heritage bodies' surveys and building manuals (USDA Misc. Pub. 579, NPS Preservation Brief 26, Ganbat & Yildirim 2019, the Laubin tipi pattern, Handy 1973 and Boas 1888, FAO 2011, Butser Ancient Farm, Bello 1965, HES Case Study 22, FM 21-76, OSHA 1910.23, IRC R312). Each GLB is one level of detail: one mesh per material slot, moving parts (doors, the igloo's door block) as child nodes at their pivots.",
+  "gallery": "dwellings-set-sheet.png",
+  "assets": {
+    "log-cabin": {
+      "name": "log_cabin",
+      "label": "Log cabin (round logs, saddle notches)",
+      "doc": "A western single-pen cabin of round peeled logs, 14 x 16 ft inside (NPS, Palmer-Epard cabin), logs 0.27 to 0.31 m with taper and bow, saddle notches scribed from the underside of the upper log only and crowns running 0.6 m past the corners (USDA Misc. Pub. 579; USFS Dovetails and Broadaxes). Sloped clay-lime daub bands between the logs, sill logs on flat stone piers, pole joists and a plank floor, a one-third-pitch purlin roof of hand-split shakes with 18 in eaves, the door in the gable end under a porch on two corner posts (NPS Preservation Brief 26), a four-light window in each side wall, a stove pipe. Origin on the ground at the centre of the inside; the porch runs on in front (+z). The door turns 0 to 100 degrees.",
+      "tags": ["category:building", "setting:forest", "setting:alpine", "era:19th-century", "material:wood", "material:stone", "palette:warm"]
+    },
+    "yurt": {
+      "name": "mongol_ger",
+      "label": "Yurt (Mongolian ger, five walls)",
+      "doc": "The standard five-wall Mongolian ger, 5.80 m across, walls 1.50 m, 2.30 m to the crown (Ganbat & Yildirim 2019). Five lattice walls of two lath layers pinned at every crossing (heads 0.227 m apart), 81 roof poles from the lattice heads and the door frame to a 1.24 m crown on two 2.27 m pillars, a painted 1.05 x 1.34 m double door (Bogd Khaan Palace Museum ger), felt under white canvas sagging between the poles, three girth ropes pressing the wall in, and the 1.40 m felt crown cover folded back and lying on the roof. The summer ger: the wall felt raised 0.35 m so the lattice shows at the foot. Origin on the ground on the round plan's axis; the door faces +z and its leaves turn out 0 to 100 degrees.",
+      "tags": ["category:building", "setting:rural", "era:19th-century", "material:fabric", "material:wood", "palette:white"],
+      "variants": {
+        "skirt-down": {"name": "mongol_ger_winter", "label": "Yurt, winter (felt to the ground)", "doc": "The same ger with its wall felt down to the ground, as in winter.", "tags": ["category:building", "setting:rural", "setting:polar", "era:19th-century", "material:fabric", "material:wood", "palette:white"]},
+        "frame": {"name": "mongol_ger_frame", "label": "Yurt frame (no cover)", "doc": "The bare frame of the ger as it stands while being built: lattice walls, door frame, 81 roof poles, crown and pillars.", "tags": ["category:structure", "setting:rural", "era:19th-century", "material:wood", "palette:warm"]}
+      }
+    },
+    "tipi": {
+      "name": "tipi",
+      "label": "Tipi (Plains, 18 ft 6 in)",
+      "doc": "A Plains tipi 5.64 m across on a three-pole base (Sioux, Cheyenne), 17 lodgepole poles converging at the tie and fanning out above the cover, the back steeper than the front, a canvas cover cut from a 19 ft 3 in semicircle (the Laubin pattern, Mother Earth News 1970) showing each pole as a ridge, smoke flaps on their own poles, lacing pins 7 in apart up the front, an oval door with its cover, pegged 0.10 m above the ground (Encyclopedia of the Great Plains). Origin on the ground on the plan's centre; the door faces +z.",
+      "tags": ["category:building", "setting:rural", "era:19th-century", "material:fabric", "material:wood", "palette:warm"],
+      "variants": {
+        "hide": {"name": "tipi_hide", "label": "Tipi, buffalo hide (15 ft 6 in)", "doc": "A smaller tipi, 4.72 m across, its cover of 14 buffalo hides with raised seams.", "tags": ["category:building", "setting:rural", "era:19th-century", "material:wood", "palette:warm"]},
+        "four-pole": {"name": "tipi_four_pole", "label": "Tipi, four-pole base (Crow, Blackfoot)", "doc": "The tipi on a four-pole base, its poles standing 1.0 m higher above the cover, as the Crow built them.", "tags": ["category:building", "setting:rural", "era:19th-century", "material:fabric", "material:wood", "palette:warm"]}
+      }
+    },
+    "igloo": {
+      "name": "igloo",
+      "label": "Igloo (snow blocks)",
+      "doc": "A snow-block igloo for an overnight camp, 2.50 m across and 1.50 m high (h/d 0.6), its outline a catenoid of revolution, not a hemisphere (Handy 1973, Arctic 26(4)). Blocks about 1.0 x 0.6 x 0.18 m laid in one rising spiral, the first ring cut down to a thread of it, each block leaning on the last, the joints cut down into shallow V grooves, a key block at the top (Boas 1888), a low arched door closed by a snow block that slides out 0.7 m, a vent near the top. Origin on the ground on the dome's axis; the door faces +z.",
+      "tags": ["category:building", "setting:polar", "era:19th-century", "palette:white"]
+    },
+    "round-hut": {
+      "name": "round_hut",
+      "label": "Round hut (earth wall, thatched cone)",
+      "doc": "A southern African cone-on-cylinder hut: an earth wall 0.25 m thick and 1.80 m high on a ring of posts about 600 mm apart, plastered, 5.0 m across inside (Frescura), under a conical grass thatch at 45 degrees, 0.18 m thick with low eaves and a bound cap (FAO 2011, Rural structures in the tropics), rafters on a wall plate and ring purlins, a plank door. Origin on the ground on the plan's axis; the door faces +z and turns in 0 to 100 degrees.",
+      "tags": ["category:building", "setting:savanna", "setting:rural", "era:19th-century", "material:plaster", "material:wood", "palette:warm"],
+      "variants": {
+        "wattle": {"name": "iron_age_roundhouse", "label": "Iron Age roundhouse (wattle and daub)", "doc": "The Iron Age roundhouse as reconstructed at Butser Ancient Farm: a 1.5 m wall of hazel wattle woven between posts and daubed, 6.0 m across, four main rafters into the fork of a central pole at 4.50 m, a ring beam, wheat-straw thatch at 45 degrees, a 1.5 m door.", "tags": ["category:building", "setting:rural", "era:ancient", "material:plaster", "material:wood", "palette:warm"]}
+      }
+    },
+    "stilt-house": {
+      "name": "stilt_house",
+      "label": "Stilt house (highland, pyramidal thatch)",
+      "doc": "A one-room highland house of the Cordillera raised on four posts 1.52 m high with wooden rat-guard discs, two girders and three joists under a 4.0 x 4.0 m floor, hardwood board walls flaring out above a chest-high beam, a high pyramidal grass thatch whose eaves come down to 1.22 m from the ground, a smoke hood over the door, a sliding door and a detachable pole ladder (Bello 1965, Asian Studies 3(1); UNIDO). Origin on the ground at the centre of the plan; the door faces +z and slides 0.6 m.",
+      "tags": ["category:building", "setting:forest", "era:19th-century", "material:wood", "palette:warm"]
+    },
+    "treehouse": {
+      "name": "treehouse",
+      "label": "Treehouse (play hut in a host tree)",
+      "doc": "A backyard play hut on a platform in a bare broadleaf host tree (trunk 0.60 m at 1.3 m, flaring to 1.0 m, forking at 3.2 m into three limbs reaching 6.0 m). The platform's doubled 2x10 beams sit in floating steel brackets on two treehouse attachment bolts (1.25 in perch, 3 in collar sunk 1 in into the trunk) at the back and on 4x4 posts with knee braces at the front; 2x8 joists at 16 in, 2x6 decking with 6 mm gaps, the deck top at 2.40 m. A 36 in guard of 2x2 balusters no 4 in sphere passes (IRC R312), a fixed ladder with rungs 12 in apart, 16 in clear, its rails 42 in past the deck (OSHA 1910.23), a 1.8 x 1.8 m board-and-batten hut with a shingled shed roof at 15 degrees and a 1.7 m eave. Origin on the ground at the centre of the footprint; the ladder and the door face +z, the door turns in 0 to 100 degrees. No leaves: add them with a vegetation generator.",
+      "tags": ["category:building", "setting:forest", "setting:garden", "era:modern", "material:wood", "palette:warm"],
+      "variants": {
+        "platform": {"name": "treehouse_platform", "label": "Tree platform (survival, rope rail and tarp)", "doc": "The bare platform in its tree with a two-rope rail and a tarp lean-to hung from a ridge rope between the back posts.", "tags": ["category:structure", "setting:forest", "era:modern", "material:wood", "material:fabric", "palette:warm"]},
+        "posts": {"name": "treehouse_on_posts", "label": "Treehouse on posts (no tree)", "doc": "The platform and hut on four posts with knee braces, for scenes that bring their own tree.", "tags": ["category:building", "setting:garden", "era:modern", "material:wood", "palette:warm"]}
+      }
+    },
+    "stone-cottage": {
+      "name": "stone_cottage",
+      "label": "Stone cottage (rubble walls, roped heather thatch)",
+      "doc": "A single-storey Highland cottage of mortared rubble, walls 0.75 m thick with both gables masonry and a chimney stack on each (HES Refurbishment Case Study 22, Downie's Cottage), 9.5 x 5.5 m with a 1.9 m wallhead, a heather thatch at 50 degrees on couples, held by a net of ropes weighted with hanging stones at the eaves (HES), a planked door and small sash windows in deep reveals, quoins at the corners. Origin on the ground at the centre of the plan; the door faces +z and turns in 0 to 100 degrees.",
+      "tags": ["category:building", "setting:rural", "setting:coastal", "era:19th-century", "material:stone", "palette:neutral"]
+    },
+    "ruined-house": {
+      "name": "ruined_house",
+      "label": "Ruined house (roofless rubble cottage)",
+      "doc": "The stone cottage built whole and broken as its case study records (HES CS 22): roofless with two couple stubs, the gables standing blank to full height, the rear wall fallen over a 2 to 4 m span with its broken top stepped by stone course, a corner lost, the window lintels gone with a V of wall over each. The removed wall, bulked 1.3 times, lies as rubble stones heaped at the wall's foot inside and out, each dropped until it rests on the ground, the floor or another stone, with strays thrown further. Origin on the ground at the centre of the cottage's plan.",
+      "tags": ["category:building", "setting:rural", "era:19th-century", "material:stone", "palette:neutral"],
+      "variants": {
+        "collapsed-roof": {"name": "ruined_house_collapsed_roof", "label": "Ruined house, roof fallen in", "doc": "The ruin with its roof couples fallen in from the front wallhead onto the floor.", "tags": ["category:building", "setting:rural", "era:19th-century", "material:stone", "material:wood", "palette:neutral"]},
+        "burnt": {"name": "ruined_house_burnt", "label": "Ruined house, burnt", "doc": "The ruin after a fire: its couples fallen in, charred black and shortened by burning.", "tags": ["category:building", "setting:rural", "era:19th-century", "material:stone", "palette:dark"]}
+      }
+    },
+    "lean-to": {
+      "name": "lean_to",
+      "label": "Lean-to shelter (poles and boughs)",
+      "doc": "The field-expedient lean-to of US Army FM 21-76, chapter 5: two bipods of crossed sticks 2 m apart, lashed, carrying a ridge pole at 1.2 m; seven 3 m beams from the ground up over the ridge; saplings across them, then conifer boughs shingled from the bottom up, each course over half the one below, butts up and tips down, lapping their neighbours; a bed of needle litter inside. The back faces the wind; the open front faces +z. Origin on the ground at the centre of the footprint.",
+      "tags": ["category:structure", "setting:forest", "era:modern", "material:wood", "material:foliage", "palette:warm"],
+      "variants": {
+        "tarp": {"name": "lean_to_tarp", "label": "Poncho lean-to", "doc": "FM 21-76's poncho lean-to: a poncho hung from a ridge rope between the bipods, sagging to its staked edge, with drip sticks on the rope.", "tags": ["category:structure", "setting:forest", "era:modern", "material:fabric", "material:wood", "palette:warm"]},
+        "reflector": {"name": "lean_to_fire_reflector", "label": "Lean-to with fire reflector", "doc": "The bough lean-to with FM 21-76's fire reflector in front: two rows of green logs between stakes, earth packed between them, the stake tops bound, and a drying rack from the ridge to the wall.", "tags": ["category:structure", "setting:forest", "era:modern", "material:wood", "material:foliage", "palette:warm"]}
+      }
+    }
+  }
+}

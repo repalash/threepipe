@@ -19,7 +19,7 @@ import {MM} from '../lib.mjs'
 import {add, sub, mul, dot, cross, norm, len, lerp, ringsMesh, tube, sheet, importMesh, merge, inspected, boxMesh, tetra} from '../dwellings/mesh.mjs'
 import {restsOn, probe, finishProbes} from '../castle/kit.mjs'
 
-export const meta = {id: 'yurt', label: 'Yurt (Mongolian ger, five walls)', originPart: 'toono', // the crown, on the round plan's axis colors: {'door-paint': '#c2461f'},
+export const meta = {id: 'yurt', label: 'Yurt (Mongolian ger, five walls)', originPart: 'toono', colors: {'door-paint': '#c2461f'}, // origin: the crown, on the round plan's axis
     variants: {'skirt-down': {params: {skirt: 0}}, frame: {params: {cover: false}},
         ...(process.env.DW_FAULT ? {fault: {params: {fault: process.env.DW_FAULT}}} : {})},
     poses: [{label: 'doors open, crown closed', params: {doors: 95, flap: 0}}]}
@@ -210,6 +210,7 @@ export function build(b) {
 
     // ---- the covers ----
     const yWallTop = []
+    let coverClear = 0.001
     if (covered) {
         // the roof felt: on the poles' crest lines, sagging 8 mm between them at the eaves (none at the crown), from the
         // crown's face out 0.10 m past the heads; the canvas on it
@@ -248,15 +249,46 @@ export function build(b) {
             for (let j = 0; j <= nS; j++) path.push(P3(aw0 + (aw1 - aw0) * j / nS, yr, rr))
             part(`rope-${q}`, 'rope', tube(path, ROPE, [6, 4, 4][lod]))
         })
-        // the crown's cover: a felt square 1.40 m, hinged on the crown's back edge; folded back on the roof (param flap,
-        // degrees from closed; default 165)
-        // hinged on its top back edge; folded back to 160° it lies just over the roof (which falls 18°: 170° would cut it)
-        const flap = P.flap ?? 160, hz = -TOONO.r - 0.01, hy = TOONO.y1 + 0.001
-        const sq = boxMesh([-0.70, hy, hz], [0.70, hy + FELT, hz + 1.40])
-        const fa = -flap * Math.PI / 180, py = hy + FELT // about x through (py, hz): positive flap turns it up and back
-        sq.V = sq.V.map(([x, y, z]) => [x, py + (y - py) * Math.cos(fa) - (z - hz) * Math.sin(fa), hz + (y - py) * Math.sin(fa) + (z - hz) * Math.cos(fa)])
-        part('toono-cover', 'felt', sq)
-        later.push(() => b.moves('toono-cover', [0, hy + FELT, hz], 'x', flap > 0 ? [45, 105, flap] : [-60, -120, -160])) // closing from folded back; opening from shut
+        // the crown's cover (Bogd Khaan: 140 x 140 cm felt). It is soft felt, not a hinged plate: it lies on what is under it. Its lower face is the height field
+        // H(r) over the plan: the crown ring's top (flat, 1 mm over it) inside the ring and a grid cell past its edge,
+        // bridging down at 45° onto the roof, then the roof's outer face (the canvas over the poles' crest lines, 1 mm clear)
+        // beyond. Closed (flap 0): the 1.40 m square centred on the crown, each point moved out along its bearing by
+        // its distance measured over the ring and down the slope (the felt hangs over the ring onto the roof).
+        // Folded back (default): the square laid on the roof behind the crown, one edge 0.05 m over the ring's back
+        // top, by the roof cone's development (a flat sheet on a cone keeps its lengths: no stretch, as felt lies),
+        // its free edge curling up 12 mm (chosen), the felt's thickness showing all round.
+        const gK = poleGeom(uniAng.findIndex(q => q.on !== 'door-lintel')), cosA = Math.cos(gK.al), nC = [20, 12, 6][lod] // (a khana pole's crest line: the roof behind the crown)
+        const ringTop = TOONO.y1 + 0.001, rRing = TOONO.r / Math.cos(FH) + 0.001
+        // 1 mm clear of the canvas at a crest, plus what a face of the cover's grid sags under the cone it lies on (the cone
+        // is concave: a cell of width c at radius 0.55 m sags tan(al) c² / 8r: 0.4 mm at LOD 0, 4 mm at LOD 2)
+        const cell = 1.40 / nC, clear = 0.001 + Math.tan(gK.al) * cell ** 2 / (8 * 0.55)
+        const coneY = rr => gK.crestY(rr) + (0.0005 + FELT + CANVAS) / cosA + clear
+        // past the ring's edge the felt runs on flat for a grid cell's diagonal (so no face of the cover cuts the ring's
+        // corner), then bridges down at 45° onto the roof, as stiff felt does
+        const lip = rRing + 1.6 * 1.40 / nC, Hs = rr => rr <= lip ? ringTop : Math.max(coneY(rr), ringTop - (rr - lip))
+        const rC = (() => { let lo = lip, hi = lip + 0.3; for (let q = 0; q < 60; q++) { const m = (lo + hi) / 2; if (Hs(m) > coneY(m) + 1e-9) lo = m; else hi = m } return lo })() // where it lands on the roof
+        const sinH = cosA // the cone's half-angle from the axis is 90° - al: its development is a sector of angle 2π sin(90° - al)
+        const flap = P.flap ?? 160, folded = flap > 0
+        const lower = (u, v) => {
+            let rr, bear, lift = 0
+            if (folded) { // the development: X across, Y out from the apex along the slope; the edge 0.05 m over the ring's back top
+                const X = (u - 0.5) * 1.40, Y = (TOONO.r - 0.05) / cosA + 1.40 * v
+                rr = Math.hypot(X, Y) * cosA; bear = -Math.PI / 2 + Math.atan2(X, Y) / sinH // behind the crown (-z)
+                lift = 0.012 * Math.max(0, (v - 0.85) / 0.15) ** 2 // the free edge curls up
+            } else { // closed: centred on the crown; each point out along its bearing by its length over the bridge and down the slope
+                const px = (u - 0.5) * 1.40, pz = (v - 0.5) * 1.40, d = Math.hypot(px, pz)
+                bear = Math.atan2(pz, px); rr = d <= rC ? d : rC + (d - rC) * cosA
+            }
+            return [rr * Math.cos(bear), Hs(rr) + lift, rr * Math.sin(bear)]
+        }
+        const upN = (u, v) => { // the lower face's normal (up), from the grid's differences
+            const e = 1e-4, p = lower(u, v), pu = lower(Math.min(1, u + e), v), pm = lower(Math.max(0, u - e), v), pv = lower(u, Math.min(1, v + e)), pw = lower(u, Math.max(0, v - e))
+            let n = norm(cross(sub(pu, pm), sub(pv, pw))); if (n[1] < 0) n = mul(n, -1); return {p, n}
+        }
+        const cover = sheet((u, v) => { const {p, n} = upN(u, v); return add(p, mul(n, FELT)) }, nC, nC, FELT, {inner: (u, v) => lower(u, v), tri: ad})
+        part('toono-cover', 'felt', cover, {smooth: 40}); coverClear = clear
+        // (no hinge motion: a felt flap folds, it does not turn rigid; its two states are the param `flap`, each checked
+        // as built: folded back (default) and closed (the pose))
     }
     // the floor: felt, inside the lattice
     part('floor', 'felt', (() => { // a disc inside the lattice, cut straight 3 mm short of the door frame
@@ -326,7 +358,10 @@ export function build(b) {
         b.touches('felt-roof', 'toono', 'clear of the crown'); b.touches('canvas-roof', 'toono', 'clear of the crown')
         for (let q = 0; q < 3; q++) { b.touches(`rope-${q}`, 'canvas-wall', 'in its dent'); b.touches(`rope-${q}`, 'door-*', 'tied at the jambs'); restsOn(b, `rope-${q}`, 'canvas-wall', [0, 0, -1], 2 * MM) }
         b.landmark(`the wall felt's hem ${skirt.toFixed(2)} m above the ground`, 'felt-wall', 'min', 'y', skirt, 5 * MM)
-        b.touches('toono-cover', 'canvas-roof', 'folded back over the roof'); b.touches('toono-cover', 'toono', 'hinged on the crown\'s back edge'); b.touches('toono-cover', 'spoke-*', 'clear')
+        b.touches('toono-cover', 'canvas-roof', 'lying on the roof, 1 mm clear'); b.touches('toono-cover', 'toono', 'lying on the ring, 1 mm clear'); b.touches('toono-cover', 'spoke-*', 'clear')
+        b.touches('toono-cover', 'felt-roof', 'over the canvas, clear'); b.touches('toono-cover', 'uni-*', 'over the covers, clear'); b.touches('toono-cover', 'bagana-*', 'over the crown, clear')
+        // the felt lies on the roof (folded back) or on the ring (closed): within 2 mm below it
+        if ((P.flap ?? 160) > 0) restsOn(b, 'toono-cover', 'canvas-roof', [0, -1, 0], Math.max(2 * MM, Math.ceil((coverClear + 0.001) / MM) * MM)); restsOn(b, 'toono-cover', 'toono', [0, -1, 0], 2 * MM)
         b.touches('floor', 'felt-*', 'clear')
         // the lattice, its knots and band inside the wall felt: clear of it, the canvas and the ropes
         for (const k of [...(lod < 2 ? khanas : []), ...hems, ...(lod < 2 ? ['band'] : [])]) for (const c of ['felt-wall', 'canvas-wall', 'rope-0', 'rope-1', 'rope-2']) b.touches(k, c, 'inside the wall felt, clear')
@@ -339,6 +374,6 @@ export function build(b) {
     for (const f of frame) { b.touches('door-l', f, 'in the frame, 3 mm clear'); b.touches('door-r', f, 'in the frame, 3 mm clear') }
     b.touches('door-l', 'door-r', 'the leaves meet 3 mm apart')
     finishProbes(b)
-    b.budget([45000, 22500, 9000][lod]) // spec 3: 30k, 12k, 4k estimated; as built (spec 5)
+    b.budget([47000, 22500, 9000][lod]) // spec 3: 30k, 12k, 4k estimated; as built (spec 5: +1.7k for the draped crown cover)
     return b
 }

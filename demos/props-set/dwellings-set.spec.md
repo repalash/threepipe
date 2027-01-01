@@ -731,6 +731,55 @@ sheets exist yet. Planted faults (review.md) were run with `DW_FAULT=<fault> nod
 | ruined-house (roofless) | 24670 | 3510 | 2662 |
 | ruined-house `collapsed-roof`, `burnt` | 24682 | 3522 | 2674 |
 
+Phase 3 (2027-01-01, kernel `ec3c4ce9`): every asset, level, variant and pose rebuilt: **ALL PASS**, triangles as
+above except tipi `four-pole` LOD 1 5490 and ruined-house 24668/3508/2660 (`collapsed-roof`, `burnt` 24680/3520/2672).
+The eight planted faults still fail. GPU review (ANGLE Metal, 81 shots, the 1.8 m figure now behind-right of each
+footprint, the stilt house's 3/4 view at eye height): igloo, round hut, log cabin, stilt house, tipi and cottage read
+as their types. Open from the review: the yurt's folded crown cover stands off the roof like a plate (a rigid slab
+cannot drape); the ruin's rubble lies in visible rows (a grid, not a heap); the lean-to's bough cover reads thin and
+the bed as a bright slab. Photo comparisons (solved cameras, IoU): not done.
+
+Phase 4 (2027-01-01, second agent; GPU review of all 21 rows, 148 shots: `scratchpad/dw/render/all2.json`, tiles
+`scratchpad/dw/v1.png` to `v3.png`). Gate 2 **ALL PASS** for every row below; the planted faults still fail (`stone-float`,
+`beam-lifted`, new `baluster-removed`).
+
+| Asset (variant) | LOD 0 | LOD 1 | LOD 2 |
+| --- | --- | --- | --- |
+| yurt (also `skirt-down`: LOD 2 6744) | 46728 | 21892 | 7384 |
+| ruined-house (`collapsed-roof`, `burnt`: +12 each) | 20916 | 6252 | 3396 |
+| lean-to | 10840 | 3800 | 1040 |
+| lean-to `reflector` (`tarp` unchanged) | 11840 | 4376 | 1376 |
+| treehouse | 9020 | 2836 | 1248 |
+| treehouse `posts` | 7084 | 1860 | 812 |
+| treehouse `platform` | 5556 | 1912 | 948 |
+
+- Colour bug fixed: the `colors` of log-cabin, round-hut and yurt sat inside a `//` comment (pale defaults). Moved out; the
+  GLBs now carry #7a6650 and #6d6457 (cabin), #a68b5b (hut), #c2461f (ger). Rebuilt ALL PASS, triangles unchanged.
+- yurt: the crown cover is now soft felt lying on what is under it (the ring's top, a 45° bridge, then the roof cone by
+  the cone's development: a flat sheet keeps its lengths), its free edge curled 12 mm. It is no longer a hinged moving
+  part (felt folds, it does not turn rigid): param `flap` 0 (closed, a pose) or folded back (default), each checked as
+  built. LOD 0 cap 45000 → 47000 (the draped cover is 1.7k triangles). Clearance 1 mm plus a cell's chord sag (4 mm at LOD 2).
+- ruined-house: the rubble is heaped by `dwellings/heap.mjs`: stones (sizes 0.32-0.62 x 0.20-0.34 x 0.26-0.48 m, seeded
+  turns and tilts) dropped one by one at each break's foot (inside and out, per the removed volume of each break), rolling
+  on where they would lie steeper than 35°; each level drops its own volume-matched stones at the same plan places by the
+  exact polyhedral contact (vertex-face both ways and edge-edge), sliding off contacts steeper than 60°. LOD 0 stones at
+  seg 7 (168 triangles). The footprint grows to 11.1 x 9.4 m with the stray stones (up to 1.6 m out).
+- lean-to: the cover is a layered bough thatch: boughs 0.6 m long, butt up, narrow at the butt, widest two thirds down,
+  ragged sides and needle tips, domed 45 mm; every other bough in a course laps over its neighbours, so a course is two
+  boughs deep (0.092 m) and each course's bed tilts 2D. The bed is a lumpy needle-litter mound (FM 21-76 bedding) in
+  `thatch` with a per-model colour #7a5a3c (dry pine needles, chosen). Look: reads layered from behind; from the open
+  front at a low angle the air wedges between courses show sky (open item).
+- treehouse built (all three variants): beams 2 x 2x10 either side of the trunk on two TABs (collar 25 mm into the
+  ridge line, landmark), floating U brackets, front posts with knee braces; joists 0.406 apart (landmarks ±1 mm),
+  16 deck boards with 6 mm gaps; guard top 0.914 over the deck, baluster gaps all equal and under 102 mm (gapsUnder);
+  ladder 406 mm clear, rungs every 0.305 m, rails 1.07 m over the deck; hut walls, battens, rafters, sheathing and
+  shingle courses (riding 2t) at 15°, the door turns clear; three limbs lean back and to the sides, clear of the roof.
+  Platform 2.33 x 2.47 m (16 boards, 7 joists). The hatch and param `ladder: through` are not built. Footprint 3.5 x 6.0 x 4.7 m.
+- Open from the review: tipi smoke flaps read as rigid plates; the tipi door close-up misses the door (view); log facets
+  show at the corner close-up; the LOD-row views crop the LOD 2 model on the right; the bough thatch reads regular (scales).
+- Not done: log-cabin `two-storey` and `hunting-lodge`, igloo `winter`, the photo comparisons (solved cameras, IoU),
+  the round hut's splash band, the tipi liner, the lean-to `trees` param.
+
 Shared: `dwellings/mesh.mjs` (computed meshes: tube with rotation-minimising frames, sheet, gridSolid, stone, lashLoop,
 touchAllOverlaps: every pair of computed parts whose boxes overlap is checked by real intersection, none allowed by
 its box alone), `dwellings/logs.mjs` (scribed logs), `dwellings/cottage.mjs` (cottage and ruin).
@@ -766,7 +815,7 @@ Deviations from the spec, and why:
 - stone-cottage / ruined-house: the removed wall volume is counted on a 5 cm grid over the cutters (not measured by
   booleans); rubble stones are counted at one resolution and at LOD 1 and 2 are volume-matched blocks. The rear break,
   lost corner and window Vs are fixed in place (seeded span and height). No fireplace inside the gables.
-- treehouse (all three variants): **not done**.
+- treehouse: built in phase 4 (above).
 - Facet values and the catalog entry: for the parent (question 6).
 
 

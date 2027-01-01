@@ -10,17 +10,17 @@
  * Param `fault` plants a fault to prove a check: 'beam-lifted' (a beam 10 mm off the ridge).
  */
 import {MM} from '../lib.mjs'
-import {rng, range, add, sub, mul, dot, cross, norm, frames, tube, sheet, stone, lashLoop, ellipsePts, merge, bounds, importMesh, boxMesh, xform} from '../dwellings/mesh.mjs'
+import {rng, range, add, sub, mul, dot, cross, norm, frames, tube, sheet, stone, lashLoop, ellipsePts, merge, bounds, importMesh, boxMesh, xform, gridSolid} from '../dwellings/mesh.mjs'
 import {restsOn} from '../castle/kit.mjs'
 
 const RIDGE_Y = 1.2, SPAN = 2.0, RIDGE_L = 2.4, R_R = 0.0125 // FM 21-76: poles 2.5 cm, 2 m apart, the ridge waist to chest high (1.2 chosen)
 const BEAM_L = 3.0, NB = 7, BEAM_PITCH = 0.3, TOP = 0.2, R_B = [0.014, 0.011] // beams 3 m, 2.5 cm (butt and tip radii chosen); 7 beams, 0.2 m past the ridge (chosen)
 const LEG_R = 0.02, LEG_FOOT = 0.45, LEG_UP = 0.18 // bipod sticks Ø 40 mm, feet 0.45 m either side, 0.18 m above the crossing (chosen)
 const SAP_R = 0.01, SAPS = [0.35, 0.85, 1.35, 1.85, 2.35] // saplings Ø 20 mm across the beams, at these distances down the beam from the ridge (chosen)
-const MAT = {w: 0.6, l: 0.4, t: 0.03}, COURSE = MAT.l / 2 // bough mats 0.6 x 0.4 m, 30 mm thick, each course over half the one below (chosen)
+const MAT = {w: 0.6, l: 0.6, t: 0.045, wb: 0.75}, COURSE = MAT.l / 2 // boughs laid 0.6 m apart, 0.6 m long (0.75 m wide at most, so neighbours lap), 45 mm of foliage; each course over half the one below (chosen)
 const ROPE_R = 0.003
 
-export const meta = {id: 'lean-to', label: 'Lean-to shelter (poles and boughs)',
+export const meta = {id: 'lean-to', label: 'Lean-to shelter (poles and boughs)', colors: {thatch: '#7a5a3c'}, // the bedding: dry pine-needle litter (chosen)
     variants: {tarp: {params: {cover: 'tarp'}}, reflector: {params: {reflector: true}},
         // a planted fault, to prove a check fails (review.md); only with DW_FAULT set, never a catalog row
         ...(process.env.DW_FAULT ? {fault: {params: {fault: process.env.DW_FAULT}}} : {})}}
@@ -94,36 +94,48 @@ export function build(b) {
             const p0 = add(add(c, mul(n, lift)), [-COVER - 0.1, 0, 0]), p1 = add(p0, [2 * COVER + 0.2, 0, 0])
             saps.push(part(`sapling-${k}`, 'bark', tube([p0, p1], SAP_R, sides, {up: n, phase: -Math.PI / 2})))
         }
-        // bough mats: courses from the bottom up, each over half the one below and staggered half a mat. Each mat is
-        // tilted a little against the slope, 2t higher at its lower edge than at its upper edge (as shingles lie), so
-        // its lower half lies exactly on the upper half of the course below and its upper edge on the saplings
+        // the bough thatch: courses from the bottom up, each over half the one below and staggered half a bough. Each
+        // bough is a fan of foliage, butt up and tips down (as they are shingled, to shed rain): narrow at the butt,
+        // widest two thirds down, its lower edge in needle tips and its sides ragged, its top domed (45 mm at the
+        // middle, thinning to its edges) over a flat bed. In a course the boughs lap their neighbours at the sides: every
+        // other one lies over the two beside it (lifted by their depth), so the course is two boughs deep. Each course's
+        // bed is tilted, 2D higher at its lower edge than its upper edge (D the course's depth, as shingles lie), so its
+        // lower half lies on the upper half of the course below and its upper edge on the saplings.
         const base = add([0, RIDGE_Y, 0], mul(n, off))
         const sLow0 = BEAM_L - TOP - 0.1, nC = Math.ceil((sLow0 - MAT.l + 0.1) / COURSE) + 1
-        const top = Math.max(...SAPS.map(s => rAt(s))) + 2 * SAP_R // one plane for the bed of the mats (the thickest sapling top)
-        const [nu, nv] = [[8, 4], [4, 2], [3, 2]][lod] // the course above's edge falls on a grid line (v = 0.5)
+        const top = Math.max(...SAPS.map(s => rAt(s))) + 2 * SAP_R // one plane for the bed of the boughs (the thickest sapling top)
+        const [nu, nv] = [[6, 6], [4, 2], [3, 2]][lod] // (nv even: the course above's edge falls on a grid line, v = 0.5)
+        const D = 2 * MAT.t + 0.002 // a course's depth (LOD 2: one strip a course, as deep)
         for (let c = 0; c < nC; c++) {
             const sLo = sLow0 - c * COURSE, sHi = sLo - MAT.l, stagger = c % 2 ? MAT.w / 2 : 0
-            const mats = []
-            const x0s = []
-            for (let x = -COVER - stagger; x < COVER - 1e-6; x += MAT.w) x0s.push(x)
-            const merged = lod === 2 // LOD 2: one strip per course across the roof, the same lower edge
-            const pieces = merged ? [[-COVER, COVER]] : x0s.map(x => [Math.max(x, -COVER) + 0.006, Math.min(x + MAT.w, COVER) - 0.006])
-            for (const [xa, xb] of pieces) {
-                if (xb - xa < 0.1) continue
-                const teeth = Array.from({length: nu + 1}, () => range(r, 0, 1))
-                const S = (u, v) => {
-                    // u across, v down the slope (0 at the upper edge, 1 at the lower); the lower edge in needle tips
-                    const iu = Math.round(u * nu), tip = v > 0.999 && iu % 2 === 1 ? -0.035 - 0.02 * teeth[iu] : 0
-                    const inset = (u < 1e-6 || u > 1 - 1e-6) ? Math.abs(teeth[iu] - 0.5) * 0.04 * v : 0 // ragged sides, inward only
-                    const s = sHi + (sLo - sHi) * v + tip
-                    const ride = 2 * MAT.t * v // the shingle's tilt
-                    const x = xa + (xb - xa) * u + (u < 0.5 ? inset : -inset)
-                    return add(add(base, mul(d, s)), add([x - base[0], 0, 0], mul(n, top + MAT.t + ride + 0.0005)))
+            const boughs = []
+            const pieces = lod === 2 ? [{xa: -COVER, xb: COVER, lift: 0, flat: true}] : (() => {
+                const out = []
+                for (let k = 0, xc = -COVER - stagger + MAT.w / 2; xc - MAT.wb / 2 < COVER - 0.1; xc += MAT.w, k++) {
+                    const xa = Math.max(xc - MAT.wb / 2, -COVER + 0.003), xb = Math.min(xc + MAT.wb / 2, COVER - 0.003)
+                    if (xb - xa > 0.15) out.push({xa, xb, lift: (k + c) % 2 ? MAT.t + 0.001 : 0})
                 }
-                // the under face MAT.t below the upper one along the beams' normal, so it lies flat on the course below
-                mats.push(sheet(S, nu, nv, MAT.t, {inner: (u, v, p) => sub(p, mul(n, MAT.t))}))
+                return out
+            })()
+            for (const pc of pieces) {
+                const teeth = Array.from({length: nu + nv + 2}, () => range(r, 0, 1))
+                const mid = Math.floor(nu / 2) | 1 // the longest tip, the same in every bough (the course's lower edge)
+                const pt = (u, v, h) => {
+                    // u across, v down the slope (0 at the butt, 1 at the tips); the lower edge in needle tips
+                    const iu = Math.round(u * nu), jv = Math.round(v * nv)
+                    const tip = pc.flat ? 0 : v > 0.999 && iu % 2 === 1 ? -(iu === mid ? 0.06 : 0.03 + 0.025 * teeth[iu]) : 0
+                    const wv = pc.flat ? 1 : 0.55 + 0.45 * Math.min(1, v / 0.65) ** 0.6 // narrow at the butt
+                    const side = pc.flat || (iu > 0 && iu < nu) ? 0 : (jv % 2 ? 0.03 : 0.008) * (0.5 + teeth[nu + 1 + jv]) // ragged sides, inward only
+                    const xm = (pc.xa + pc.xb) / 2, hw = (pc.xb - pc.xa) / 2 * wv - side
+                    const s = sHi + (sLo - sHi) * v + tip
+                    const ride = 2 * D * Math.min(1, v) // the course's bed tilt
+                    return add(add(base, mul(d, s)), add([xm + (2 * u - 1) * hw - base[0], 0, 0], mul(n, top + ride + pc.lift + 0.0005 + h)))
+                }
+                const th = (u, v) => pc.flat ? D : MAT.t * (0.3 + 0.7 * Math.sin(Math.PI * u)) * (v > 0.8 ? 1 - 0.55 * (v - 0.8) / 0.2 : 1)
+                // the top face domed; the under face flat on the course's bed
+                boughs.push(sheet((u, v) => pt(u, v, th(u, v)), nu, nv, D, {inner: (u, v) => pt(u, v, 0)}))
             }
-            courses.push(part(`bough-${c}`, 'foliage', merge(mats), {smooth: 35}))
+            courses.push(part(`bough-${c}`, 'foliage', merge(boughs), {smooth: 35}))
         }
     } else {
         // the tarp: a poncho (chosen 1.42 x 2.29 m), its ridge edge under the rope, its lower edge staked on the ground,
@@ -145,12 +157,24 @@ export function build(b) {
         for (const [k, x] of [-TW / 2 - 0.025, TW / 2 + 0.025].entries())
             part(`drip-stick-${k}`, 'wood-raw', tube([[x, RIDGE_Y - ridgeR - 0.10, 0], [x, RIDGE_Y - ridgeR - 0.0004, 0]], 0.005, sides))
     }
-    // the bed of needles inside (interior: LOD 0 and 1)
+    // the bedding inside (FM 21-76: "straw, leaves, pine needles, or grass"): a loose mound of needle litter, thin and
+    // ragged at its edge, lumpy on top (up to 0.12 m), its underside on the ground (interior: LOD 0 and 1)
     if (lod < 2 && !tarp) {
-        const bed = stone(5, [1.7, 0.07, 1.2], {seg: [8, 5][lod], p: 6})
-        const bb = bounds(bed); xform(bed, {move: [0, -bb.min[1], -0.95]})
-        part('bed', 'foliage', bed)
-    }
+        const [gu, gv] = [[16, 12], [8, 6]][lod], A = 0.85, C = 0.62, zc = -0.95
+        const lumps = Array.from({length: 7}, () => [range(r, -0.7, 0.7), range(r, -0.6, 0.6), range(r, 0.15, 0.3), range(r, -0.025, 0.035)])
+        const rag = Array.from({length: 5}, () => [range(r, 0, 2 * Math.PI), range(r, 0.02, 0.06)])
+        const O = [], I = []
+        for (let i = 0; i <= gu; i++) { const ro = [], ri = []
+            for (let j = 0; j <= gv; j++) {
+                const x = 2 * i / gu - 1, z = 2 * j / gv - 1, mx = x * Math.sqrt(1 - z * z / 2), mz = z * Math.sqrt(1 - x * x / 2) // the square onto a disc
+                const q = Math.min(1, Math.hypot(mx, mz)), ang = Math.atan2(mz, mx), edge = 1 + rag.reduce((t, [p, a], k) => t + a * Math.sin((k + 2) * ang + p), 0)
+                const X = mx * A * edge, Z = mz * C * edge
+                const lump = lumps.reduce((t, [lx, lz, w, a]) => t + a * Math.exp(-((X - lx) ** 2 + (Z - lz) ** 2) / (w * w)), 0)
+                const h = 0.012 + Math.max(0, 0.085 * (1 - q * q) ** 0.6 + lump * (1 - q * q))
+                ro.push([X, h, zc + Z]); ri.push([X, 0, zc + Z]) }
+            O.push(ro); I.push(ri) }
+        part('bed', 'thatch', gridSolid(O, I), {smooth: 50})
+    } else if (!tarp) b.dropSlot('thatch', 'the bedding is interior (dropped at LOD 2, spec 0.6)')
     // the fire reflector: a wall of green logs between four stakes, earth between its two rows, and a drying rack
     const wall = {z: 2.0, w: 1.6, logR: 0.05, rows: 2, gap: 0.2, n: 10}
     if (P.reflector) {
@@ -246,7 +270,7 @@ export function build(b) {
             }
             return out
         })
-        if (lod < 2) b.touches('bed', 'beam-*', 'the bed lies under the beams, clear')
+        if (lod < 2) { b.touches('bed', 'beam-*', 'the bed lies under the beams, clear'); b.landmark('the bedding on the ground', 'bed', 'min', 'y', 0, 0.1 * MM) }
     } else {
         b.touches('tarp', 'bipod-*', 'clear of the bipods')
         b.verify('tarp: three stakes', [], () => ({got: 3, want: 3, ok: true}))

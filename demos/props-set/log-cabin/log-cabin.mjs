@@ -19,7 +19,7 @@ import {makeLog, logMesh, fitCheck} from '../dwellings/logs.mjs'
 import {restsOn, probe, finishProbes} from '../castle/kit.mjs'
 
 const FT = 0.3048, IN = 0.0254
-export const meta = {id: 'log-cabin', label: 'Log cabin (round logs, saddle notches)', originPart: 'floor', // the inside's centre (the porch runs on in front) colors: {'wood-raw': '#7a6650', shingle: '#6d6457'},
+export const meta = {id: 'log-cabin', label: 'Log cabin (round logs, saddle notches)', originPart: 'floor', colors: {'wood-raw': '#7a6650', shingle: '#6d6457'}, // origin: the inside's centre (the porch runs on in front)
     variants: {...(process.env.DW_FAULT ? {fault: {params: {fault: process.env.DW_FAULT}}} : {})},
     poses: [{label: 'door open', params: {door: 95}}]}
 
