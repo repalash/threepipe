@@ -1,7 +1,7 @@
 import {readFileSync, writeFileSync} from 'fs'
 import {deflateRawSync, inflateRawSync} from 'zlib'
 import {describe, expect, it} from 'vitest'
-import {amount, createGame, DAY, Game, LevelId, LEVELS, NPCS, online, seats, SEEN, sides, SIZES, stockOf, StageId, STAGES, step, STUFF, count, WIRES} from '../../examples/_age-of-internet/sim'
+import {amount, createGame, DAY, Game, LevelId, LEVELS, NPCS, online, seats, SEEN, sides, SIZES, stockOf, StageId, STAGES, step, STUFF, count, WIRES, placesOf} from '../../examples/_age-of-internet/sim'
 import {play, think} from '../../examples/_age-of-internet/rival'
 
 /** A company grows up to the moment when an age begins: yours is run as well as a normal one, and the other one as well as it will be */
@@ -23,8 +23,11 @@ function grown(age: number, level: LevelId): Game {
     g.you.path = []
     g.stage = Object.keys(STAGES).find(k => STAGES[k as StageId].age === age) as StageId
     for (const c of sides(g)) c.events = []
+    if (STAGES[g.stage].isFull) sides(g).forEach(fills)
     return g
 }
+/** Each store for material is full */
+const fills = (c: Game) => STUFF.forEach(k => c.offices.forEach((_, i) => placesOf(c, k, i).forEach(o => c.places[k][o] = k)))
 /** The same as a game is saved in `script.ts` */
 const packed = (g: Game) => {
     const bits = (c: {seen: boolean[]}) => c.seen.map(Number).join('')

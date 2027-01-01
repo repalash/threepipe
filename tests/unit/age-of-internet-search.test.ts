@@ -33,7 +33,7 @@ describe('Age of Internet: the Search Age', () => {
         expect([g.halls.length, goodsOf(g).includes('hall'), g.halls[0].racks.length]).toEqual([1, false, SIZES.hall[0].racks])
         // the cash goes to the people around, and the material is used up
         expect([total(g, 'cash'), was.chips - total(g, 'chips'), was.metal - total(g, 'metal')]).toEqual([was.cash, GOODS.hall.takes!.chips, GOODS.hall.takes!.metal])
-        // without data they wait, and use nothing up
+        // without data they make desktops in the meantime, and leave enough for the next server
         g.places.metal.fill('metal', 0, 12)
         g.places.chips.fill('chips', 0, 12)
         g.places.wires.fill('wires', 0, 12)
@@ -41,9 +41,13 @@ describe('Age of Internet: the Search Age', () => {
         for (const o of g.workers) if (o !== w) play(g, [{type: 'role', who: o.id}])
         play(g, [{type: 'role', role: 'builder', who: w.id, at: 0}])
         g.data = 0
-        const chips = stockOf(g, 'chips')
-        for (let i = 0; i < 200; i++) play(g)
-        expect([w.job === 'desktop', stockOf(g, 'chips'), waitsFor(g, w).includes('data')]).toEqual([false, chips, true])
+        until(g, () => w.job === 'desktop')
+        for (let i = 0; i < 1500; i++) {
+            g.data = 0
+            play(g)
+            expect(total(g, 'chips') && stockOf(g, 'chips')).toBeGreaterThanOrEqual(FLOWS.server.takes.chips!)
+        }
+        expect(waitsFor(g, w)).toContain('data')
         // with it a server, and it is used up when the work begins
         g.data = DATA.server + 5
         until(g, () => g.tables[w.table].work?.flow === 'server')
@@ -138,6 +142,31 @@ describe('Age of Internet: the Search Age', () => {
         expect([stockOf(g, 'chips'), total(g, 'chips') > 0, c.role]).toEqual([1, true, undefined])
         expect(g.tables.every(t => t.work?.flow !== 'desktop')).toBe(true)
     })
+
+    it('who waits does not stand where somebody else stands', () => {
+        const g = later(), at = hallAt(g)
+        play(g, [{type: 'buy', what: 'hall', ...at}])
+        for (const w of g.workers) play(g, [{type: 'role', role: 'builder', who: w.id, at: 0}])
+        g.places.chips.fill(undefined)
+        g.places.metal.fill('metal', 0, 12)
+        g.data = 500
+        // enough for two servers: then all of them wait for more chips
+        g.places.chips.fill('chips', 0, 6)
+        const since = new Map<string, number>()
+        let longest = 0
+        for (let i = 0; i < DAY * 0.4; i++) {
+            play(g)
+            const all = team(g)
+            for (let k = 0; k < all.length; k++) for (let n = k + 1; n < all.length; n++) {
+                const a = all[k], b = all[n], id = k + ' ' + n, isSame = !a.away && !b.away && !a.path.length && !b.path.length && Math.hypot(a.x - b.x, a.y - b.y) < 450
+                since.set(id, isSame ? (since.get(id) ?? 0) + 1 : 0)
+                longest = Math.max(longest, since.get(id)!)
+            }
+        }
+        expect(serversOf(g)).toBeGreaterThan(1)
+        // one moment at the same pile, to pick something up
+        expect(longest).toBeLessThan(20)
+    }, 30000)
 
     it('a game from before has no hall, and goes on', () => {
         const old: any = structuredClone({...createGame(3)})

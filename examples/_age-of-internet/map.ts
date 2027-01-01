@@ -44,7 +44,10 @@ export const hallRect = ({x, y}: Point): Rect => ({x: x - HALL.w / 2, y: y - HAL
 /** The sign over the wall at the back of an office or a hall: whoever taps it means the building */
 export const signRect = ({x, y, w}: Rect): Rect => ({x: x + w * 0.2, y: y - 300, w: w * 0.6, h: 900})
 /** Where one stands to bring something in */
-export const hallDoor = ({x, y}: Point): Point => ({x: x + 2600, y: y + HALL.h / 2 + 900})
+/** Racks in a row, and how far apart they are (mm) */
+export const RACK_ROW = 6, RACK_STEP = 1620
+/** Where one stands to put a server into this rack: in front of the hall, before its column */
+export const beforeRack = ({x, y}: Point, rack: number): Point => ({x: x + (rack % RACK_ROW - (RACK_ROW - 1) / 2) * RACK_STEP, y: y + HALL.h / 2 + 900})
 /** A small one has only the first row of tables */
 const SMALL = 9.5 * MM
 const OFFICES = new Map<string, Office>()

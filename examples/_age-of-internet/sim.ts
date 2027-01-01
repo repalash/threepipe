@@ -12,7 +12,7 @@ import {
     Work, work, Worker,
 } from './engine.js'
 import {
-    atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, inOffice, isConnected, kindAt, isFound, landOf, lookAround, within, Garden, GARDENS, hallDoor, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Placed, Point, officesOf, ROUTE_OF, SHELF, SIGHT, SIGHTS, spotOf, STAND, FLOORED,
+    atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, inOffice, isConnected, kindAt, isFound, landOf, lookAround, within, Garden, GARDENS, beforeRack, RACK_ROW, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Placed, Point, officesOf, ROUTE_OF, SHELF, SIGHT, SIGHTS, spotOf, STAND, FLOORED,
 } from './map.js'
 
 export * from './data.js'
@@ -157,10 +157,10 @@ export function takesOf(g: Game, what: Good, at?: number): Stuff {
 export const stockOf = (g: Game, what: What) => STUFF.reduce((n, k) => n + count(g.places[k], what), 0)
 /** What of it is not there yet */
 export const lacksFor = (g: Game, what: Good, at?: number): Stuff => Object.fromEntries(Object.entries(takesOf(g, what, at)).map(([k, n]) => [k, n - stockOf(g, k as StuffId)] as const).filter(([, n]) => n > 0))
-/** Somebody makes servers, and there is room for more: the next one comes before any desktop */
-const wantsServers = (g: Game) => g.halls.some((h, i) => h.racks.includes(undefined) && team(g).some(u => u.role === 'builder' && u.first === i))
-/** So much of this kind is set aside for what they want to buy, and for the next server */
-const isKept = (g: Game, k: What, forServer = true) => (g.saving ? takesOf(g, g.saving.what as Good, g.saving.at)[k as StuffId] ?? 0 : 0) + (forServer && wantsServers(g) ? FLOWS.server.takes[k] ?? 0 : 0)
+/** So many servers come next: one for each who makes them, as long as there is room. What they take is there for them before any desktop */
+const nextServers = (g: Game) => Math.min(g.halls.reduce((n, h) => n + h.racks.filter(o => !o).length, 0), team(g).filter(u => hallOf(g, u)).length)
+/** So much of this kind is set aside for what they want to buy, and for the next servers */
+const isKept = (g: Game, k: What, forServer = true) => (g.saving ? takesOf(g, g.saving.what as Good, g.saving.at)[k as StuffId] ?? 0 : 0) + (forServer ? (FLOWS.server.takes[k] ?? 0) * nextServers(g) : 0)
 /** What they can buy in this age */
 export const goodsOf = (g: Game): Good[] => [...g.workers.length < seats(g) - 1 ? ['worker' as const] : [], 'stand', 'office', ...g.age >= GOODS.hall.age! && !g.halls.length ? ['hall' as const] : [], ...BETTER.filter(k => (trait(k, 'from') ?? 0) <= g.age && !owns(g.you, k)), ...nextAge(g) ? ['age' as const] : []]
 /** Somebody who has no work, the nearest first */
@@ -327,9 +327,14 @@ function took(u: Person, ticks = TIME.lift): boolean {
     return true
 }
 
+/** Who takes something from a heap stands beside the others there, and not where they are: each has a place of their own along it */
+function atHeap(g: Game, u: Person, i: number): Point {
+    const p = beside(g, 'heap', i), nth = Math.max(0, team(g).filter(o => o.role === 'collector').indexOf(u as Doer)) % 4
+    return {x: p.x, y: p.y + [0, 800, -800, 1600][nth]}
+}
 /** Goes to a place and takes the last one of it there: true when it is in the hands */
 function take(g: Game, u: Person, place: PlaceId, what: What, i = findAt(g, place, what, u)): boolean {
-    if (i < 0 || !isAt(g, u, beside(g, place, i))) return false
+    if (i < 0 || !isAt(g, u, place === 'heap' ? atHeap(g, u, i) : beside(g, place, i))) return false
     const s = spotOf(g, place, i)
     face(u, s.x, s.y)
     if (!took(u)) return false
@@ -396,18 +401,21 @@ const hasRoom = (g: Game, place: InOffice, what: What, u: Doer) => freeIn(g, pla
 export const knowsHeap = (g: Game, what: What = 'scrap') => inHeaps(g, what) >= 0
 /** One piece more in an office is as good as this much further to walk (mm) */
 const PLENTY = 10 * MM
+/** More than any way is long (mm) */
+const FIRST = 10000 * MM
 /** What a collector gets, where, and for which office: rather what there is little of, and rather from near. With more offices each gets its share. A heap that they were told to use comes first */
 function tripOf(g: Game, u: Doer): {office: number, heap: number, what: StuffId} | undefined {
     const known = HEAPS_OF[g.side].filter(k => isFound(g, HEAPS[k])), told = u.first !== undefined && inHeaps(g, 'scrap', [u.first]) >= 0 ? [u.first] : undefined
     // who stands at one already takes something from it
-    const here = told ? undefined : known.find(k => far(u, beside(g, 'heap', k * EACH)) < 2 * MM && inHeaps(g, 'scrap', [k]) >= 0), heaps = told ?? (here === undefined ? known : [here]), others = team(g).filter(o => o !== u && o.job === 'fetch')
+    const here = told ? undefined : known.find(k => far(u, beside(g, 'heap', k * EACH)) < 3 * MM && inHeaps(g, 'scrap', [k]) >= 0), heaps = told ?? (here === undefined ? known : [here]), others = team(g).filter(o => o !== u && o.job === 'fetch')
     let best: {office: number, heap: number, what: StuffId} | undefined, least = Infinity
     STUFF.forEach(what => {
-        const has = heaps.filter(k => inHeaps(g, what, [k]) >= 0), missing_ = Math.max(0, isKept(g, what) - stockOf(g, what))
+        const has = heaps.filter(k => inHeaps(g, what, [k]) >= 0), underWay = others.reduce((n, o) => n + (o.gets === what ? Math.max(LOAD, o.holds?.n ?? 0) : 0), 0), missing_ = Math.max(0, isKept(g, what) - stockOf(g, what) - underWay)
         g.offices.forEach(({x, y}, office) => {
             const spots = placesOf(g, what, office), there = spots.filter(i => g.places[what][i]).length + others.reduce((n, o) => n + (o.office === office && o.gets === what ? Math.max(LOAD, o.holds?.n ?? 0) : 0), 0)
             if (there < spots.length) for (const heap of has) {
-                const d = far({x, y}, HEAPS[heap]) + (there - missing_) * PLENTY
+                // what somebody waits for comes first, however far it is, until enough of it is on the way
+                const d = far({x, y}, HEAPS[heap]) + there * PLENTY - (missing_ ? FIRST : 0)
                 if (d >= least) continue
                 least = d
                 best = {office, heap, what}
@@ -433,6 +441,11 @@ const isReplaced = (g: Game, flow: FlowId) => Object.values(FLOWS).some(o => o.i
 const hallOf = (g: Game, u: Doer) => u.role === 'builder' && u.first !== undefined ? g.halls[u.first] as Hall | undefined : undefined
 /** A hall with a free place, rather their own */
 const hallFor = (g: Game, u: Doer) => [hallOf(g, u), ...g.halls].find(h => h?.racks.includes(undefined))
+/** When there is more data, in words */
+export const dataComes = (g: Game) => {
+    const soon = DATA.hours.find(h => h > hourOf(g))
+    return online(g) ? `More comes ${soon ? `at ${soon}:00` : `tomorrow at ${DATA.hours[0]}:00`}, from everybody who is online with you.` : 'It comes from everybody who is online with you, and nobody is yet: connect homes.'
+}
 /** What the next server takes, and how much of it is there */
 export const nextServer = (g: Game) => [...STUFF.filter(k => FLOWS.server.takes[k]).map(k => ({what: k as StuffId | 'data', has: stockOf(g, k), of: FLOWS.server.takes[k]!})), {what: 'data' as const, has: g.data, of: DATA.server}]
 /** So many more servers fit in, beside those that somebody makes or brings just now */
@@ -470,8 +483,11 @@ const worksAt = (g: Game, u: Doer, flow: Making) => {
 /** Their table is in this office from now on */
 function sitsIn(g: Game, u: Doer, k: number) {
     const table = tableAt(g, k, u), other = team(g).find(o => o !== u && o.table === table)
+    const was = atTable(g, table)
     if (other) other.table = u.table
     u.table = table
+    // who only stood there goes to the other one
+    if (other && !other.job && !other.away && !other.path.length && other.x === was.x && other.y === was.y) begins(other, 'come')
 }
 /** It is there, or something that was begun can go on */
 function canMake(g: Game, u: Doer, flow: Making): boolean {
@@ -481,8 +497,8 @@ function canMake(g: Game, u: Doer, flow: Making): boolean {
         // only who works for the hall, and first they finish what is on their table
         if (is || ready || !hallOf(g, u) || g.data < DATA.server) return false
     }
-    // who works for the hall waits for what the next server takes, and uses nothing up in the meantime
-    const isMaker = flow !== 'server' && !is && !ready && !u.holds && !!hallOf(g, u) && racksFor(g, u) > 0
+    // who works for the hall waits for what the next server takes. Only when it is the data that is missing there is time for something else
+    const isMaker = flow !== 'server' && !is && !ready && !u.holds && !!hallOf(g, u) && racksFor(g, u) > 0 && g.data >= DATA.server
     if (isMaker) return false
     const begun = !!is || !!ready || !!poles || u.job === flow && !!u.holds && isA(u.holds.what, GOES[flow][1])
     if ((FLOWS[flow].age ?? 0) > g.age || isReplaced(g, flow) && !begun) return false
@@ -490,13 +506,24 @@ function canMake(g: Game, u: Doer, flow: Making): boolean {
 }
 /** Which office that is: what somebody made stays in the office where they made it, and scrap goes where it was meant for */
 const goesTo = (u: Doer) => u.role === 'builder' || u.role === 'layer' ? officeOf(u.table) : u.role === 'collector' ? u.office : undefined
+/** The free rack for what this one brings: each who brings something has another one, rather in another column, so that nobody stands where somebody stands */
+function rackOf(g: Game, h: Hall, u: Doer): number {
+    const free = h.racks.flatMap((o, i) => o ? [] : [i]), taken: number[] = []
+    for (const o of team(g)) {
+        if (o.holds?.what !== 'server' || hallFor(g, o) !== h) continue
+        const rest = free.filter(i => !taken.includes(i)), i = rest.find(k => !taken.some(t => t % RACK_ROW === k % RACK_ROW)) ?? rest[0] ?? -1
+        if (o === u) return i
+        taken.push(i)
+    }
+    return -1
+}
 /** Brings a server into the hall: true when it runs there */
 function installs(g: Game, u: Doer): boolean {
-    const h = hallFor(g, u)
-    if (!h || !isAt(g, u, hallDoor(h))) return false
+    const h = hallFor(g, u), rack = h ? rackOf(g, h, u) : -1
+    if (!h || rack < 0 || !isAt(g, u, beforeRack(h, rack))) return false
     face(u, u.x, h.y)
     if (!took(u)) return false
-    h.racks[h.racks.indexOf(undefined)] = 'server'
+    h.racks[rack] = 'server'
     less(u)
     g.events.push('server')
     return !u.holds
@@ -589,7 +616,7 @@ const JOBS: Record<Job, {can(g: Game, u: Doer): boolean, run(g: Game, u: Doer): 
             }
             if (!u.holds) return void (u.job = undefined)
             // as much of it as they can carry, while they stand there
-            const {what, n, from} = u.holds, place = rowFor(BELONGS, what)!, at = from === 'heap' && n < LOAD * teamHas(g, 'carries') ? HEAPS_OF[g.side].find(k => far(u, beside(g, 'heap', k * EACH)) < MM) : undefined, more = at === undefined ? -1 : inHeaps(g, what, [at])
+            const {what, n, from} = u.holds, place = rowFor(BELONGS, what)!, at = from === 'heap' && n < LOAD * teamHas(g, 'carries') ? HEAPS_OF[g.side].find(k => far(u, beside(g, 'heap', k * EACH)) < 3 * MM) : undefined, more = at === undefined ? -1 : inHeaps(g, what, [at])
             if (more >= 0 && hasRoom(g, place, what, u)) return void take(g, u, 'heap', what, more)
             const isEmpty = unload(g, u)
             if (from === 'heap') g.today.got += n - (u.holds?.n ?? 0)
@@ -731,7 +758,7 @@ export function waitsFor(g: Game, u: Doer): string {
     }
     if (hallOf(g, u) && racksFor(g, u) > 0) {
         const short = STUFF.filter(k => (FLOWS.server.takes[k] ?? 0) > stockOf(g, k))
-        return g.data < DATA.server ? 'The next server takes data. It comes during the day from everybody who is online with you.' : short.length ? `The next server takes ${lists(short.map(k => `${FLOWS.server.takes[k]} ${k}`))}. Collectors bring it.` : 'Others need what is there. A collector brings more.'
+        return g.data < DATA.server ? `The next server takes data. ${dataComes(g)}` : short.length ? `The next server takes ${lists(short.map(k => `${FLOWS.server.takes[k]} ${k}`))}. Collectors bring it.` : 'Others need what is there. A collector brings more.'
     }
     if (u.role === 'builder') {
         const flow = g.age ? 'desktop' : 'build', what = g.age ? 'desktop' : 'computer', short = STUFF.filter(k => (FLOWS[flow].takes[k] ?? 0) + isKept(g, k) > stockOf(g, k)), kept = short.filter(k => isKept(g, k))
@@ -750,6 +777,11 @@ function begins(u: Doer, job?: Job) {
     u.lift = 0
     u.path = []
 }
+/** They have a role and nothing to do, and do not stand where they belong: at their own table, and who sells at their stand. Else all who wait would stand where they were last, and that is often the same place */
+function isLost(g: Game, u: Doer) {
+    const p = atTable(g, u.table)
+    return !!u.role && u.at === undefined && (u.x !== p.x || u.y !== p.y)
+}
 /** By day they do what belongs to their role: first what they are at, then the first of its jobs that can be done. In the evening they go home */
 function choose(g: Game, u: Doer) {
     const hour = hourOf(g), isDay = hour >= UP && phaseAt(Math.max(hour, START)) === 0
@@ -767,7 +799,7 @@ function choose(g: Game, u: Doer) {
     findsStand(g, u)
     // on the way to where they were sent, or to the office
     if (u.path.length && !u.job || u.job === 'come' && !u.role) return
-    const does = u.role ? ROLES[u.role].does : [], job = does.find(k => k === u.job && JOBS[k].can(g, u)) ?? does.find(k => k !== u.job && JOBS[k].can(g, u)) ?? (canUnload(g, u) ? 'come' : undefined)
+    const does = u.role ? ROLES[u.role].does : [], job = does.find(k => k === u.job && JOBS[k].can(g, u)) ?? does.find(k => k !== u.job && JOBS[k].can(g, u)) ?? (canUnload(g, u) || isLost(g, u) ? 'come' : undefined)
     // with nothing to do yet they still come
     if (job !== u.job && (job || u.job !== 'come')) begins(u, job)
 }

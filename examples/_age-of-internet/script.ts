@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
     AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DATA, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HALL, hallRect, HEAPS, HOMES, hourOf, inStock, isFound, isPlaced, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
-    NETS, nextAge, nextServer, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, Placed, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, serversOf, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, usersOf, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS,
+    NETS, nextAge, dataComes, nextServer, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, Placed, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, serversOf, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, usersOf, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -748,7 +748,7 @@ async function init() {
         const next = biggerThan(game, what, at)
         if (what === 'hall') {
             const mine = serversOf(game), other = known()[1] as Game | undefined, theirs = other ? serversOf(other) : 0, all = makers(at), isBuilding = all.find(u => game.tables[u.table].work?.flow === 'server' || game.tables[u.table].ready === 'server'), brings = all.find(u => u.holds?.what === 'server'), lacks = nextServer(game).find(o => o.has < o.of), nameOf_ = (u: Doer) => nameOf(u === game.you ? 'you' : (u as Worker).id)
-            const now = !game.halls[at].racks.includes(undefined) ? 'The hall is full. When an old server breaks there is room again.' : !all.length ? 'Nobody makes servers. Press Send a builder.' : all.every(u => u.away) ? 'Everybody sleeps. They go on in the morning.' : brings ? `${nameOf_(brings)} brings a server.` : isBuilding ? `${nameOf_(isBuilding)} builds a server.` : lacks ? lacks.what === 'data' ? 'The next server waits for data. It comes during the day from everybody who is online with you.' : `The next server waits for ${lacks.what}. Collectors bring them from the scrap heaps${lacks.what === 'chips' ? ' in the city' : ''}.` : `${nameOf_(all[0])} begins with the next server.`
+            const now = !game.halls[at].racks.includes(undefined) ? 'The hall is full. When an old server breaks there is room again.' : !all.length ? 'Nobody makes servers. Press Send a builder.' : all.every(u => u.away) ? 'Everybody sleeps. They go on in the morning.' : brings ? `${nameOf_(brings)} brings a server.` : isBuilding ? `${nameOf_(isBuilding)} builds a server.` : lacks ? lacks.what === 'data' ? `The next server waits for data. ${dataComes(game)}` : `The next server waits for ${lacks.what}. ${whoBrings(lacks.what)}` : `${nameOf_(all[0])} begins with the next server.`
             return `${now} ${mine ? usersOf(game) ? `${usersOf(game)} desktops search with you, and each brings ${DATA.ads} cash every morning.` : 'Nobody searches with you yet. Everybody who is online looks at it once a day.' : 'With the first one your search machine runs.'}${theirs ? ` ${names(1)} has ${theirs} ${theirs === 1 ? 'server' : 'servers'} and ${usersOf(other!)} desktops.` : ''}`
         }
         if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, and tap Seller. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
@@ -1022,6 +1022,18 @@ async function init() {
     /** What comes next at the beginning: until it is so. Who has done all of it knows how it goes */
     const homesFound = () => new Set(HOMES.filter((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house)).map(h => h.house)).size
     const saves = () => `you have ${Math.min(cashOf(game.you), costOf(game, 'age'))} of ${costOf(game, 'age')} cash`, inHQ = (what: string) => isHQ() ? `tap ${what} at the bottom` : `tap Headquarters, then ${what}`
+    /** What is still missing for something that they want to buy, in words */
+    const stillTakes = (what: Good) => (Object.entries(takesOf(game, what)) as [StuffId, number][]).filter(([k, n]) => stockOf(game, k) < n).map(([k, n]) => `${n - stockOf(game, k)} more ${k}`).join(' and ')
+    /** Who is on the way with what is missing */
+    const whoBrings = (k: StuffId) => {
+        const all = team(game).filter(u => u.job === 'fetch' && u.gets === k), u = all.find(o => o.holds) ?? all[0], name = u && nameOf(u === game.you ? 'you' : (u as Worker).id)
+        return !u ? team(game).some(o => o.role === 'collector') ? `A collector gets ${k} as soon as they can.` : `Nobody collects ${k}: make somebody a collector.` : u.holds ? `${name} brings ${k} now.` : `${name} is on the way to get ${k}${k === 'chips' ? ' in the city' : ''}.`
+    }
+    const firstServer = () => {
+        const lacks = nextServer(game).find(o => o.has < o.of), isBuilding = team(game).some(u => game.tables[u.table].work?.flow === 'server' || game.tables[u.table].ready === 'server' || u.holds?.what === 'server')
+        return isBuilding || !lacks ? 'Your builders make the first server now' : lacks.what === 'data' ? `Your first server waits for data. ${dataComes(game).slice(0, -1)}` : `Your first server waits for ${lacks.of - lacks.has} more ${lacks.what}. ${whoBrings(lacks.what).slice(0, -1)}`
+    }
+    const makersOfAll = () => team(game).some(u => u.role === 'builder' && u.first !== undefined && !!game.halls[u.first])
     const GOALS: [() => string, () => boolean][] = [
         [() => `Look around: ${isTouch() ? 'drag with a finger' : 'move two fingers on the trackpad, or drag with the right mouse button'}`, () => moved || game.age > 0],
         [() => `Buy a stand: ${inHQ('Stand')}`, () => game.stands.length > 0],
@@ -1040,10 +1052,10 @@ async function init() {
         [() => 'Wait until the first home is connected. To choose which one: tap your cable layer, then a home', () => ROUTES.some((_, i) => isConnected(game, i))],
         [() => 'See who is online with you: tap the three colours on the right', () => coloured || online(game) > 20],
         [() => `Get to the ${AGES[3]?.name}: ${saves()}`, () => game.age > 2 || !!game.won],
-        [() => `Build a server hall: ${inHQ('Server hall')}`, () => game.halls.length > 0 || !!game.won],
-        [() => 'Make servers for your search machine: tap the server hall, then Send a builder', () => serversOf(game) > 0 || !!game.won],
-        [() => `Get more users than ${known()[1] ? names(1) : 'the other company'}, and at least 30: make more servers. You have ${usersOf(game)}`, () => usersOf(game) >= 30 && sides(game).every(c => !c.side || usersOf(c) < usersOf(game)) || !!game.won],
-        [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: connect more homes, make more servers, and sell more desktops`, () => !!game.won],
+        [() => game.saving?.what === 'hall' ? `Your server hall comes as soon as there are ${stillTakes('hall') || 'enough chips'}. ${whoBrings((Object.keys(takesOf(game, 'hall')) as StuffId[]).find(k => stockOf(game, k) < takesOf(game, 'hall')[k]!) ?? 'chips').slice(0, -1)}` : `Build a server hall: ${inHQ('Server hall')}`, () => game.halls.length > 0 || !!game.won],
+        [() => makersOfAll() ? firstServer() : 'Make servers for your search machine: tap the server hall, then Send a builder', () => serversOf(game) > 0 || !!game.won],
+        [() => `Get more users than ${known()[1] ? names(1) : 'the other company'}, and at least 30: ${game.halls.some(h => h.racks.includes(undefined)) ? 'make more servers' : 'tap the server hall, and make it bigger'}. You have ${usersOf(game)}`, () => usersOf(game) >= 30 && sides(game).every(c => !c.side || usersOf(c) < usersOf(game)) || !!game.won],
+        [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: ${game.halls.some(h => h.racks.includes(undefined)) ? 'make more servers' : 'tap the server hall and make it bigger'}, connect more homes, and sell more desktops`, () => !!game.won],
     ]
     /** Who begins alone does all of it with their own hands first */
     const ALONE: typeof GOALS = [

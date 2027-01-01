@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HALL, HOMES, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
+import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HALL, HOMES, RACK_ROW, RACK_STEP, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -183,7 +183,7 @@ export function officeGeometry(side = 0, level = 1, sign = 'OFFICE'): BufferGeom
     ])
 }
 /** Where the cabinets stand in a server hall, from its middle (m): three rows, with room to walk between them */
-export const RACKS = Array.from({length: 18}, (_, i) => ({x: (i % 6 - 2.5) * 1.62, z: 2.35 - Math.floor(i / 6) * 2.15}))
+export const RACKS = Array.from({length: 18}, (_, i) => ({x: (i % RACK_ROW - (RACK_ROW - 1) / 2) * RACK_STEP / 1000, z: 2.35 - Math.floor(i / RACK_ROW) * 2.15}))
 /** So much bigger is a server in the hall than in somebody's hands */
 export const RACKED = 1.75
 /** A cool floor with a low wall at the back and at the left, its sign, and a fan that keeps it cool */

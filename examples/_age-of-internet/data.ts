@@ -206,12 +206,12 @@ export const ROLES: Table<RoleId, Role> = {
 }
 /** Where a game can begin. The later ones are companies that have grown up to there by the same rules: see `starts.ts` */
 export type StageId = 'garage' | 'team' | 'desktop' | 'network' | 'search'
-export const STAGES: Table<StageId, {name: string, says: string, age: number, /** who works there when it begins from nothing. How many there can be is up to the tables, and one of those is yours */ workers: RoleId[], /** how big the office is, a place in SIZES */ office: number}> = {
+export const STAGES: Table<StageId, {name: string, says: string, age: number, /** who works there when it begins from nothing. How many there can be is up to the tables, and one of those is yours */ workers: RoleId[], /** how big the office is, a place in SIZES */ office: number, /** every company begins with full stores of metal, wires and chips, so that one can build right away */ isFull?: boolean}> = {
     garage: {name: 'Garage', says: 'Only you, in a small office. You do everything yourself, until you can pay somebody.', age: 0, workers: [], office: 0},
     team: {name: 'First team', says: 'You have an office and four people. What is missing is a stand.', age: 0, workers: ['collector', 'builder', 'builder', 'seller'], office: 1},
     desktop: {name: 'Desktop Age', says: 'Your company sells well, and people begin to want desktops.', age: 1, workers: [], office: 1},
     network: {name: 'Network Age', says: 'You have two offices and two stands. Now you can connect homes.', age: 2, workers: [], office: 1},
-    search: {name: 'Search Age', says: 'People are online with you, and leave data. Now you can build a search machine from it.', age: 3, workers: [], office: 1},
+    search: {name: 'Search Age', says: 'People are online with you, and leave data. Your stores are full: now you can build a search machine.', age: 3, workers: [], office: 1, isFull: true},
 }
 /**
  * How big a stand or an office is: at first, and after each time that you make it bigger. Only what holds more changes, nothing that is there moves.
