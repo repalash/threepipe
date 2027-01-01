@@ -19,7 +19,7 @@ import * as roadSegment from '../road-segment/road-segment.mjs'
 import * as railTrack from '../rail-track/rail-track.mjs'
 
 export const meta = {id: 'tunnel-portal', label: 'Tunnel portal (road)', ground: false,
-    variants: {rail: {params: {variant: 'rail'}}, 'rail-double': {params: {variant: 'rail-double'}}, lining: {params: {variant: 'lining'}}}}
+    variants: {rail: {params: {variant: 'rail'}}, 'rail-double': {params: {variant: 'rail-double'}}, lining: {params: {variant: 'lining'}}, 'fault-low': {params: {fault: 'low'}}}} // fault-low: a planted fault, must fail
 
 export const LINING = 0.5, HEAD_T = 1.0, COPING = 1.5, RING = 0.5, RING_OUT = 0.150
 export const VERGE = 1.0
@@ -31,7 +31,7 @@ export function build(b) {
     // the opening: half width r, the springing at ys, the floor y0 (the road's formation; the rail's formation)
     const r = rail ? (dbl ? BED.ub + TRACKS / 2 + 0.79 : BED.ub + 0.79) : T.W + VERGE
     const y0 = rail ? 0 : -FORMATION
-    const ys = rail ? top + (dbl ? 3.0 : 3.5) : 3.5, crown = ys + r
+    const ys = (rail ? top + (dbl ? 3.0 : 3.5) : 3.5) - (b.params.fault === 'low' ? 0.5 : 0), crown = ys + r // fault-low: the springing 0.5 m low
     const n = [48, 24, 12][lod]
     const xin = v === 'lining' ? -6 : -12, xhead = v === 'lining' ? 6 : 0 // the lining runs from xin to xhead
     // the opening's outline [z, y] (walls, then the arch over the top), offset by d (0 the inner face, LINING the outer)

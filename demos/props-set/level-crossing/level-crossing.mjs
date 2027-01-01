@@ -21,6 +21,7 @@ import * as railTrack from '../rail-track/rail-track.mjs'
 export const meta = {id: 'level-crossing', label: 'Level crossing (half barriers)', ground: false, origin: 'route',
     variants: {passive: {params: {variant: 'passive'}}, double: {params: {variant: 'double'}}},
     poses: [{label: 'barriers down', params: {barrier: 'down'}}]}
+meta.variants['fault-boom'] = {params: {barrier: 'down', fault: 'boom'}} // a planted fault: the booms 20° short of down (must fail)
 
 const matchP = (pat, n) => pat.endsWith('*') ? n.startsWith(pat.slice(0, -1)) : pat === n
 export const LC = {flat: 0.61, vc: 200, crownFade: 6.0, kerbFade: 3.0, flangeway: 0.070, boomUp: 88, boomH: 1.20, stripe: 0.406, mastZ: 5.6, mastX: 4.6, crossH: 2.74, lamp: 0.300, disc: 0.600}
@@ -156,23 +157,29 @@ export function build(b) {
         // the boom: in the plane z = zm + 0.40 (toward the approach), from its pivot at the mast's x out to 0.5 m past the
         // centre line; 406 mm bands, red and white; three red lamps on it; turning 88° up about z
         const crown = yRoad(zm) + T.W * FALL * fade(Math.abs(zm) - t1, LC.crownFade)
-        const yb = crown + LC.boomH, zb = zm + fz * 0.40, pivot = [xs, yb, zb]
-        const xEnd = -drive * side * 0.5, len = Math.abs(xEnd - xs), dir = Math.sign(xEnd - xs)
-        importMesh(b, `boom-arm-${tag}`, 'steel-dark', boxMesh([xs - 0.05, yb - 0.05, Math.min(zm + fz * 0.05, zb - fz * 0.052)], [xs + 0.05, yb + 0.05, Math.max(zm + fz * 0.05, zb - fz * 0.052)]))
+        // the pivot 0.80 m road-ward of the mast, so the boom stands up beside the lamps and the cross, not in front of
+        // them (chosen); an L-shaped arm from the mast carries it
+        const px = xs - Math.sign(xs) * 0.80
+        const yb = crown + LC.boomH, zb = zm + fz * 0.40, pivot = [px, yb, zb]
+        const xEnd = -drive * side * 0.5, len = Math.abs(xEnd - px), dir = Math.sign(xEnd - px)
+        importMesh(b, `boom-arm-${tag}`, 'steel-dark', boxMesh([Math.min(xs, px) - 0.04, yb - 0.05, Math.min(zm + fz * 0.06, zm + fz * 0.14)], [Math.max(xs, px) + 0.04, yb + 0.05, Math.max(zm + fz * 0.06, zm + fz * 0.14)]))
+        importMesh(b, `boom-arm2-${tag}`, 'steel-dark', boxMesh([px - 0.04, yb - 0.05, Math.min(zm + fz * 0.10, zb - fz * 0.052)], [px + 0.04, yb + 0.05, Math.max(zm + fz * 0.10, zb - fz * 0.052)]))
+        b.allowOverlap(`boom-arm2-${tag}`, `boom-arm-${tag}`, 'the arm\'s two limbs are welded')
         const bw = 0.08, bh = 0.10, nB = Math.ceil((len - 0.10) / LC.stripe), white = new Mesh(), red = new Mesh()
         for (let i = 0; i < nB; i++) {
-            const a = xs + dir * (0.10 + i * LC.stripe), c2 = xs + dir * Math.min(len, 0.10 + (i + 1) * LC.stripe)
+            const a = px + dir * (0.10 + i * LC.stripe), c2 = px + dir * Math.min(len, 0.10 + (i + 1) * LC.stripe)
             ;(i % 2 ? white : red).merge(boxMesh([Math.min(a, c2), yb - bh / 2, zb - bw / 2], [Math.max(a, c2), yb + bh / 2, zb + bw / 2]))
         }
         const nw = importMesh(b, `boom-${tag}`, 'paint-white', white), nr = importMesh(b, `boom-red-${tag}`, 'paint-red', red)
-        const hub = importMesh(b, `hub-${tag}`, 'steel-dark', boxMesh([xs - 0.10, yb - 0.10, zb - bw / 2], [xs + 0.10, yb + 0.10, zb + bw / 2]))
+        const hub = importMesh(b, `hub-${tag}`, 'steel-dark', boxMesh([px - 0.10, yb - 0.10, zb - bw / 2], [px + 0.10, yb + 0.10, zb + bw / 2]))
         const bl = []
-        if (lod < 2) for (let i = 0; i < 3; i++) { const xl = xs + dir * (0.10 + (len - 0.10) * (0.3 + 0.3 * i)); bl.push(b.cyl(`boom-lamp-${tag}${i}`, 'led-red', [xl, yb + bh / 2, zb], 0.05, 0.05, {segments: [16, 8][lod]})) }
+        if (lod < 2) for (let i = 0; i < 3; i++) { const xl = px + dir * (0.10 + (len - 0.10) * (0.3 + 0.3 * i)); bl.push(b.cyl(`boom-lamp-${tag}${i}`, 'led-red', [xl, yb + bh / 2, zb], 0.05, 0.05, {segments: [16, 8][lod]})) }
         // the moving parts: the white bands carry the red bands, the hub and the lamps
         const upA = dir * LC.boomUp
         b.moves(hub, pivot, 'z', down ? [0, upA / 3, 2 * upA / 3, upA] : [0, -upA / 3, -2 * upA / 3, -upA])
         for (const n of [nw, nr, ...bl]) b.attach(n, hub)
         if (!down) for (const n of [nw, nr, hub, ...bl]) b.run({op: 'transform', object: n, angle: upA * Math.PI / 180, axis: 'z', pivot})
+        if (down && b.params.fault === 'boom') for (const n of [nw, nr, hub, ...bl]) b.run({op: 'transform', object: n, angle: dir * 20 * Math.PI / 180, axis: 'z', pivot})
         m.boom = {nw, nr, hub, pivot, dir, yb, crown, len}
         b.touches(`boom-${tag}`, `boom-red-${tag}`, 'the bands are one boom'); b.touches(`boom-${tag}`, `hub-${tag}`, 'the boom in its hub'); b.touches(`boom-red-${tag}`, `hub-${tag}`, 'the boom in its hub')
         for (const n of bl) { b.touches(n, `boom-${tag}`, 'lamps on the boom'); b.touches(n, `boom-red-${tag}`, 'lamps on the boom') }

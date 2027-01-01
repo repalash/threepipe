@@ -13,7 +13,7 @@
 import {MM} from '../lib.mjs'
 import {line, arc, chain, stations, slab, prismMesh, importMesh, Mesh, at, grid as gridLines} from './mesh.mjs'
 import {LANE, CH, FALL, KERB, FW, FORMATION, LAYERS, MARK, roadType, fwEnd, edgeSections, edgeAlong, alongUnit, units, sub,
-    dashes, dashRuns, touchAll, endSection, finishProbes, roadSectionArea, measureAt, near} from './kit.mjs'
+    tactile, dashes, dashRuns, touchAll, endSection, finishProbes, roadSectionArea, measureAt, near} from './kit.mjs'
 import {dropPlan, rampTop, rampNodes} from '../sidewalk/sidewalk.mjs'
 
 export const RR = 6.0 // kerb return radius (chosen within MfS's 1 to 7 m)
@@ -105,6 +105,7 @@ export function junction(b, {arms = 'T', mainLanes = 2, std = 'uk', drive = 'rig
         const name = `k${sx > 0 ? 'e' : 'w'}${sz > 0 ? 'n' : 's'}-`
         parts.push(...edgeAlong(b, name, r, st, {sgn: 1, off: 0, edgeAt, joints, jointsAt: k => k === 'kerb' ? kerbJoints : null}))
         chains.push({r, st, sx, sz, name, drops})
+        for (const [i, p] of drops.entries()) parts.push(...tactile(b, `${name}d${i}-`, r, p.a, p.c, rampTop(p.flush.kt), {fw: lod < 2 ? [`${name}fw-surf`, `${name}fw-bin`] : [`${name}fw-surf`], merged: lod >= 2}))
     }
     // the T's far side: one straight kerb along z = -Wm, footway to -z, with the two main-arm drops opposite
     let far = null
@@ -122,6 +123,7 @@ export function junction(b, {arms = 'T', mainLanes = 2, std = 'uk', drive = 'rig
         const edgeAt = fr => ({kt: kt(fr.s), top: rampTop(kt(fr.s)), nodes: rampNodes(kt(fr.s), feM), fe: feM})
         parts.push(...edgeAlong(b, 'kfar-', r, st, {sgn: 1, off: 0, edgeAt, joints, jointsAt: k => k === 'kerb' ? kerbJoints : null}))
         far = {r, st, drops}
+        for (const [i, p] of drops.entries()) parts.push(...tactile(b, `kfar-d${i}-`, r, p.a, p.c, rampTop(p.flush.kt), {fw: lod < 2 ? ['kfar-fw-surf', 'kfar-fw-bin'] : ['kfar-fw-surf'], merged: lod >= 2}))
     }
     // the carriageway region: inside the channels (CH from every kerb face), closed across the arm ends
     const off = (c, s) => { const fr = c.r.at(s); const p = at(fr, -CH, 0); return [p[0], p[2]] }
@@ -230,7 +232,7 @@ function junctionMarks(b, {Tm, Ts, H, both, std, drive, Lm, Zs}) {
 export function junctionChecks(b, J, {arms}) {
     const {parts, marks, chains, far, Tm, Ts} = J
     const isMark = n => n.startsWith('mark')
-    touchAll(b, 'pavement layers, kerbs and units laid against each other', [...parts, ...marks], (a, c) => (isMark(a) || isMark(c)) && [a, c].includes('surface'))
+    touchAll(b, 'pavement layers, kerbs, units and tactile slabs laid against each other', [...parts, ...marks], (a, c) => ((isMark(a) || isMark(c)) && [a, c].includes('surface')) || (a.replace('blisters', 'tactile') === c || c.replace('blisters', 'tactile') === a))
     for (const m of marks) b.allowOverlap(m, 'surface', 'markings are laid 1.5 mm into the surface course (chosen)')
     for (const c of chains) {
         b.landmark(`${c.name}kerb: top +0.125`, `${c.name}kerb`, 'max', 'y', KERB.up)
@@ -256,7 +258,8 @@ export function junctionChecks(b, J, {arms}) {
                 const low = VK.filter(v => near(v[1], p.flush.kt, 0.05 * MM) && acr(v) > 0.05 && Math.abs(along(v)) < 3).map(along)
                 const flushLen = low.length ? Math.max(...low) - Math.min(...low) : 0
                 // the footway ramp: the steepest fall across within the drop, and the kerb's slope along its transitions
-                const fw = VF.filter(v => Math.abs(along(v)) < 1.2 + 3.7 && v[1] > -0.01)
+                // the footway's surface outside the tactile slabs (the hole's edges are not the walking surface)
+                const fw = VF.filter(v => Math.abs(along(v)) < 1.2 + 3.7 && v[1] > -0.01 && !(Math.abs(along(v)) < p.flush.w / 2 + 0.01 && acr(v) < KERB.w + 1.2 + 0.01))
                 const across = steepest(fw, along, acr), alongK = steepest(VK.filter(v => acr(v) > 0.05 && acr(v) < 0.13 && v[1] > 0.004), acr, along)
                 out.push({label: `${k.name} drop at s ${((p.a + p.c) / 2).toFixed(2)}: kerb top`, got: (Math.max(...top) / MM).toFixed(2), want: `${(p.flush.kt / MM).toFixed(2)} (flush +6 mm) ±0.5`, ok: Math.abs(Math.max(...top) - p.flush.kt) <= 0.5 * MM},
                     {label: `${k.name} drop: flush length`, got: (flushLen / MM).toFixed(1), want: `${((p.flush.w - (b.lod === 0 ? KERB.joint : 0)) / MM).toFixed(1)} ±1`, ok: Math.abs(flushLen - (p.flush.w - (b.lod === 0 ? KERB.joint : 0))) <= 1 * MM},

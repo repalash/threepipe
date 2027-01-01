@@ -29,6 +29,8 @@ import * as track from '../rail-track/rail-track.mjs'
 import * as rcurve from '../rail-curve/rail-curve.mjs'
 import * as turnout from '../rail-turnout/rail-turnout.mjs'
 import * as bstop from '../buffer-stop/buffer-stop.mjs'
+import * as sw from '../sidewalk/sidewalk.mjs'
+import {edgeSections, sectionArea, fwEnd} from './kit.mjs'
 
 export const meta = {id: 'roads', label: 'Roads and rail kit: test layout', lods: [1], ground: false, origin: 'route'}
 
@@ -57,14 +59,20 @@ export function build(b) {
     // the turnouts are right-handed so that their second track lies east, at x = 60.)
     P(track, 'RN1', 1, [56, R, -18])
     P(bstop, 'BS', 1, [56, R, -30])
-    P(rcurve, 'RC0', 2, [356, R, -36]); P(rcurve, 'RC1', 2, [356, R, -36], {from: 15})
+    // the six 15° segments of the R 300 bend (all placed by the same arc centre), then the single-track rail portal on
+    // the bend's end (x = 356, heading east)
+    const RCS = [0, 1, 2, 3, 4, 5].map(k => P(rcurve, `RC${k}`, 2, [356, R, -36], {from: 15 * k}))
+    P(portal, 'PRC', 2, [368, R, -336], {variant: 'rail'})
+    // sidewalk pieces off the crossroads: a kerb return, a straight and a driveway on one kerb line (z = -32)
+    P(sw, 'SWC', 0, [128, 0, -26], {variant: 'corner'})
+    P(sw, 'SWS', 2, [134, 0, -32]); P(sw, 'SWD', 2, [146, 0, -32], {variant: 'driveway'})
     P(track, 'RS1', 1, [56, R, 18])
     P(turnout, 'SD', 3, [56, R, 24], {variant: 'siding', hand: 'right'}) // z 24 to 96
     P(turnout, 'XO', 3, [56, R, 96], {variant: 'crossover', hand: 'right'}) // z 96 to 168
     P(portal, 'PRR', 1, [58, R, 180], {variant: 'rail-double'}) // its tracks at x 56 and 60, front z 168 to 180
     // the two curve segments meet on a radial plane: their parts there only touch (Manifold)
     const cp = ['ballast', 'sleepers', 'pad-l', 'pad-r', 'rail-l', 'rail-r', 'head-l', 'head-r']
-    for (const a of cp) for (const c of cp) b.touches(`RC0/${a}`, `RC1/${c}`, 'the two curve segments meet on their 15° radial plane')
+    for (let k = 0; k < 5; k++) for (const a of cp) for (const c of cp) b.touches(`RC${k}/${a}`, `RC${k + 1}/${c}`, 'consecutive curve segments meet on their 15° radial plane')
     // ---- joins: a 0.5 mm slice each side of every join plane, filled by each side's pieces alike
     const T2 = roadType(2), T4 = roadType(4), ref2 = roadSectionArea(T2), ref4 = roadSectionArea(T4), refC = roadSectionArea(T2, 'setts')
     const roadJoins = [ // [axis, value, the line's other coordinate, low piece, high piece, reference]
@@ -85,14 +93,23 @@ export function build(b) {
         rows.at(-1).pair = rows.at(-2); rows.at(-1).ref = ref
     }
     // rail joins: the ballast and rails of each side alike (the plain track's section)
-    const railJoins = [['z', -12, 56, 'RN1', 'LC'], ['z', -24, 56, 'BS', 'RN1'], ['z', -36, 56, 'RC0', 'BS'], ['z', 12, 56, 'LC', 'RS1'], ['z', 24, 56, 'RS1', 'SD'], ['z', 96, 58, 'SD', 'XO'], ['z', 168, 58, 'XO', 'PRR']]
+    const railJoins = [['x', 356, -336, 'RC5', 'PRC'], ['z', -12, 56, 'RN1', 'LC'], ['z', -24, 56, 'BS', 'RN1'], ['z', -36, 56, 'RC0', 'BS'], ['z', 12, 56, 'LC', 'RS1'], ['z', 24, 56, 'RS1', 'SD'], ['z', 96, 58, 'SD', 'XO'], ['z', 168, 58, 'XO', 'PRR']]
     for (const [ax, v, c, lo, hi] of railJoins) {
         const W = 7.0
         for (const [side, piece] of [[-1, lo], [1, hi]]) {
             const a = side < 0 ? v - h : v, e = side < 0 ? v : v + h
-            rows.push(probe(b, `rail join ${lo}|${hi} (${ax} = ${v}): ${piece}`, [c - W, R - 0.01, a], [c + W, R + 0.75, e], {names: n => n.startsWith(`${piece}/`) && !/shoe|strut|tie|post|beam|machine|plate|walk|lining|headwall|wing-[lr][0-9]/.test(n), area: {ref: null, face: 2 * W * 0.76, h}})) // the track's own section (not the stop's shoes)
+            const [mn, mx] = ax === 'z' ? [[c - W, R - 0.01, a], [c + W, R + 0.75, e]] : [[a, R - 0.01, c - W], [e, R + 0.75, c + W]]
+            rows.push(probe(b, `rail join ${lo}|${hi} (${ax} = ${v}): ${piece}`, mn, mx, {names: n => n.startsWith(`${piece}/`) && !/shoe|strut|tie|post|beam|machine|plate|walk|lining|headwall|wing-[lr][0-9]/.test(n), area: {ref: null, face: 2 * W * 0.76, h}})) // the track's own section (not the stop's shoes)
         }
         rows.at(-1).pair = rows.at(-2); rows.at(-1).ref = null
+    }
+    const refSW = sectionArea(Object.values(edgeSections({fe: fwEnd(roadType(2))})))
+    for (const [v, lo, hi] of [[128, 'SWC', 'SWS'], [140, 'SWS', 'SWD']]) {
+        for (const [side, piece] of [[-1, lo], [1, hi]]) {
+            const a = side < 0 ? v - h : v, e = side < 0 ? v : v + h
+            rows.push(probe(b, `sidewalk join ${lo}|${hi} (x = ${v}): ${piece}`, [a, -0.6, -32 - 0.2], [e, 0.5, -32 + 2.6], {names: of(piece), area: {ref: null, face: 1.1 * 2.8, h}}))
+        }
+        rows.at(-1).pair = rows.at(-2); rows.at(-1).ref = refSW
     }
     b.verify('joins: both sides of every join fill the same section (within 0.1 %), roads the type\'s reference', [], () => rows.filter(r => r.pair).map(r => {
         const A = r.pair._A, B = r._A
@@ -139,6 +156,20 @@ export function build(b) {
     for (const hd of ['BS/head-l', 'BS/head-r']) probe(b, `the train run 0.1 m on into the stop meets ${hd}`, [56 - 1.575, TOR + 0.10, face - 0.0005], [56 + 1.575, TOR + 4.70, face + 0.1], {clear: false, names: n => n === hd})
     train('south main through the siding turnout and the crossover', 24, 168, 56, ['SD', 'XO'])
     train('the second track, the crossover to the portal', 100, 168, 60, ['SD', 'XO'])
+    const bend = (from, to, step) => { const out = []; for (let a = from; a < to - 1e-9; a += step) out.push(a); return out }
+    const arcAt = s => { const th = s / 300; return {x: 356 - 300 * Math.cos(th), z: -36 - 300 * Math.sin(th), ang: th} } // the bend from (56, -36) heading -z, turning east
+    const inBend = n => /^RC[0-5]\//.test(n) || n.startsWith('PRC/') || n.startsWith('BS/')
+    for (const s0 of bend(0, 300 * Math.PI / 2, 6)) {
+        const p = arcAt(s0 + 3), rot = p.ang // the track's direction: -z turned toward +x by the angle gone
+        probe(b, `train on the bend at s ${s0.toFixed(0)}: body`, [p.x - 1.575, TOR + 0.10, p.z - 3], [p.x + 1.575, TOR + 4.70, p.z + 3], {rotY: -rot, names: inBend})
+        for (const sg of [1, -1]) {
+            const q = arcAt(s0 + 1), gfx = q.x + sg * (GAUGE / 2 - 0.0180) * Math.cos(q.ang), gfz = q.z + sg * (GAUGE / 2 - 0.0180) * Math.sin(q.ang)
+            probe(b, `train on the bend at s ${(s0 + 1).toFixed(0)}: flange path ${sg > 0 ? 'inner' : 'outer'}`, [gfx - 0.0170, TOR - 0.030, gfz - 0.25], [gfx + 0.0170, TOR - 0.002, gfz + 0.25], {rotY: -q.ang, names: inBend})
+            const uc = railOffset(1).uc, hx = q.x + sg * (uc - 0.004) * Math.cos(q.ang), hz = q.z + sg * (uc - 0.004) * Math.sin(q.ang)
+            probe(b, `train on the bend at s ${(s0 + 1).toFixed(0)}: tread ${sg > 0 ? 'inner' : 'outer'} (>= 95 % filled)`, [hx - 0.015, TOR - 0.006, hz - 0.25], [hx + 0.015, TOR - 0.003, hz + 0.25], {clear: false, fill: 0.95, rotY: -q.ang, names: n => inBend(n) && /head/.test(n)})
+        }
+    }
+    probe(b, 'train into the curve portal: body', [356, TOR + 0.10, -336 - 1.575], [380, TOR + 4.70, -336 + 1.575], {names: n => n.startsWith('PRC/')})
     train('into the double portal (main)', 168, 192, 56, ['PRR']); train('into the double portal (second)', 168, 192, 60, ['PRR'])
     // ---- datums
     b.landmark('a road\'s kerb at +0.125 (W1)', 'W1/l-kerb', 'max', 'y', KERB.up, 1 * MM)

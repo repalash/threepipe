@@ -9,7 +9,7 @@
  */
 import {MM} from '../lib.mjs'
 import {line, arc, stations} from '../roads/mesh.mjs'
-import {arcStations, edgeSections, edgeAlong, KERB, FW, CH, FALL, FORMATION, roadType, fwEnd, sectionArea, touchAll, endSection, finishProbes, measureAt, near} from '../roads/kit.mjs'
+import {tactile, arcStations, edgeSections, edgeAlong, KERB, FW, CH, FALL, FORMATION, roadType, fwEnd, sectionArea, touchAll, endSection, finishProbes, measureAt, near} from '../roads/kit.mjs'
 
 export const meta = {id: 'sidewalk', label: 'Sidewalk and kerb (12 m)', ground: false, origin: 'route', lods: [0, 1],
     variants: {corner: {params: {variant: 'corner'}}, dropped: {params: {variant: 'dropped'}}, driveway: {params: {variant: 'driveway'}}}}
@@ -73,7 +73,9 @@ export function build(b) {
     const opts = {sgn: -1, off: 0, edge: {fe, ...(b.lod >= 1 ? {lod: 2} : {})}, edgeAt}
     if (jointsAt) opts.jointsAt = k => k === 'kerb' ? jointsAt(k) : unitsReg(st, L)
     parts = edgeAlong(b, '', route, st, opts)
-    touchAll(b, 'kerb, bed and footway layers laid against each other', parts)
+    // tactile blister paving over the pedestrian drop's flush width, 1200 deep (DfT 2021, 2.4.2); none at a driveway
+    if (v === 'dropped') parts.push(...tactile(b, '', route, plan.a, plan.c, rampTop(plan.flush.kt), {sgn: -1, fw: b.lod === 0 ? ['fw-surf', 'fw-bin'] : ['fw-surf'], merged: b.lod > 0}))
+    touchAll(b, 'kerb, bed, footway layers and tactile slabs laid against each other', parts, (a, c) => [a, c].includes('blisters') && [a, c].includes('tactile'))
     b.tile = {step: [L, 0, 0]}
     if (b.lod === 0) b.landmark('kerb face at z = 0 (the origin line)', 'kerb', 'max', 'z', 0)
     else b.landmark('channel edge at z = 0.150 (the channel is part of the kerb\'s section at LOD 1)', 'kerb', 'max', 'z', CH)
@@ -87,9 +89,11 @@ export function build(b) {
         rows.push({label: `kerb top in the ${plan.flush.w} m drop: ${kind}`, object: 'kerb', where: p => p[0] >= plan.a - L / 2 - 1e-6 && p[0] <= plan.c - L / 2 + 1e-6 && p[2] < -0.05, what: 'max', want: plan.flush.kt},
             {label: `the drop is ${plan.flush.w} m long at its low height${b.lod === 0 ? ' (less the 8 mm joints at its ends)' : ''}`, object: 'kerb', where: p => near(p[1], plan.flush.kt, 0.05 * MM) && p[2] < -0.1, axis: 0, what: 'span', want: plan.flush.w - (b.lod === 0 ? KERB.joint : 0)})
         // the ramps: the footway's slope across (down to the kerb) <= 1:12, and along the kerb (the side transitions) <= 1:11
-        b.verify('dropped kerb ramps', [{op: 'inspect', object: 'fw-surf', detail: true, limit: 1e7}, {op: 'inspect', object: 'kerb', detail: true, limit: 1e7}], ([rf, rk]) => {
-            const V = vertsOfAny(rf).filter(p => p[1] > 0)
-            const across = slopes(V, 0, 2), along = slopes(vertsOfAny(rk).filter(p => p[2] < -0.1 && p[1] > 0.002), 2, 0)
+        b.verify('dropped kerb ramps', [{op: 'inspect', object: 'fw-surf', detail: true, limit: 1e7}, {op: 'inspect', object: 'kerb', detail: true, limit: 1e7}, ...(v === 'dropped' ? [{op: 'inspect', object: 'tactile', detail: true, limit: 1e7}] : [])], ([rf, rk, rt]) => {
+            // the footway outside the tactile slabs (the hole's edges are not the walking surface; the slabs' own fall is
+            // the ramp's, checked with them)
+            const V = vertsOfAny(rf).filter(p => p[1] > 0 && !(p[0] > plan.a - L / 2 - 0.01 && p[0] < plan.c - L / 2 + 0.01 && -p[2] < KERB.w + 1.2 + 0.01))
+            const across = Math.max(slopes(V, 0, 2), rt ? slopes(vertsOfAny(rt).filter(p => p[1] > -0.01), 0, 2) : 0), along = slopes(vertsOfAny(rk).filter(p => p[2] < -0.1 && p[1] > 0.002), 2, 0)
             // heights are rounded to 0.01 mm by inspect: a slope between vertices 0.1 m apart is good to ±2e-4
             return [{label: 'steepest fall across the footway', got: `1:${(1 / across).toFixed(2)}`, want: '<= 1:12 (±2e-4: inspect rounds heights to 0.01 mm)', ok: across <= 1 / 12 + 2e-4},
                 {label: 'steepest side transition along the kerb', got: `1:${(1 / along).toFixed(2)}`, want: '<= 1:11', ok: along <= 1 / 11}]
@@ -99,7 +103,7 @@ export function build(b) {
     for (const [x, dir] of [[-L / 2, 1], [L / 2, -1]]) endSection(b, `end section at x = ${x}`, 'x', x, dir, [-0.5, -T.C], [0.5, 1], ref, parts)
     finishProbes(b)
     b.envelope([L, KERB.up + (fe - KERB.w) * FW.fall + FORMATION, fe + 0.05 + CH], 1 * MM)
-    b.budget(plan ? (b.lod === 0 ? 6000 : 3000) : (b.lod === 0 ? 900 : 450))
+    b.budget(plan ? (b.lod === 0 ? (v === 'dropped' ? 16000 : 6000) : 3000) : (b.lod === 0 ? 900 : 450)) // dropped: 18 tactile slabs, 648 blisters
     return b
 }
 

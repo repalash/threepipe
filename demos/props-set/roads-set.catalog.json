@@ -1,0 +1,492 @@
+{
+ "name": "threepipe roads and rail (set 7)",
+ "tag": "kit",
+ "note": "A modular road and rail kit whose pieces join on a 4 m grid: UK-dimensioned streets (DMRB CD 127/116, TSM ch 5, N. Yorks A1 layers, Inclusive Mobility and DfT tactile paving) and European ballasted track (60E1 rail, B70-class sleepers at 600 mm, an EW 60-300-1:9 turnout). Road pieces stand on the road datum (y = 0 at the kerb face) with their layers below; rail pieces stand on their formation, placed 0.420 m below the road datum. Each GLB is one level of detail, one mesh per material, moving parts (switch blades, barrier booms) as child nodes at their pivots.",
+ "gallery": "roads-set-sheet.png",
+ "assets": {
+  "road-segment": {
+   "name": "road_segment",
+   "label": "Road segment (2-lane, 12 m)",
+   "doc": "A 12 m straight 2-lane street: 7.30 m carriageway (two 3.65 m lanes, CD 127) crowned 1:40, 150 mm channel blocks, 125 x 255 half-battered kerbs on a concrete bed, 2.175 m footways falling 1:50 to the kerb, edging; 45/60/90/225 mm pavement layers to the formation at -0.420 (N. Yorks A1). TSM diagram 1008 centre line (2 m mark, 4 m gap). Origin at the centre on the route line, y = 0 the road surface at the kerb face; tiles every 12 m along x.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "palette:dark",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "4-lane": {
+     "name": "road_segment_4lane",
+     "label": "Road segment (4-lane, 12 m)",
+     "doc": "The 4-lane section: 14.60 m carriageway crowned 1:40, 2.525 m footways in a 20 m corridor, centre line 150 mm and lane lines (TSM 1005).",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:dark",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "one-way": {
+     "name": "road_segment_oneway",
+     "label": "Road segment (one-way, 12 m)",
+     "doc": "The 2-lane section marked for one-way traffic: a single lane line (TSM 1005), no centre line.",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:dark",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "cobble": {
+     "name": "road_segment_cobble",
+     "label": "Cobbled road segment (12 m)",
+     "doc": "The 2-lane street paved in granite setts (100 x 200 x 100 mm, domed, 10 mm joints) on 30 mm of sand; courses across the road, staggered, half courses at the ends so joins continue the pattern.",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:dark",
+      "material:stone",
+      "kit:threepipe-roads"
+     ]
+    },
+    "dirt": {
+     "name": "road_segment_dirt",
+     "label": "Gravel road segment (12 m)",
+     "doc": "A rural gravel road: 6.0 m running surface crowned 4 % (Gravel Roads manual), 150 mm wearing course on 150 mm base, 1.5 m shoulders falling 1:4. Joins only to itself.",
+     "tags": [
+      "category:street",
+      "setting:rural",
+      "era:modern",
+      "palette:neutral",
+      "material:stone",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "road-curve": {
+   "name": "road_curve",
+   "label": "Road curve (90\u00b0, R 36 m)",
+   "doc": "A 90\u00b0 bend of the 2-lane street, centreline radius 36 m (TxDOT RDM Table 4-4: above the 20 mph minimum), the section swept along the arc with radial kerb joints and the centre line in whole modules. Origin at the arc centre; its ends lie on x = 0 and z = 0, the route lines on the grid.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "palette:dark",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "4-lane": {
+     "name": "road_curve_4lane",
+     "label": "Road curve (90\u00b0, 4-lane)",
+     "doc": "The 4-lane section on the same 36 m centreline.",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:dark",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "road-junction-t": {
+   "name": "intersection_t",
+   "label": "T junction (2-lane)",
+   "doc": "A T junction: the main road 40 m along x, the stem to 20 m, kerb returns of R 6.0 (Manual for Streets), dropped kerbs with buff tactile blister paving at every crossing point (Inclusive Mobility 4.11, DfT 2021), a give-way line across the stem's entry half, the main centre line a warning line (TSM 1004). Origin where the route lines cross.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "palette:dark",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "4-lane": {
+     "name": "intersection_t_4lane",
+     "label": "T junction (4-lane main road)",
+     "doc": "The T junction with a 4-lane main road (20 m corridor) and a 2-lane stem.",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:dark",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "road-junction-cross": {
+   "name": "intersection_cross",
+   "label": "Crossroads (2-lane)",
+   "doc": "A crossroads of two 2-lane roads, 40 x 40 m, kerb returns of R 6.0, dropped kerbs with tactile paving on all four arms, give-way lines on both minor arms. Origin where the route lines cross.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "palette:dark",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ]
+  },
+  "roundabout": {
+   "name": "roundabout",
+   "label": "Compact roundabout (ICD 32 m)",
+   "doc": "A compact roundabout (DMRB CD 116): ICD 32 m, a 12 m kerbed central island, an overrun apron to r 10 behind a 75 mm full-battered kerb, a 6.0 m circulatory carriageway falling 1:40 outward, four 2-lane arms to +-24 m flaring to 5.0 m entries beside kerbed splitter islands, give-way lines along each entry. Origin at the centre.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "palette:dark",
+    "material:concrete",
+    "material:stone",
+    "kit:threepipe-roads"
+   ]
+  },
+  "sidewalk": {
+   "name": "sidewalk_kerb",
+   "label": "Sidewalk and kerb (12 m)",
+   "doc": "The road's kerb edge as a piece of its own: channel row, half-battered kerb on its bed, a 2.175 m footway falling 1:50, edging; 12 m long. Origin on the kerb face line, the road on +z.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "palette:neutral",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "corner": {
+     "name": "sidewalk_corner",
+     "label": "Sidewalk kerb return (R 6 m)",
+     "doc": "A 90\u00b0 kerb return of radius 6.0 m with its footway, the junctions' return. Origin at the arc centre.",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "dropped": {
+     "name": "sidewalk_dropped",
+     "label": "Sidewalk with dropped kerb",
+     "doc": "A pedestrian dropped kerb: 2.4 m flush (+6 mm) with two transition kerbs each side, the footway ramped at 1:12, buff tactile blister paving 1.2 m deep over the flush width (DfT 2021).",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "driveway": {
+     "name": "sidewalk_driveway",
+     "label": "Sidewalk with driveway crossover",
+     "doc": "A vehicle crossover: 3.6 m of kerbs with a 25 mm upstand, the footway on a 1:12 ramp.",
+     "tags": [
+      "category:street",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "rail-track": {
+   "name": "rail_track",
+   "label": "Rail track (12 m, ballasted)",
+   "doc": "12 m of ballasted standard-gauge track: 60E1 rails (60.21 kg/m) inclined 1:40 at 1435 mm gauge, 10 mm pads, 20 B70-class concrete sleepers at 600 mm with elastic clips, a faceted ballast bed 4.825 m wide (ARTC CoP s4: 300 mm under the sleepers, 400 mm shoulders, 1 in 1.5). Stands on its formation; tiles every 12 m.",
+   "tags": [
+    "category:structure",
+    "setting:rural",
+    "setting:urban",
+    "era:modern",
+    "palette:neutral",
+    "material:metal",
+    "material:concrete",
+    "material:stone",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "double": {
+     "name": "rail_track_double",
+     "label": "Rail track (double, 12 m)",
+     "doc": "Two tracks at 4.0 m centres (EU INF TSI) on one 8.825 m bed.",
+     "tags": [
+      "category:structure",
+      "setting:rural",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:metal",
+      "material:concrete",
+      "material:stone",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "rail-curve": {
+   "name": "rail_curve",
+   "label": "Rail curve (15\u00b0 of R 300 m)",
+   "doc": "15\u00b0 of a 300 m radius curve (78.5 m), 131 radial sleepers; six placed about the same centre make a 90\u00b0 bend whose ends lie on the grid. No cant. Origin at the arc centre.",
+   "tags": [
+    "category:structure",
+    "setting:rural",
+    "setting:urban",
+    "era:modern",
+    "palette:neutral",
+    "material:metal",
+    "material:concrete",
+    "material:stone",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "double": {
+     "name": "rail_curve_double",
+     "label": "Rail curve (double, 15\u00b0 of R 300/304 m)",
+     "doc": "Two concentric tracks 4.0 m apart.",
+     "tags": [
+      "category:structure",
+      "setting:rural",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:metal",
+      "material:concrete",
+      "material:stone",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "rail-turnout": {
+   "name": "rail_turnout",
+   "label": "Rail turnout (EW 60-300-1:9)",
+   "doc": "A DB-style EW 60-300-1:9 turnout (R 300 m, 6.3402\u00b0, a = b = 16.6155 m) on 36 m of track: planed switch blades on slide plates (moving: points normal and reverse), closure and wing rails, a V nose with 41 mm flangeways, check rails, long bearers with wedge pads, a point machine. Origin at the start of the through route.",
+   "tags": [
+    "category:structure",
+    "setting:rural",
+    "setting:urban",
+    "era:modern",
+    "palette:neutral",
+    "material:metal",
+    "material:concrete",
+    "material:stone",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "siding": {
+     "name": "rail_turnout_siding",
+     "label": "Rail turnout with siding (72 m)",
+     "doc": "The turnout and a closing curve of R 300 back to a parallel track 4.00 m off, on one bed.",
+     "tags": [
+      "category:structure",
+      "setting:rural",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:metal",
+      "material:concrete",
+      "material:stone",
+      "kit:threepipe-roads"
+     ]
+    },
+    "crossover": {
+     "name": "rail_crossover",
+     "label": "Rail crossover (72 m)",
+     "doc": "Two turnouts back to back between tracks 4.00 m apart, worked together.",
+     "tags": [
+      "category:structure",
+      "setting:rural",
+      "setting:urban",
+      "era:modern",
+      "palette:neutral",
+      "material:metal",
+      "material:concrete",
+      "material:stone",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "buffer-stop": {
+   "name": "buffer_stop",
+   "label": "Friction buffer stop",
+   "doc": "A friction buffer stop on 12 m of track: two buffers 1750 mm apart at 1.000 m over the rail top with 450 mm heads, a striped buffer beam with a red lamp, two welded A-frames on four friction shoes clamped to the rail heads.",
+   "tags": [
+    "category:structure",
+    "setting:rural",
+    "setting:urban",
+    "era:modern",
+    "palette:neutral",
+    "material:metal",
+    "material:concrete",
+    "material:stone",
+    "kit:threepipe-roads"
+   ]
+  },
+  "level-crossing": {
+   "name": "level_crossing",
+   "label": "Level crossing (half barriers)",
+   "doc": "A 2-lane road over a single track: the road level with the rail top for 0.61 m past the rails (INDOT 47-1.0) then ramped to the road datum, rubber panels with 70 mm flangeways, half barriers on the nearside of each approach (MUTCD 8D: down 1.2 m over the crown, 406 mm stripes, boom lamps; moving), two 300 mm red lamps and a legend-free St Andrew's cross on each mast. Origin where the road and the track cross.",
+   "tags": [
+    "category:street",
+    "setting:rural",
+    "era:modern",
+    "palette:neutral",
+    "material:metal",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "passive": {
+     "name": "level_crossing_passive",
+     "label": "Level crossing (passive)",
+     "doc": "The crossing with St Andrew's crosses only.",
+     "tags": [
+      "category:street",
+      "setting:rural",
+      "era:modern",
+      "palette:neutral",
+      "material:metal",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "double": {
+     "name": "level_crossing_double",
+     "label": "Level crossing (double track)",
+     "doc": "The crossing over two tracks at 4.0 m, the road 48 m long.",
+     "tags": [
+      "category:street",
+      "setting:rural",
+      "era:modern",
+      "palette:neutral",
+      "material:metal",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  },
+  "tunnel-portal": {
+   "name": "tunnel_portal_road",
+   "label": "Tunnel portal (road)",
+   "doc": "A road tunnel portal: a 1.0 m concrete headwall with a coping 1.5 m over the crown, a projecting arch ring, stepped wing walls, 12 m of 0.5 m lining; inside 7.30 m of carriageway with 1.0 m raised verges (CD 352), 5.30 m headroom; 12 m of road in front so it joins the kit.",
+   "tags": [
+    "category:structure",
+    "setting:alpine",
+    "setting:rural",
+    "era:modern",
+    "palette:neutral",
+    "material:concrete",
+    "kit:threepipe-roads"
+   ],
+   "variants": {
+    "rail": {
+     "name": "tunnel_portal_rail",
+     "label": "Tunnel portal (rail, single track)",
+     "doc": "The portal for one track: opening r 3.2 m over 0.8 m walkways, clear of the GC kinematic gauge plus 1.3 m for an overhead line.",
+     "tags": [
+      "category:structure",
+      "setting:alpine",
+      "setting:rural",
+      "era:modern",
+      "palette:neutral",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "rail-double": {
+     "name": "tunnel_portal_rail_double",
+     "label": "Tunnel portal (rail, double track)",
+     "doc": "The portal for two tracks at 4.0 m: opening r 5.2 m.",
+     "tags": [
+      "category:structure",
+      "setting:alpine",
+      "setting:rural",
+      "era:modern",
+      "palette:neutral",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    },
+    "lining": {
+     "name": "tunnel_lining",
+     "label": "Tunnel lining (12 m, road)",
+     "doc": "12 m of the road tunnel's tube alone, tiling along its route.",
+     "tags": [
+      "category:structure",
+      "setting:alpine",
+      "setting:rural",
+      "era:modern",
+      "palette:neutral",
+      "material:concrete",
+      "kit:threepipe-roads"
+     ]
+    }
+   }
+  }
+ },
+ "scenes": {
+  "roads": {
+   "name": "roads_layout",
+   "label": "Roads and rail kit: test layout",
+   "doc": "The kit's pieces assembled on the grid: a roundabout with four arms leading to two T junctions, a curve, a cobbled street into a road tunnel, a level crossing and a crossroads with sidewalk pieces; a track through the crossing to a buffer stop and a full 90\u00b0 bend into a rail tunnel, and south through a siding turnout and a crossover into a double-track tunnel. Built at LOD 1.",
+   "tags": [
+    "category:street",
+    "setting:urban",
+    "era:modern",
+    "kit:threepipe-roads"
+   ],
+   "uses": [
+    "roundabout",
+    "road_segment",
+    "road_segment_cobble",
+    "road_segment_4lane",
+    "road_segment_oneway",
+    "intersection_t",
+    "intersection_t_4lane",
+    "road_curve",
+    "intersection_cross",
+    "level_crossing",
+    "tunnel_portal_road",
+    "tunnel_portal_rail",
+    "tunnel_portal_rail_double",
+    "sidewalk_corner",
+    "sidewalk_kerb",
+    "sidewalk_driveway",
+    "rail_track",
+    "buffer_stop",
+    "rail_curve",
+    "rail_turnout_siding",
+    "rail_crossover"
+   ]
+  }
+ },
+ "newFacets": {
+  "category": {
+   "infrastructure": "why: roads, rail and tunnels are infrastructure; street and structure are the nearest values used meanwhile"
+  },
+  "material": {
+   "asphalt": "why: most road pieces are mostly asphalt; concrete is used meanwhile"
+  }
+ }
+}

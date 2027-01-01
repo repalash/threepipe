@@ -19,6 +19,6 @@ export function build(b) {
     junctionChecks(b, J, {arms: 'T'})
     const Cm = J.Tm.C, yTop = KERB.up + (fwEnd(J.Tm) - KERB.w) * FW.fall
     b.envelope([2 * HALF, Math.max(yTop, J.Tm.W / 40 + MARK.up) + FORMATION, HALF + Cm], 2 * MM)
-    b.budget([34000, 15000, 4500][b.lod] * (mainLanes === 4 ? 1.1 : 1)) // measured: the spec's 9k estimate left out the four layered slabs
+    b.budget([34000 + 6 * 14000, 17000, 6000][b.lod] * (mainLanes === 4 ? 1.1 : 1)) // + six tactile crossings (648 blisters each) // measured: the spec's 9k estimate left out the four layered slabs
     return b
 }

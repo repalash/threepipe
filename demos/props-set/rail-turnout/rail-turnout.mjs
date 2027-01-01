@@ -176,6 +176,10 @@ function checks(b, {v, M, L, g, A, B, points, top, uc, after, WA}) {
             probe(b, `through route, ${s > 0 ? 'left' : 'right'} flange path x ${x}-${x + 3}`, [x, y0, Math.min(z0, z1)], [x + 3, y1, Math.max(z0, z1)], {names: rails})
         }
         for (let x = 0; x < L - 0.01; x += 6) probe(b, `through route: the train's body x ${x}-${x + 6}`, [x, top + 0.10, -1.575], [x + 6, top + 4.70, 1.575], {names: rails})
+        if (v === 'crossover') for (const [s, gf] of [[1, G2], [-1, -G2]]) for (let x = 0; x < L - 0.01; x += 3) { // track 4 through the second turnout
+            const z0 = zz(TRACKS + gf - s * 0.035), z1 = zz(TRACKS + gf - s * 0.0005)
+            probe(b, `second track's through route, ${s > 0 ? 'left' : 'right'} flange path x ${x}-${x + 3}`, [x, y0, Math.min(z0, z1)], [x + 3, y1, Math.max(z0, z1)], {names: rails})
+        }
     } else {
         const div = chain(g.div, ...(after ? [after] : []))
         const sEnd = v === 'free' ? g.div.len : v === 'crossover' ? g.div.len + after.len : div.len
@@ -186,10 +190,13 @@ function checks(b, {v, M, L, g, A, B, points, top, uc, after, WA}) {
             const c = [c0[0], (y0 + y1) / 2, zz(c0[2])], hw = Math.abs(u1 - u0) / 2
             if (k % 4 && !(sm > g.xt - WA - 2 && sm < g.xn - WA + 4)) continue // every metre, every 0.25 m at the frog
             probe(b, `diverging route, ${s > 0 ? 'left' : 'right'} flange path at s ${sm.toFixed(2)}`, [c[0] - step / 2, y0, c[2] - hw], [c[0] + step / 2, y1, c[2] + hw], {names: rails, rotY: -M * ang})
+            // the crossover's second turnout: the same path turned half round about the crossover's centre
+            if (v === 'crossover') { const cB = [L - c[0], M * TRACKS - c[2]]; probe(b, `crossover, second turnout's diverging route, flange path at s ${sm.toFixed(2)} (turned)`, [cB[0] - step / 2, y0, cB[1] - hw], [cB[0] + step / 2, y1, cB[1] + hw], {names: rails, rotY: -M * ang}) }
         }
         for (let s0 = 0; s0 < sEnd - 1e-6; s0 += 6) {
             const s1 = Math.min(sEnd, s0 + 6), fr = div.at((s0 + s1) / 2), ang = Math.atan2(fr.t[1], fr.t[0])
             probe(b, `diverging route: the train's body s ${s0.toFixed(0)}-${s1.toFixed(1)}`, [fr.p[0] - (s1 - s0) / 2, top + 0.10, zz(fr.p[1]) - 1.575], [fr.p[0] + (s1 - s0) / 2, top + 4.70, zz(fr.p[1]) + 1.575], {names: rails, rotY: -M * ang})
+            if (v === 'crossover') probe(b, `crossover, second turnout's diverging route: the train's body s ${s0.toFixed(0)} (turned)`, [L - fr.p[0] - (s1 - s0) / 2, top + 0.10, M * TRACKS - zz(fr.p[1]) - 1.575], [L - fr.p[0] + (s1 - s0) / 2, top + 4.70, M * TRACKS - zz(fr.p[1]) + 1.575], {names: rails, rotY: -M * ang})
         }
     }
     // the frog: flangeways 41 between each wing and the nose and at the check rails, and the nose's protection

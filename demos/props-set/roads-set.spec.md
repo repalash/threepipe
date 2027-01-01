@@ -17,7 +17,7 @@ Every number has a source or is marked **(chosen)**. "Read" means I read the pag
 drawing); "snippet" means only a search summary was seen: those numbers are weaker and say so. Sources: section 8.
 Scratch notes and downloads: `/tmp/claude-0/s/766870173900/scratchpad/roads/`.
 
-Status: **approved** (every recommended answer, 2026-12-31); **built, gate 2 passed** (section 10, as built). GPU review and photo overlays not done yet (the GPU host renders in software only).
+Status: **approved** (every recommended answer, 2026-12-31); **built, gate 2 passed** on the fixed kernel (manifold-3d 4.0.0), **GPU-reviewed** (ANGLE Metal), phase 3 (sections 10 and 11). Photo overlays: not achieved (section 11.4).
 
 **Not in the set, and why.** Highway, ramps, overpass, parking, toll booth, platform, catenary, signals, tram track:
 other inventory assets with their own sources; the kit's grid and sections leave room for them. A rail diamond
@@ -804,3 +804,59 @@ numbers, recorded here.
   probes run the straight road runs (the roundabout's car paths are in its own run), its trains the tracks (the
   crossover's second half is probed only on its through tracks).
 - Catalog rows, export, inventory and ledger (the parent's step).
+
+## 11. As built (phase 3, 2027-01-01)
+
+### 11.1 Rebuild on the fixed kernel
+
+Every asset, level, variant and pose rebuilt on `claude/kernel-fixes` (manifold-3d 4.0.0). The "smaller part first"
+order in `touchAll` (roads/kit.mjs) existed only for the INTERSECT order bug and is removed: every touch pair is
+checked in plain order. With it removed, every asset gave the same counts and ALL PASS except rail-turnout, whose
+`wing-t x pad-wing-t` (2,041 mm³ in both operand orders, so real) came from pads laid straight under the bent wing
+rail. The pads now follow the rail's own stations (`padUnder` with `alongUnit`); all six turnout variants pass.
+
+### 11.2 Added
+
+- Tactile blister paving (DfT, Guidance on the use of tactile paving surfaces, 2021, Figure 2): 400 mm slabs, 6 x 6
+  blisters at 66.8 mm pitch, 5 mm high, 6-sided frusta (LOD 0 only), 3 mm joints, 1.2 m deep over the flush width,
+  slot `paving-buff` #c4ad7f. In `sidewalk --variant dropped` and on every junction drop (T: 6, crossroads: 8). The
+  footway is cut 12 mm below its courses; at the merged levels a 2 mm bed lies under the slabs (no shared face).
+  The ramp checks read the footway outside the slabs plus the slabs' own tops (1:12.00 measured).
+- Budgets raised by the measured tactile load (about 14k triangles per drop at LOD 0): T [118000, 17000, 6000],
+  crossroads [168000, 27000, 9000], dropped sidewalk 16000 at LOD 0. LOD ratios still pass.
+- Level crossing: the boom pivot moved 0.80 m road-ward of the mast on an L arm, so the raised boom stands beside
+  the lamps and the cross instead of in front of them (GPU review finding).
+- Test layout: all six R 300 curve segments (a full 90°), the curve-to-portal join, the sidewalk corner, straight
+  and driveway pieces with their joins, the crossover's second turnout probed on its diverging route and track 4's
+  through route, bend probes along the curve.
+
+### 11.3 Planted faults (each fails on its intended row)
+
+| variant | intended row | read |
+|---|---|---|
+| road-segment fault-kerb (kerb 5 mm out) | left kerb face 3650 ±0.5 | 3655.00 FAIL |
+| rail-track fault-sleeper (one sleeper +10 mm) | 20 sleepers at 600 ±0.1 | off by 10.00 FAIL |
+| rail-track fault-gauge (rail 1 mm in) | gauge probe 1435.5 meets the rail | 0 mm³ (blocked expected) FAIL |
+| level-crossing fault-boom (boom 20° up) | boom down, level | FAIL at both booms; cars not stopped |
+| tunnel-portal fault-low (springing 0.5 m low) | headroom 5.30 over the verges | 4.9e8 mm³ in it FAIL |
+
+### 11.4 Photo comparisons
+
+Commons answers 429 to this container; five photos were fetched through the GPU host (scratch `roads/photos/`).
+None allows a solved camera: no photo shows four or more points of known position on a piece of this kit.
+- kerbs.jpg: a top-down close-up of one kerb; no perspective to solve.
+- lc.jpg: a German half-barrier crossing, cropped (focal length unknown).
+- roundabout.jpg: 52 mm equivalent, uncropped, but no points of standard size in view.
+- junction.jpg: the junction mostly hidden by traffic.
+- tunnel.jpg (Big Hill tunnel, 1600 mm gauge, cropped): only a scale reading from the gauge. Opening about 5.8 m
+  wide, springing about 3.0 m; the model's rail portal is 6.4 m wide, springing 3.5 m. Outline IoU of the two
+  openings drawn to these sizes (not a rendered overlay): 0.80; mean outline distance 0.35 m. This is a proportion
+  check of one photo, not the spec's solved-camera comparison, and no photo is held back.
+So the spec's photo comparison is **not done**; it needs photos with a known camera or surveyed points.
+
+### 11.5 GPU review (ANGLE Metal, lane roads, 2027-01-01)
+
+36 files, 70 views; the 1.8 m figure stands 0.5 m off each footprint, behind and to one side. Turnouts (base,
+siding, crossover, reverse) now seen from about 45° above on both sides, plus toe, switch, frog and machine
+close-ups. Sheets in the scratch folder `roads/sheets/`. Read against the slot values (the sun is warm): asphalt,
+kerbs, ballast, rust-brown rails, buff tactile paving and red-white booms read as their slots.

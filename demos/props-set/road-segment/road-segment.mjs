@@ -15,13 +15,14 @@ import {roadType, road, fwEnd, LANE, CH, FALL, KERB, FW, FORMATION, MARK, LAYERS
 
 export const meta = {id: 'road-segment', label: 'Road segment (12 m, 2-lane)', ground: false,
     variants: {'4-lane': {params: {lanes: 4}}, 'one-way': {params: {oneway: true}}, cobble: {params: {surface: 'setts'}},
-        dirt: {params: {surface: 'gravel'}}, us: {params: {markings: 'us'}}}}
+        dirt: {params: {surface: 'gravel'}, lods: [0]}, us: {params: {markings: 'us'}}, 'fault-kerb': {params: {fault: 'kerb'}}}} // dirt: one level (80 triangles: under 1k)
 
 export function build(b) {
     const P = b.params, L = P.length ?? 12, T = roadType(P.lanes ?? 2), surface = P.surface ?? 'asphalt'
     const route = line([-L / 2, 0], [1, 0], L), st = [0, L]
     const {parts, marks, settsEnd} = road(b, '', route, st, T, {surface, std: P.markings ?? 'uk', oneway: !!P.oneway})
     b.tile = {step: [L, 0, 0]}
+    if (P.fault === 'kerb') b.run({op: 'transform', object: 'l-kerb', move: [0, 0, 0.005]}) // a planted fault: the left kerb 5 mm out (must fail)
     if (surface === 'gravel') return gravel(b, L, parts)
     const e = T.W - CH, fe = fwEnd(T)
     const isMark = n => n.startsWith('mark')

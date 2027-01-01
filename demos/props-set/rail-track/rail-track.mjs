@@ -11,7 +11,8 @@ import {line, stations} from '../roads/mesh.mjs'
 import {touchAll, probe, finishProbes, measureAt, near, vertsOf} from '../roads/kit.mjs'
 import {track, trackOverlaps, restsOn, railOffset, rail60E1, toTrack, GAUGE, GAUGE_DEPTH, INCL, BED, CRIB, SLEEPER, BALLAST, FOOT_Y, TRACKS, RAIL_AREA} from '../roads/rail.mjs'
 
-export const meta = {id: 'rail-track', label: 'Rail track (12 m, ballasted)', variants: {double: {params: {double: true}}}}
+export const meta = {id: 'rail-track', label: 'Rail track (12 m, ballasted)', variants: {double: {params: {double: true}},
+    'fault-sleeper': {params: {fault: 'sleeper'}}, 'fault-gauge': {params: {fault: 'gauge'}}}} // fault-*: planted faults, must fail
 
 /** the sleepers' centres on a 12 m module: the first 0.3 m from the start, 0.6 m apart (20 per 12 m) */
 export const sleeperStations = (L, s0 = 0) => Array.from({length: Math.round(L / SLEEPER.pitch)}, (_, k) => s0 + SLEEPER.pitch / 2 + k * SLEEPER.pitch)
@@ -20,7 +21,9 @@ export function build(b) {
     const P = b.params, L = P.length ?? 12, tracks = P.double ? [TRACKS / 2, -TRACKS / 2] : [0]
     const route = line([-L / 2, 0], [1, 0], L)
     const ss = sleeperStations(L)
+    if (P.fault === 'sleeper') ss[5] += 0.010 // a planted fault: one sleeper 10 mm out of its pitch
     const T = track(b, '', route, 0, L, {ss, tracks, seed: P.seed ?? 1})
+    if (P.fault === 'gauge') for (const n of ['rail-r', 'head-r', 'pad-r', 'clips-r', 'shoulders-r']) b.run({op: 'transform', object: n, move: [0, 0, -0.001]}) // a planted fault: 1 mm wide to gauge
     trackChecks(b, T, {L, tracks, n: ss.length})
     b.tile = {step: [L, 0, 0]}
     finishProbes(b)

@@ -8,7 +8,7 @@
  * datum (the shared formation, open question 1, answer A).
  */
 import {MM} from '../lib.mjs'
-import {sweep, loft, line, arc, frames, stations, importMesh, Mesh, area2, hash, prismMesh, boxMesh, at} from './mesh.mjs'
+import {sweep, loft, quad, line, arc, frames, stations, importMesh, Mesh, area2, hash, prismMesh, boxMesh, at} from './mesh.mjs'
 export {MM}
 
 export const GRID = 4.0, MODULE = 12.0, RAIL_Y = -0.420
@@ -360,10 +360,7 @@ export function touchAll(b, why, names, skip = () => false) {
     const t = 0.05 * MM
     for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) {
         const [a, A] = bx[i], [c, C] = bx[j]
-        // the smaller part first: Manifold's INTERSECT of two parts that share a coplanar face is not symmetric (a long
-        // curved shared face can leave a 0.15 mm "sliver" one way round and none the other: see the as-built's kernel notes)
-        const vol = B => (B.max[0] - B.min[0]) * (B.max[1] - B.min[1]) * (B.max[2] - B.min[2])
-        if ([0, 1, 2].every(k => Math.min(A.max[k], C.max[k]) - Math.max(A.min[k], C.min[k]) > t) && !skip(a, c)) { if (vol(A) <= vol(C)) b.touches(a, c, why); else b.touches(c, a, why) }
+        if ([0, 1, 2].every(k => Math.min(A.max[k], C.max[k]) - Math.max(A.min[k], C.min[k]) > t) && !skip(a, c)) b.touches(a, c, why)
     }
 }
 
@@ -451,3 +448,48 @@ export function measureAt(b, label, rows) {
 }
 /** x, y, z near a value (within 0.05 mm: inspect rounds to 0.01 mm) */
 export const near = (a, v, t = 0.05 * MM) => Math.abs(a - v) <= t
+
+/**
+ * Tactile blister paving at an uncontrolled crossing's dropped kerb (DfT, Guidance on the Use of Tactile Paving
+ * Surfaces, 2021: 2.2, 2.4.2, Figure 2): 400 mm slabs of 6 x 6 flat-topped blisters at 66.8 mm (33 from the edges),
+ * 5 mm high, about 25 mm across their tops, buff; across the full width of the flush kerb, 1200 mm deep (in the
+ * direct line of travel). The slabs replace the footway's surface and binder courses (80 mm: chosen) and follow its
+ * ramp. Along a route (the kerb face line, the footway on side sgn) from s = a to c; `top(w)` the footway's surface.
+ */
+export function tactile(b, p, route, a, c, top, {sgn = 1, fw = [], depth = 1.2, merged = false} = {}) {
+    // merged (one footway part at the coarser levels): the hole is cut 90 mm deep and the slabs fill it
+    const th = merged ? FW.surf + FW.bin + 0.010 : FW.surf + FW.bin
+    const lod = b.lod, S = 0.400, nS = Math.max(1, Math.round((c - a) / S)), ls = (c - a) / nS, nW = Math.round(depth / S), w0 = KERB.w
+    const P = (s, w, v) => { const fr = route.at(s); return at(fr, sgn * w, v) }
+    // the footway's courses give way (the cutter 2 mm past the kerb's back and 10 mm under the binder: no shared faces)
+    const cut = new Mesh()
+    const ring = (s, ws) => ws.map(([w, v]) => P(s, w, v))
+    const secC = [[w0 - 0.002, top(w0) + 0.05], [w0 + depth, top(w0 + depth) + 0.05], [w0 + depth, top(w0 + depth) - FW.surf - FW.bin - 0.012], [w0 - 0.002, top(w0) - FW.surf - FW.bin - 0.012]] // 12 mm under the courses: at the merged levels a 2 mm bed under the slabs, no shared face
+    // the cutter runs 2 mm past the slabs along the kerb: no faces shared
+    cut.merge(loft([ring(a - 0.002, secC), ring(c + 0.002, secC)], [secC.map(([w, v]) => [sgn * w, v]), secC.map(([w, v]) => [sgn * w, v])]))
+    for (const n of fw) {
+        const k = `__tac-${n}`
+        b.run({op: 'import', data: Buffer.from(cut.orient().obj()).toString('base64'), format: 'obj', name: k, weld: 1e-5})
+        b.run({op: 'boolean', object: n, with: k, operation: 'DIFFERENCE'})
+    }
+    const slabs = new Mesh(), blisters = new Mesh()
+    for (let i = 0; i < nS; i++) for (let j = 0; j < nW; j++) {
+        const J = 0.0015 // half of a 3 mm joint between slabs (chosen): the slabs are separate, sand-jointed
+        const s0 = a + i * ls + J, s1 = a + (i + 1) * ls - J, u0 = w0 + j * S + J, u1 = w0 + (j + 1) * S - J
+        const sec = [[u0, top(u0)], [u1, top(u1)], [u1, top(u1) - th], [u0, top(u0) - th]]
+        slabs.merge(loft([ring(s0, sec), ring(s1, sec)], [sec.map(([w, v]) => [sgn * w, v]), sec.map(([w, v]) => [sgn * w, v])]))
+        if (lod > 0) continue
+        for (let q = 0; q < 6; q++) for (let r = 0; r < 6; r++) {
+            const sc = s0 - J + (0.033 + q * (ls - 0.066) / 5), wc = u0 - J + 0.033 + r * 0.0668, y0 = top(wc) - 0.0005, n = 6
+            const base = [], tp = []
+            for (let k2 = 0; k2 < n; k2++) { const an = 2 * Math.PI * k2 / n; base.push([sc + 0.0175 * Math.cos(an), wc + 0.0175 * Math.sin(an)]); tp.push([sc + 0.0125 * Math.cos(an), wc + 0.0125 * Math.sin(an)]) }
+            const m = new Mesh(), B = base.map(([s, w]) => m.v(P(s, w, y0))), T = tp.map(([s, w]) => m.v(P(s, w, y0 + 0.0055)))
+            for (let k2 = 0; k2 < n; k2++) { const k3 = (k2 + 1) % n; quad(m, B[k2], B[k3], T[k3], T[k2]) }
+            for (let k2 = 1; k2 + 1 < n; k2++) { m.f(T[0], T[k2], T[k2 + 1]); m.f(B[0], B[k2 + 1], B[k2]) }
+            blisters.merge(m.orient())
+        }
+    }
+    const out = [importMesh(b, `${p}tactile`, 'paving-buff', slabs.orient())]
+    if (lod === 0) { out.push(importMesh(b, `${p}blisters`, 'paving-buff', blisters, {smooth: 50})); b.allowOverlap(`${p}blisters`, `${p}tactile`, 'the blisters are cast with their slabs (0.5 mm into them here)') }
+    return out
+}

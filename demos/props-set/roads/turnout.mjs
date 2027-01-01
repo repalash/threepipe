@@ -12,7 +12,7 @@
  */
 import {MM} from '../lib.mjs'
 import {Mesh, line, arc, chain, stations, at, prismMesh, importMesh, boxMesh, area2, loft} from './mesh.mjs'
-import {along} from './kit.mjs'
+import {along, alongUnit} from './kit.mjs'
 import {rail60E1, clipH, toTrack, railOffset, FOOT_Y, PAD, BALLAST, SLEEPER, GAUGE, INCL} from './rail.mjs'
 
 export const TO = {R: 300, alpha: 6.3402 * Math.PI / 180, blade: 15.0, throw: 0.160, fw: 0.041, nose: 0.010, wingPast: 2.5, check: 6.0, checkUp: 0.020}
@@ -196,20 +196,20 @@ export function turnout(b, pre, g, {bearers, points = 'normal', xf = m => m, piv
     info.checkL = imp('check-l', 'steel-dark', along(chk(-1), rCL, [sc - TO.check / 2, ...bearers.map(x => sAtX(rCL, x)).filter(s => s > sc - TO.check / 2 && s < sc + TO.check / 2), sc + TO.check / 2]))
     // 6. pads under every rail on every bearer it crosses (wedges: flat on the bearer, under the leaning foot), cut with
     // their rails at the frog; slide plates under the blades
-    const padUnder = (route, sg, s, name) => {
-        const fr = route.at(s), T = toTrack(0, sg), m = new Mesh()
-        const lo = [[-0.075, 0], [0.075, 0]].map(([w, h]) => T([w, h]))
+    // a pad under a rail at s: its wedge section swept along the rail's own stations (so on a bent rail, the wing's
+    // knuckle, the pad's top follows the same chords as the rail's foot)
+    const padUnder = (route, sg, s, railSt) => {
+        const T = toTrack(0, sg), lo = [[-0.075, 0], [0.075, 0]].map(([w, h]) => T([w, h]))
         const sec = [[lo[0][0], BEARER_TOP], [lo[1][0], BEARER_TOP], lo[1], lo[0]]
-        const ring = a => sec.map(([u, v]) => { const p = at(fr, u, v); return [p[0] + fr.t[0] * a, v, p[2] + fr.t[1] * a] })
-        return loft([ring(-SLEEPER.top / 2), ring(SLEEPER.top / 2)], [sec, sec])
+        return alongUnit(() => sec, route, railSt ?? [s - SLEEPER.top / 2, s + SLEEPER.top / 2], s - SLEEPER.top / 2, s + SLEEPER.top / 2)
     }
-    const padsOn = (name, route, xs, sg, sOf) => { const m = new Mesh(); for (const x of xs) m.merge(padUnder(route, sg, sOf(x))); return m.V.length ? imp(name, 'rubber', m) : null }
+    const padsOn = (name, route, xs, sg, sOf, railSt) => { const m = new Mesh(); for (const x of xs) m.merge(padUnder(route, sg, sOf(x), railSt)); return m.V.length ? imp(name, 'rubber', m) : null }
     const inX = (x0, x1) => bearers.filter(x => x > x0 + 0.12 && x < x1 - 0.12)
     if (lod < 2) {
         pads.push(padsOn('pad-stock-r', rSR, inX(WA, end), -1, x => x - WA))
         pads.push(padsOn('pad-stock-l', rSL, inX(WA, rSL.at(rSL.len).p[0]), 1, x => sAtX(rSL, x)))
         const sOnPoly = r => x => { const p = r.pts; let s = 0; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (x <= p[i][0] + 1e-9) return s + l * (x - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); s += l } return s }
-        const pwT = padsOn('pad-wing-t', rWT, inX(WA + TO.blade, wingEnd), 1, sOnPoly(rWT)), pwD = padsOn('pad-wing-d', rWD, inX(info.heelC[0], wingEnd), -1, sOnPoly(rWD))
+        const pwT = padsOn('pad-wing-t', rWT, inX(WA + TO.blade, wingEnd), 1, sOnPoly(rWT), sW(rWT)), pwD = padsOn('pad-wing-d', rWD, inX(info.heelC[0], wingEnd), -1, sOnPoly(rWD), sW(rWD))
         const pnT = padsOn('pad-nose-t', rNT, inX(xn, end), 1, x => x - xn), pnD = padsOn('pad-nose-d', rBC, inX(xn, rBC.at(rBC.len).p[0]), -1, x => sAtX(rBC, x))
         keep([pwT], [above(rgd - TO.fw / 2, XW0, X1), midAbove(XW0, X1)]); keep([pwD], [zBelow(G2 - TO.fw / 2, XW0, X1), midBelow(XW0, X1)])
         keep([pnT], [below(rgd, X0, X1), zAbove(G2 - TO.fw / 2, X0, X1)]); keep([pnD], [zAbove(G2, X0, X1), below(rgd - TO.fw / 2, X0, X1)])
