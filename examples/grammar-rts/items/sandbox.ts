@@ -598,7 +598,7 @@ export class Sandbox {
             pieces: id => layoutNow(plotLike(this._gripped?.own ?? d.table, id)),
             done: changed => { if (changed) this._pulled() },
             // (on a phone the card lies over the foot, as wide: no grip under it)
-            frame: () => { const o = this._root.getBoundingClientRect(), f = this._root.querySelector('.s-foot')?.getBoundingClientRect(), c = this._card.getBoundingClientRect(), low = c.height && c.width > o.width * 0.6 ? c.top : Infinity; return {left: 0, right: o.width, top: 64, bottom: Math.min(f ? f.top : o.bottom, low) - o.top} },
+            frame: () => { const o = this._root.getBoundingClientRect(), f = this._root.querySelector('.s-foot')?.getBoundingClientRect(), c = this._card.getBoundingClientRect(), low = c.height && c.width > o.width * 0.6 ? c.top : Infinity, t = this._tips.hidden ? null : this._tips.getBoundingClientRect(); return {left: 0, right: o.width, top: 64, bottom: Math.min(f ? f.top : o.bottom, low) - o.top, ...t?.width ? {over: {left: t.left - o.left, right: t.right - o.left, top: t.top - o.top, bottom: t.bottom - o.top}} : {}} },
         }, d.over)
     }
     /** let go: it is built so, or, where there is no room for that, as it was */
