@@ -1,0 +1,10 @@
+{
+    "extends": "../generators/tsconfig.json",
+    "compilerOptions": {
+        "rootDir": ".",
+        "outDir": "./dist",
+        "paths": {"threepipe": ["../lib/index.d.ts"]}
+    },
+    "include": ["*/*.ts"],
+    "exclude": ["dist"]
+}

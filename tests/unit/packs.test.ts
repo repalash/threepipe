@@ -1,0 +1,123 @@
+/**
+ * Packs (plugins/packs, packs/): what a pack.json may say, and the checks: the packs of the repository pass, and a pack
+ * broken on purpose fails each one.
+ */
+import {beforeAll, describe, expect, test} from 'vitest'
+import {readdirSync, readFileSync, existsSync} from 'node:fs'
+import {join} from 'node:path'
+
+let tp: typeof import('threepipe')
+let packs: typeof import('../../plugins/packs/src/index')
+beforeAll(async() => {
+    tp = await import('threepipe')
+    packs = await import('../../plugins/packs/src/index')
+}, 60_000)
+
+const folder = join(import.meta.dirname, '../../packs'), sources = import.meta.glob('../../packs/*/*.ts')
+const NAMES = readdirSync(folder).filter(n => existsSync(join(folder, n, 'pack.json')) && n !== 'dist')
+const read = (name: string) => readFileSync(join(folder, name, 'pack.json'), 'utf8')
+const moduleOf = (name: string) => async(file: string) => await sources[`../../packs/${name}/${file.replace(/\.js$/, '.ts')}`]() as any
+
+describe('the packs of the repository', () => {
+    test.each(NAMES)('%s: its pack.json is good, and it passes the checks at both ends of each setting', async name => {
+        const pack = packs.parsePack(read(name))
+        expect(pack.name).toBe(name)
+        expect(await packs.checkPack(pack, {module: moduleOf(name)})).toEqual([])
+    }, 60_000)
+})
+
+const good = () => ({
+    name: 'crate', version: '1.0.0', type: 'kit', label: 'Crate', license: 'MIT', authors: [{name: 'A'}],
+    items: {crate: {generator: 'crate.js', roles: ['wood'], size: 'small', triangles: 100}},
+}) as any
+
+describe('pack.json', () => {
+    const err = (change: (p: any) => void) => {
+        const p = good()
+        change(p)
+        try {
+            packs.parsePack(JSON.stringify(p))
+        } catch (e) { return (e as Error).message }
+        return ''
+    }
+    test('a good one is read', () => {
+        expect(packs.parsePack(good()).items!.crate.triangles).toBe(100)
+        expect(packs.parsePack({...good(), type: 'look', items: undefined, look: {materials: {wood: {color: '#aa8855'}, bark: {keep: true}}}}).look!.materials.bark).toEqual({keep: true})
+    })
+    test('an error names the field', () => {
+        expect(err(p => { p.name = 'My Crate' })).toBe('name: "My Crate" is not a name of small letters, digits and dashes')
+        expect(err(p => { p.version = '1' })).toMatch(/^version: "1" is not a version/)
+        expect(err(p => { p.color = 1 })).toMatch(/^color: unknown key \(one of name, /)
+        expect(err(p => { delete p.license })).toBe('license: is missing')
+        expect(err(p => { p.authors = [] })).toMatch(/^authors: names nobody/)
+        expect(err(p => { p.looks = {surfaces: ['realistic']} })).toMatch(/^looks.surfaces: .* codes like M6/)
+        expect(err(p => { p.items = {} })).toBe('items: has none')
+        expect(err(p => { p.items.crate.roles = ['timber'] })).toMatch(/^items.crate.roles: "timber" is not a role \(one of wall, /)
+        expect(err(p => { p.items.crate.size = 'big' })).toMatch(/^items.crate.size: "big" is not a size/)
+        expect(err(p => { p.items.crate.triangles = 0 })).toMatch(/^items.crate.triangles/)
+        expect(err(p => { p.items.crate.model = 'a.glb' })).toBe('items.crate: has either a generator or a model')
+        expect(err(p => { p.type = 'look' })).toBe('items: a look has no items')
+        expect(err(p => { p.type = 'look'; delete p.items; p.look = {materials: {wood: {roughness: 1}}} })).toMatch(/^look.materials.wood.color: is missing/)
+    })
+    test('a file stays in the folder of the pack', () => {
+        for (const file of ['../other/crate.js', 'https://example.com/crate.js', '/crate.js', 'crate.mjs?x', 'a/../../b.js']) {
+            expect(err(p => { p.items.crate.generator = file }), file).toMatch(/^items.crate.generator: .* is not a file of the pack/)
+        }
+    })
+})
+
+describe('the checks: each finds what is broken', () => {
+    /** a crate of 0.8 m on the ground, whose parts a test breaks */
+    const crate = (o: {y?: number, scale?: number, role?: string, more?: (root: any, params: any) => void, params?: any, item?: any} = {}) => {
+        const pack = packs.parsePack(good())
+        Object.assign(pack.items!.crate, o.item)
+        const generate = ({params}: any) => {
+            const root = new tp.Object3D(), m = new tp.PhysicalMaterial({name: 'Planks'})
+            if (o.role !== '') m.userData.role = o.role ?? 'wood'
+            const box = new tp.Mesh(new tp.BoxGeometry(0.8, 0.8, 0.8), m)
+            box.scale.setScalar(o.scale ?? 1)
+            box.position.y = o.y ?? 0.4 * (o.scale ?? 1)
+            root.add(box)
+            o.more?.(root, params)
+            return root
+        }
+        return packs.checkPack(pack, {module: async() => ({generator: {name: 'crate', params: o.params ?? {}}, generate})})
+    }
+    const found = async(o: Parameters<typeof crate>[0]) => [...new Set((await crate(o)).map(f => `${f.level} ${f.check}`))]
+
+    test('nothing in a good one', async() => expect(await crate()).toEqual([]))
+    test('it does not build', async() => {
+        expect(await found({more: () => { throw new Error('no planks') }})).toEqual(['error builds'])
+        expect(await found({more: root => root.clear()})).toEqual(['error builds'])
+        expect(await found({more: root => root.children[0].geometry.attributes.position.setX(0, NaN)})).toContain('error builds')
+    })
+    test('it breaks at one end of a setting, and the finding says which', async() => {
+        const params = {height: {type: 'number', default: 1, min: 0, max: 2}}
+        const f = await crate({params, more: (_r, p) => { if (p.height === 0) throw new Error('division by zero') }})
+        expect(f.map(x => x.at)).toEqual(['height 0, seed 1', 'height 0, seed 2'])
+    })
+    test('a setting has no limits', async() => expect(await found({params: {height: {type: 'number', default: 1}}})).toEqual(['error settings']))
+    test('it is another one each time', async() => {
+        let n = 0
+        expect(await found({more: root => { root.children[0].rotation.y = n++ }})).toEqual(['error same'])
+    })
+    test('it floats, or is in the ground', async() => {
+        expect(await found({y: 1})).toEqual(['error place'])
+        expect(await found({y: 0.1})).toEqual(['error place'])
+        expect(await found({y: 0.1, item: {sinks: 0.5}})).toEqual([])
+    })
+    test('it is a hundred times too large', async() => expect(await found({scale: 100})).toEqual(['error size']))
+    test('a part hangs in the air', async() => expect(await found({more: root => {
+        const lid = root.children[0].clone()
+        lid.position.set(0, 2, 0)
+        root.add(lid)
+    }, item: {size: 'medium'}})).toEqual(['warning loose']))
+    test('a material has no role, an unknown one, or one the item does not name', async() => {
+        for (const role of ['', 'timber', 'metal']) expect(await found({role}), role).toEqual(['error roles'])
+    })
+    test('it has too many triangles, instances counted', async() => expect(await found({more: root => {
+        const nails = new tp.InstancedMesh(new tp.BoxGeometry(0.01, 0.01, 0.01), root.children[0].material, 20), m = new tp.Matrix4()
+        for (let i = 0; i < 20; i++) nails.setMatrixAt(i, m.makeTranslation(0, 0.4, 0.4))
+        root.add(nails)
+    }})).toEqual(['error triangles']))
+})
