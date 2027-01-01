@@ -1607,6 +1607,7 @@ async function start({resume, choice}) {
             $('roomLight').style.opacity = rig.ambient > 0 && rig.solo < 0 ? 1 : 0.54
         }
     }
+    let roomLevel = 0.46 // of the room light, before its eye was closed
     function select(i) {
         if (i !== MAX) activeLamp = i
         const name = i === MAX ? 'Camera' : rig.lamps[i].name
@@ -1643,8 +1644,9 @@ async function start({resume, choice}) {
                 `<div class="fixture roomLight" id="roomLight" style="opacity:${rig.ambient > 0 ? 1 : 0.54}"><button id="roomEye" title="Toggle the light of the room"><i data-lucide="${rig.ambient > 0 ? 'eye' : 'eye-off'}"></i></button><button id="roomFill" title="The light of the room, from all sides: Room fill">Room light<div class="spacer"></div><small></small></button></div>`
         )
         $('roomEye').onclick = () => {
-            if (rig.ambient > 0) rig.ambientWas = rig.ambient
-            rig.ambient = rig.ambient > 0 ? 0 : rig.ambientWas || 0.46
+            mark()
+            if (rig.ambient > 0) roomLevel = rig.ambient // not in the rig: on again is the same light as before, and no change of the shot
+            rig.ambient = rig.ambient > 0 ? 0 : roomLevel
             select(i)
             if (which === 'set') syncRanges($('contents'))
         }

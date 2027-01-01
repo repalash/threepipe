@@ -483,6 +483,17 @@ const scenarios = {
         await page.waitForFunction(() => document.querySelector('#fixtures .on')?.id === 'lamp1', null, {timeout: 15000})
         await click(page, '[data-mode=shot]')
         await click(page, '#shots button:nth-child(1)')
+        // the light of the room: an undo step like any other, and on again it is the same light
+        const room = () => page.$eval('#roomLight small', e => e.textContent), level = await room()
+        await click(page, '#roomEye')
+        equal(await room(), '0%', 'the room light, off')
+        await edited(true)
+        await click(page, '#undo')
+        equal(await room(), level, 'undone')
+        await click(page, '#roomEye')
+        await click(page, '#roomEye')
+        equal(await room(), level, 'on again')
+        await edited(false)
         // one light for all, and back
         await setPower(page, -1.5)
         await edited(true)
