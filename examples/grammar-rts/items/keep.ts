@@ -10,7 +10,7 @@ import type {Changed, NewGame} from './game.js'
 // player's key into the page's address: a bookmark of it is the way back to one's games.
 
 /** all that is needed to go on */
-export interface Kept {v: 1, chosen: NewGame, game: Saved, /** what the player changed of the land (the sandbox) */ land?: Changed, /** the hour of the day and the season, where one looked */ hour: number, season: number, look: {x: number, z: number, dist: number}}
+export interface Kept {v: 1, chosen: NewGame, game: Saved, /** what the player changed of the land (the sandbox) */ land?: Changed, /** the hour of the day and the season, where one looked */ hour: number, season: number, /** how much it rains, how wet the land is */ rain?: [falls: number, wet: number], look: {x: number, z: number, dist: number}}
 /** one of the places a game can be kept in: what is there (null: nothing) */
 export interface Slot {id: string, far: boolean, name: string | null, when: number}
 /** by itself, every so often; and three of one's own */

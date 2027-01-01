@@ -14,6 +14,7 @@ import {capture} from './hands.js'
 import {Shaper, SHAPINGS} from './shaper.js'
 import type {Shaping} from '../field/sculpt.js'
 import {children} from './keep-dom.js'
+import {WORN} from '../field/wear.js'
 import type {Table} from './table.js'
 import {Handles} from './handles.js'
 import {homeSize, homeTable, HOUSE, isHome, isTown, type Lot, lookOf, lotOf, PLOT, pulled, townsWith} from './own-home.js'
@@ -31,7 +32,7 @@ const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['things
 const PEOPLE: Kind[] = ['villager', 'scout', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower']
 /** the ground's brushes, and the colour of what each brings */
 type BrushTool = Exclude<Tool, 'rock' | 'shape'>
-const GROUND: [BrushTool, string][][] = [[['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['sow', 'Wheat'], ['cut', 'Reap']]]
+const GROUND: [BrushTool, string][][] = [[['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['wear', 'Tread'], ['ruts', 'Ruts'], ['wipe', 'Wipe']], [['sow', 'Wheat'], ['cut', 'Reap']]]
 /** each brush drawn: what the ground is like after it */
 const DRAWING: Record<BrushTool | Shaping, string> = {
     raise: '<path d="M2 25c6 0 8-13 14-13s8 13 14 13v5H2z" fill="#6fae3f"/><path d="M16 9V2m-3.5 3.5L16 2l3.5 3.5" class="l"/>',
@@ -50,12 +51,15 @@ const DRAWING: Record<BrushTool | Shaping, string> = {
     sand: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M6 11c5-5 9 0 14-2s8 4 7 9 1 9-6 9-8-1-13-1-6-10-2-15z" fill="#f0d592"/><path d="M10 15c2-1 4-1 6 0M15 21c2-1 5-1 7 0M9 21h.01M21 14h.01" stroke="#c9a55a" stroke-width="1.600" stroke-linecap="round" fill="none"/>',
     grass: '<path d="M2 23h28v7H2z" fill="#6fae3f"/><path d="M6 24c0-6-1-9-3-12 5 2 6 7 6 12zM13 24c-1-8 0-13 3-19 2 7 2 13 0 19zM22 24c0-6 2-10 6-13-1 5-2 9-2 13z" fill="#4f9430"/>',
     sow: '<path d="M2 25h28v5H2z" fill="#a9713f"/><path d="M8 26V13M16 26V9M24 26V13" stroke="#c99a22" stroke-width="1.800" fill="none"/><path d="M8 5l2.600 4.500L8 16 5.400 9.500zM16 2l2.800 5L16 14l-2.800-7zM24 5l2.600 4.500L24 16l-2.600-6.500z" fill="#f2c230"/>',
+    wear: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M18 4c4 8-9 9-7 16 1 4-1 7-3 10h9c1-4 3-6 2-10-2-7 7-9 5-16z" fill="#9fae4c"/><g fill="#8a5f38"><ellipse cx="18.500" cy="9" rx="2" ry="3.200" transform="rotate(18 18.500 9)"/><ellipse cx="13" cy="16.500" rx="2" ry="3.200" transform="rotate(14 13 16.500)"/><ellipse cx="16.500" cy="24" rx="2" ry="3.200" transform="rotate(-4 16.500 24)"/></g>',
+    ruts: '<path d="M2 4h28v26H2z" fill="#a9713f"/><path d="M12 4c2 9-5 14-4 26M22 4c2 9-5 14-4 26" stroke="#6b4426" stroke-width="3.400" fill="none"/><path d="M14.300 4c2 9-5 14-4 26M24.300 4c2 9-5 14-4 26" stroke="#d3a26c" stroke-width="1" fill="none"/>',
+    wipe: '<path d="M2 4h28v26H2z" fill="#a9713f"/><path d="M2 4h17c-5 6 4 13-3 26H2z" fill="#6fae3f"/><path d="M29 7L18 18" stroke="#7a4a26" stroke-width="2.600" stroke-linecap="round"/><path d="M19.500 14.500l4 4c-3 5-7 7-12 7.500 1-5 3-9 8-11.500z" fill="#f2c230"/>',
     cut: '<path d="M2 25h28v5H2z" fill="#a9713f"/><path d="M4 25v-4M8 25v-5M12 25v-4" stroke="#d9b548" stroke-width="1.800" fill="none"/><path d="M27 13C24 4 13 2 7 9c6-3 13-2 15 6z" fill="#8d979c"/><path d="M23.500 14l4 9" stroke="#7a4a26" stroke-width="3" stroke-linecap="round" fill="none"/>',
 }
 const title = (id: string) => id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())
 const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 const sign = (k: string) => { const s = make('i', 's-sign'); s.innerHTML = icon(k); return s }
-const COLOURS: Record<Tool, string> = {shape: '#fbf4e3', rock: '#d9d4dc', raise: '#ffd94a', dig: '#c98a4a', terrace: '#ffe08a', pond: '#38b6e8', stream: '#38b6e8', road: '#c9c4b8', path: '#b98a55', sand: '#f3d88a', grass: '#7ed957', sow: '#f2c230', cut: '#e8d9a0'}
+const COLOURS: Record<Tool, string> = {shape: '#fbf4e3', rock: '#d9d4dc', raise: '#ffd94a', dig: '#c98a4a', terrace: '#ffe08a', pond: '#38b6e8', stream: '#38b6e8', road: '#c9c4b8', path: '#b98a55', sand: '#f3d88a', grass: '#7ed957', sow: '#f2c230', cut: '#e8d9a0', wear: '#c98a4a', ruts: '#c98a4a', wipe: '#7ed957'}
 /** drawn as a line, and made when it is finished */
 const DRAWN: Tool[] = ['stream', 'pond', 'terrace']
 const LANDS = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500z"/><path d="M9 3.500V18M15 6v14.500"/></svg>'
@@ -79,7 +83,7 @@ const PAINTED: Partial<Record<Gives, [string, string][]>> = {
 /** so near to each other they are painted (metres), at the thickest */
 const APART: Record<Gives, number> = {tree: 2.6, berry: 2.4, stone: 4, ore: 4, deer: 4}
 
-export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void, /** the maps, which one this is, and another one (what is on this one is kept) */ lands: {all: readonly {id: string, name: string}[], now(): {land: string, seed: number}, go(land: string, seed?: number): Promise<void>}}
+export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void, /** how much it rains */ rain: number}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void, /** the maps, which one this is, and another one (what is on this one is kept) */ lands: {all: readonly {id: string, name: string}[], now(): {land: string, seed: number}, go(land: string, seed?: number): Promise<void>}}
 
 interface Done {ground: boolean, both?: boolean, stroke?: Stroke}
 
@@ -381,7 +385,7 @@ export class Sandbox {
     private _redo() {
         const o = this._again.pop()
         if (!o) return
-        if (o.stroke) { this._d.field.redo(o.stroke); if (o.stroke.tool !== 'shape') this._d.game.ground() }
+        if (o.stroke) { this._d.field.redo(o.stroke); if (o.stroke.tool !== 'shape' && !WORN.includes(o.stroke.tool)) this._d.game.ground() }
         if (o.both || !o.ground) this._edit.redo()
         this._order.push(o)
         this._changed_()
@@ -563,7 +567,7 @@ export class Sandbox {
     /** what the ground's brush will do there, and what the line drawn so far will be */
     private _shows(x: number, z: number) {
         const t = this._tool!, b = this._brush, r = Math.max(0.5, (t === 'rock' ? this._broad : this._wide) / 2), away = t === 'rock' && this._like === 'none'
-        b.ring(x, z, t === 'terrace' ? 0.6 : r, away ? '#f0483a' : COLOURS[t])
+        b.ring(x, z, t === 'terrace' ? 0.6 : t === 'ruts' ? 0.85 : r, away ? '#f0483a' : COLOURS[t])
         const at = this._press ? this._stroke() : t === 'pond' ? {tool: t, wide: this._wide, at: [x, z]} : null, f = at && DRAWN.includes(t) ? this._d.field.future(at) : null
         if (!f) b.none(); else if ('stream' in f) b.stream(f.stream); else if ('pond' in f) b.pond(f.pond); else b.terrace(f.terrace)
         this._d.viewer.setDirty()
@@ -572,6 +576,8 @@ export class Sandbox {
     private _painted() {
         const t = this._tool!
         if (t === 'rock') { this._settled(); return }
+        // (what feet and wheels do moves nothing that stands there)
+        if (WORN.includes(t)) { this._d.field.lift(); this._ordered({ground: true}); this._undoable(); return }
         if (DRAWN.includes(t)) { if (!this._d.field.stroke(this._stroke())) { this._say(t === 'terrace' ? 'Draw a longer line for a terrace.' : 'Draw a longer line.'); return } } else this._d.field.lift()
         // (what stood where there is water now is gone)
         this._edit.begin()
@@ -808,7 +814,7 @@ export class Sandbox {
                     ...GROUND.flatMap((g, k) => [...k ? [make('i', 's-gap')] : [], ...g.map(([t, n]) => this._tool_(t, n, this._tool === t, () => { const same = this._tool === t; take(null); this._tool = same ? null : t }))]),
                     ...h.how ? [sized, h.how === 'cliff' ? this._slide('Height', h.high, 1, 20, 0.5, v => { h.high = v }, n => n + ' m') : this._slide('Strength', h.strength, 0.05, 1, 0.05, v => { h.strength = v }, n => Math.round(n * 100) + '%')] : [this._slide('Width', this._wide, 1, 24, 0.5, v => { this._wide = v }, n => n + ' m')]]
             },
-            sky: () => [this._slide('Hour', hour, 0, 24, 0.25, v => d.time.set(v, d.time.get()[1]), n => `${Math.floor(n)}:${String(Math.round(n % 1 * 60)).padStart(2, '0')}`), this._slide('Season', season, 0, 4, 0.05, v => d.time.set(d.time.get()[0], v), n => ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(n) % 4]),
+            sky: () => [this._slide('Hour', hour, 0, 24, 0.25, v => d.time.set(v, d.time.get()[1]), n => `${Math.floor(n)}:${String(Math.round(n % 1 * 60)).padStart(2, '0')}`), this._slide('Season', season, 0, 4, 0.05, v => d.time.set(d.time.get()[0], v), n => ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(n) % 4]), this._slide('Rain', d.time.rain, 0, 1, 0.05, v => { d.time.rain = v }, n => n ? Math.round(n * 100) + '%' : 'none'),
                 make('div', 's-stores', make('b', '', 'Your stores'), ...(['food', 'wood', 'stone', 'ore'] as const).map(k => this._slide(make('span', 's-of', sign(k), title(k)), s[k], 0, 5000, 50, v => this._step(() => this._edit.stock(k, v)))))],
         }
         // (what is in the hand can be turned: drawn while it is put down, or by this)

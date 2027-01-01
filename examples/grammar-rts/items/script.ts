@@ -111,6 +111,7 @@ async function init() {
             // (in the game time goes; on a movement's own page only what one sets)
             const dt = Math.min(0.1, (now - weathered) / 1000), was = field.time.hour
             weathered = now
+            game.wet = weather.wet
             if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still && !game.paused ? dt * game.speed : 0, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
             if (was !== field.time.hour) looked = ''
             field.update()
@@ -218,6 +219,7 @@ async function init() {
         loading.to(0.86)
         fits()
         face.forget()
+        weather.fell(old?.rain)
         if (old) { weather.now = [old.hour, old.season]; settled = String(game.home); controls.flyTo(old.look, true) } else { weather.now = [game.has('day-movement') ? table.number('day-movement', 'hour') : 11, game.has('year-movement') ? table.number('year-movement', 'season') : 1.6]; toTown() }
         keptAt = game.play.state.time
         looked = ''
@@ -229,7 +231,7 @@ async function init() {
     /** the game written down in a place; what it is called there says how far it is */
     const writtenDown = (): {name: string, game: Kept} => {
         const p = game.play, {state} = p, c = game.chosen ?? {battle: false, people: 'lowland', rivals: 1, level: 'normal', land: table.choice('made-map', 'land'), seed: table.number('made-map', 'seed'), known: false}, [hour, season] = weather.now, {x, z, dist} = controls.goal
-        return {name: `${Math.max(1, Math.round(state.time / 60))} min, ${table.get(AGE_ITEMS[state.age]).name}, ${state.rivals.length ? 'against ' + state.rivals.map(r => r.name).join(', ') : 'a peaceful town'}`, game: {v: 1, chosen: c, game: p.save(), ...game.changed ? {land: game.changed} : {}, hour, season, look: {x, z, dist}}}
+        return {name: `${Math.max(1, Math.round(state.time / 60))} min, ${table.get(AGE_ITEMS[state.age]).name}, ${state.rivals.length ? 'against ' + state.rivals.map(r => r.name).join(', ') : 'a peaceful town'}`, game: {v: 1, chosen: c, game: p.save(), ...game.changed ? {land: game.changed} : {}, hour, season, ...weather.rain || weather.wet > 0.05 ? {rain: [+weather.rain.toFixed(2), +weather.wet.toFixed(2)]} : {}, look: {x, z, dist}}}
     }
     const keepGame = async(s: Pick<Slot, 'id' | 'far'>) => { const w = writtenDown(); await keeper.put(s, w.name, w.game) }
     const goOnWith = async(k: Kept) => newGame(k.chosen, k)
@@ -241,7 +243,7 @@ async function init() {
         const say = (e: Error) => { game.play.tell(e.message) }
         keepGame({id: 'auto', far: false}).catch(say)
         // (a map shaped by hand has a place of its own too: the sandbox's Maps)
-        if (keeper.here && (sandbox?.changed || game.changed) && game.chosen) keepGame({id: 'land-' + game.chosen.land, far: false}).catch(say)
+        if (keeper.here && (sandbox?.changed || game.byHand) && game.chosen) keepGame({id: 'land-' + game.chosen.land, far: false}).catch(say)
     }
     const keepBy = (_now: number) => { if (worth() && game.play.state.time - keptAt > table.number('saving-rule', 'every') * 60) byItself() }
     document.addEventListener('visibilitychange', () => { if (document.hidden && worth()) byItself() })
@@ -908,7 +910,7 @@ async function init() {
         go: async(land: string, seed?: number) => {
             const at_ = lands.now(), w = writtenDown(), aside = (id: string) => ({id: 'land-' + id, far: false})
             // (time stands in the sandbox: what was done there counts; a map nobody touched does not take the place of one kept before)
-            const touched = sandbox!.changed || !!game.changed || game.play.state.time - keptAt > 5
+            const touched = sandbox!.changed || game.byHand || game.play.state.time - keptAt > 5
             if (touched) left.set(at_.land + ':' + at_.seed, w.game)
             if (keeper.here && touched) await keeper.put(aside(at_.land), w.name, w.game).catch(e => console.warn(e))
             const was = seed === undefined ? [...left].reverse().find(([k]) => k.startsWith(land + ':'))?.[1] ?? (keeper.here ? await keeper.get(aside(land)).catch(() => undefined) : undefined) : left.get(land + ':' + seed)
@@ -916,7 +918,7 @@ async function init() {
             try { await newGame(was?.chosen ?? {...w.game.chosen, land: land as NewGame['land'], seed: seed ?? w.game.chosen.seed}, was) } finally { sandbox!.enter() }
         },
     }
-    sandbox = new Sandbox({lands, viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
+    sandbox = new Sandbox({lands, viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }, get rain() { return weather.rain }, set rain(v) { weather.rain = v }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
     begun = true
     ;(window as any).__items = {face, sounds, sandbox, viewer, strength, table, field, alone, game, handles, hands, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)

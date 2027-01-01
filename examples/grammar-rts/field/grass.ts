@@ -8,6 +8,7 @@ import {YEAR_GLSL} from '../motion/year.js'
 import {BORDER, borderUniforms, RIPPLES} from './border.js'
 import {PICTURES} from './rockface.js'
 import {CROP, cropUniforms} from './crop.js'
+import {EARTHEN, MARKED, MARKS, Marks, markUniforms, SLOPED} from './marks.js'
 import {type Flowers, MEADOW_GLSL, meadowUniforms} from './meadow.js'
 import {STATE, streamUniforms} from './stream.js'
 
@@ -191,6 +192,9 @@ const EARTH = /* glsl */`
             labStony *= 1.0 - wall;
         }
     }
+    // (what the feet loosen, and the stones in it: marks.ts)
+    labLoose = labStony;
+    labStony *= 1.0 - 0.9 * worn;
     labSandLike = sandLike;
     if (sandWet.w > 0.0) {
         // how far above the water (it creeps higher here, lower there), and the lines the last tides left
@@ -207,7 +211,8 @@ const EARTH = /* glsl */`
     labSand = sandy / max(0.001, sandy + (1.0 - sandy) * (1.0 - grown));
 }
 `
-const PARS = SHARE + /* glsl */`
+const PARS = SHARE + MARKS + /* glsl */`
+varying float vGrassTrod;
 varying float vGrassUp;
 varying float vGrassGust;
 varying vec4 vGrassMead;
@@ -246,7 +251,12 @@ const PLACE = /* glsl */`
     lush = mix(0.55, lush, smoothstep(0.22, 0.75, share / max(0.05, grassDense)));
     // (by water it grows higher)
     float tall = (blade.z + lush * lush * grassLike.x) * (1.0 + 0.75 * smoothstep(0.55, 0.95, state.r) * smoothstep(2.0, 7.0, streamSince(state))) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
-    vec2 turned = blade.w > 0.5 ? blade.xy * tall * grassLike.y : blade.xy * wide;
+    // where feet go it is short and lies down; under a fresh print flat, and comes up again as that goes
+    vGrassTrod = smoothstep(0.03, 0.40, state.b);
+    float flat_ = vGrassTrod;
+    if (blade.w > 0.5 && share > 0.25 && markAt.w > 0.0) flat_ = max(flat_, 0.95 * clamp(-1.6 * markDeep(at.xz) * markShown(at.xz), 0.0, 1.0));
+    tall *= 1.0 - 0.68 * flat_;
+    vec2 turned = blade.w > 0.5 ? blade.xy * tall * grassLike.y * (1.0 + 3.2 * flat_) : blade.xy * wide;
     // the wind: gusts run over it, between them it trembles
     vGrassMead = meadowAt(at.xz);
     float longer = meadowLong(vGrassMead);
@@ -263,6 +273,8 @@ const DEEP = /* glsl */`
 {
     vec3 deep = mix(grassDark(grassDeep.x), vec3(1.0), smoothstep(0.0, 0.7, vGrassUp));
     deep = mix(deep, vec3(1.0), 0.8 * labSnow);
+    // (trodden: dry, yellow)
+    { vec3 dry = vec3(0.40, 0.385, 0.135) * (0.55 + 0.6 * vGrassUp); diffuseColor.rgb = mix(diffuseColor.rgb, dry, 0.62 * vGrassTrod * (1.0 - labSnow)); labShadeAlbedo = mix(labShadeAlbedo, dry * vec3(0.55, 0.72, 0.9), 0.5 * vGrassTrod * (1.0 - labSnow)); }
     // (where a gust lays it over it is paler)
     meadowOn(diffuseColor.rgb, labShadeAlbedo, vGrassAt.xz, vGrassMead, grassPixels / max(1.0, length(vViewPosition)), 1.0, labSnow);
     // (long grass goes to seed: pale at its tips)
@@ -275,7 +287,7 @@ const DEEP = /* glsl */`
 #include <roughnessmap_fragment>
 `
 /** And under them: the ground as dark as the grass over it is thick; where none stands, the colour the grass has from there */
-const UNDER = /* glsl */`
+const UNDER = MARKED + /* glsl */`
 {
     float share = grassShare(grassPixels / max(1.0, length(vViewPosition)));
     vec3 deep = mix(vec3(1.0), mix(vec3(grassDeep.z), grassDark(grassDeep.y), smoothstep(0.0, 0.8, share)), labGrass * (1.0 - labSnow));
@@ -349,7 +361,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, rkTop: PICTURES.rkTop, rkFace: PICTURES.rkFace, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
+        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, rkTop: PICTURES.rkTop, rkFace: PICTURES.rkFace, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms(), ...markUniforms(new Marks(1.6))}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
@@ -365,8 +377,8 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-36', isCompatible: () => true,
-            parsFragmentSnippet: SHARE + 'varying float vGrassUp; varying float vGrassGust; varying vec4 vGrassMead;\nvarying vec3 vGrassAt;',
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-37', isCompatible: () => true,
+            parsFragmentSnippet: SHARE + 'varying float vGrassTrod; varying float vGrassUp; varying float vGrassGust; varying vec4 vGrassMead;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
                 s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', DEEP).replace('#include <color_fragment>', BROAD)
@@ -430,8 +442,8 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-32', isCompatible: () => true,
-            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE + EARTHEN, computeCacheKey: 'field-under-33', isCompatible: () => true,
+            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES + SLOPED).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.roughness = mix(material.roughness, 0.10, labPuddle);').replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }
 
