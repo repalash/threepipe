@@ -53,6 +53,25 @@ function unpacked(geometry) {
     if (geometry.index) out.setIndex(geometry.index.clone())
     return out
 }
+/** The same geometry at each of these places, in one: the leaves of a tree, which a file may have as instances. `tint`: colour of each */
+function spread(geometry, places, tint) {
+    const each = places.map((matrix, i) => {
+        const one = unpacked(geometry).applyMatrix4(matrix),
+            {count} = one.attributes.position
+        one.index ??= new T.BufferAttribute(
+            Uint32Array.from({length: count}, (_, n) => n),
+            1
+        )
+        if (matrix.determinant() < 0) one.index.array.reverse() // mirrored, here or in the file: the faces turn around
+        if (tint) {
+            one.attributes.color ??= new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3)
+            const {array, itemSize} = one.attributes.color
+            for (let n = 0; n < count; n++) for (let k = 0; k < 3; k++) array[n * itemSize + k] *= tint.array[i * 3 + k]
+        }
+        return one
+    })
+    return each.length > 1 ? T.mergeGeometries(each) : each[0]
+}
 /**
  * `holder` has the object `name` as it is built here. The inventory's version takes its place if there is a newer one. `fit`: how much
  * wider, higher and deeper than the one in the inventory this one is.
@@ -88,17 +107,11 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
             place = new T.Matrix4().makeTranslation(...(mine.parts ? mine.origin : middle.toArray())).multiply(size)
         const put = (meshes, to, matrix) => {
             for (const o of meshes) {
-                const all = new T.Matrix4().multiplyMatrices(matrix, o.matrix), // the file's own and the place here
-                    geometry = unpacked(o.geometry).applyMatrix4(all),
-                    material = live.get(o.material.name) ?? o.material
-                // mirrored, here or in the file: the faces turn around
-                if (all.determinant() < 0) {
-                    geometry.index ??= new T.BufferAttribute(
-                        Uint32Array.from({length: geometry.attributes.position.count}, (_, i) => i),
-                        1
-                    )
-                    geometry.index.array.reverse()
-                }
+                const places = o.places.map(at => new T.Matrix4().multiplyMatrices(matrix, at)), // the file's own, and the place here
+                    geometry = spread(o.geometry, places, o.tint)
+                let material = live.get(o.material.name) ?? o.material
+                if (o.tint && material === o.material && !material.vertexColors)
+                    Object.assign((material = material.clone()), {vertexColors: true})
                 const {peak} = o.material.userData
                 if (peak && geometry.attributes.color) geometry.attributes.color.array.forEach((x, i, list) => (list[i] = x * peak))
                 if (material.vertexColors && !geometry.attributes.color)
@@ -130,7 +143,12 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
             }
             node.traverse(o => {
                 if (!o.isMesh || (node === root && moving(o))) return
-                list.push({geometry: o.geometry, material: o.material, matrix: new T.Matrix4().multiplyMatrices(back, o.matrixWorld)})
+                const at = new T.Matrix4().multiplyMatrices(back, o.matrixWorld),
+                    one = new T.Matrix4(),
+                    places = o.isInstancedMesh
+                        ? Array.from({length: o.count}, (_, i) => (o.getMatrixAt(i, one), at.clone().multiply(one)))
+                        : [at]
+                if (places.length) list.push({geometry: o.geometry, material: o.material, places, tint: o.instanceColor})
             })
             return list
         }
