@@ -69,6 +69,8 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
     scale = 1
 
     private _look: LoadedPack | undefined
+    /** How often a look was asked for: of two at once, the last one stays */
+    private _looks = 0
     /** What the plugin made and dresses */
     private _made = new Set<IObject3D>()
     /** What a dressed mesh had on before, and what it was given: two materials that a look makes alike stay two */
@@ -128,7 +130,8 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
 
     /** Dresses all that was made, and what will be, in the look pack at this URL; without one, as the packs made it */
     async setLook(url?: string) {
-        const look = url ? await fetchPack(url) : undefined
+        const asked = ++this._looks, look = url ? await fetchPack(url) : undefined
+        if (asked !== this._looks) return
         if (look && look.manifest.type !== 'look') throw new PackError('type', `${look.manifest.name} is a ${look.manifest.type}, not a look`)
         this._look = look
         this._dressed.clear()
@@ -192,11 +195,13 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
         const role = own.userData.role, spec = isMaterialRole(role) ? this._look?.manifest.look?.materials[role] : undefined
         if (!spec) return own
         // a plain surface is the same for all of a role, but for the colours baked into the vertices and the sides it shows
-        const key = spec.keep ? own.uuid : [role, own.name, (own as any).vertexColors, own.side].join(' ')
+        // one that is cut out of its picture (leaves on a card) keeps it: without it the whole card would show
+        const keep = spec.keep || (own as any).alphaTest > 0 || !!(own as any).alphaMap
+        const key = keep ? own.uuid : [role, own.name, (own as any).vertexColors, own.side].join(' ')
         const before = this._dressed.get(key)
         if (before) return before
-        const made: IMaterial = spec.keep ? own.clone() : new PhysicalMaterial({vertexColors: (own as any).vertexColors, side: own.side, roughness: 1, metalness: 0})
-        apply(made, spec)
+        const made: IMaterial = keep ? own.clone() : new PhysicalMaterial({vertexColors: (own as any).vertexColors, side: own.side, roughness: 1, metalness: 0})
+        apply(made, spec, keep)
         made.name = own.name
         made.userData.role = role
         this._dressed.set(key, made)
@@ -249,8 +254,8 @@ function grow(o: {position: Vector3, scale: Vector3}, by: number) {
     o.scale.multiplyScalar(by)
 }
 
-function apply(m: any, spec: LookMaterial) {
-    if (spec.color) spec.keep ? m.color.multiply(m.color.clone().set(spec.color)) : m.color.set(spec.color)
+function apply(m: any, spec: LookMaterial, keep: boolean) {
+    if (spec.color) keep ? m.color.multiply(m.color.clone().set(spec.color)) : m.color.set(spec.color)
     if (spec.roughness !== undefined) m.roughness = spec.roughness
     if (spec.metalness !== undefined) m.metalness = spec.metalness
 }

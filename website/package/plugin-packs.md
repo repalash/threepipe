@@ -98,7 +98,7 @@ A pack follows the rules of [Assets for Any Game](../guide/asset-rules): real si
 
 `looks` are codes: shapes from `S1` (true to life) to `S6` (minimal), surfaces from `M1` (flat colour) to `M8` (line), where `M5` is clean and `M6` scanned. A game gets a warning when its look is for other surfaces.
 
-A look has a colour for each role it knows, or keeps the material's own textures and changes them:
+A look has a colour for each role it knows, or keeps the material's own textures and changes them (a material cut out of its picture, like leaves on a card, always keeps it):
 
 ```json
 {

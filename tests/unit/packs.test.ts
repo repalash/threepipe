@@ -147,6 +147,12 @@ describe('the checks: each finds what is broken', () => {
         skinned.position.y = 3
         expect(measureObject(root).box.min.y).toBeCloseTo(0)
     })
+    test('the same materials on other parts of it', () => {
+        const a = new tp.PhysicalMaterial({name: 'a'}), b = new tp.PhysicalMaterial({name: 'b'})
+        const print = (list: any[]) => packs.measureObject(new tp.Mesh(new tp.BoxGeometry(), list)).fingerprint
+        expect(print([a, b, a, a, a, a])).toBe(print([a, b, a, a, a, a]))
+        expect(print([a, b, a, a, a, a])).not.toBe(print([a, b, b, a, a, a]))
+    })
     test('another pose, morph target or instance colour each time', async() => {
         const color = new tp.Color()
         const many = (n: number) => { const m = new tp.InstancedMesh(new tp.BoxGeometry(), new tp.PhysicalMaterial(), 1); m.setColorAt(0, color.setRGB(n, 0, 0)); return m }

@@ -1,7 +1,7 @@
 /** The one list of what we make (scripts/asset-families.mjs): what stands where, claims, and what a submission needs */
 import {describe, expect, test} from 'vitest'
 // @ts-expect-error a script without types
-import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, release, stand} from '../../scripts/asset-families.mjs'
+import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, release, setProject, stand} from '../../scripts/asset-families.mjs'
 // @ts-expect-error a script without types
 import {check} from '../../scripts/asset-inventory.mjs'
 
@@ -77,6 +77,10 @@ describe('asset families', () => {
         expect(await bad(row({family: undefined}))).toContain('no family')
         expect(await bad(row({family: 'palm'}))).toContain('no family "palm"')
         expect(await bad(row({thumb_url: undefined}))).toContain('no picture')
+        const claimed = doc()
+        claim(claimed, 'elm', by)
+        expect((await pending([row()], familiesOf(claimed), 'Ben')).problems.join()).toContain('elm is claimed by Ann (PR 1)')
+        expect((await pending([row()], familiesOf(claimed), 'Ann')).problems).toEqual([])
         expect(await bad(row({source: 'kenney'}))).toContain('only our own models')
         expect(await bad(row({url: 'elm.glb'}))).toContain('elm_a:')
         expect((await pending([row(), row()], families)).problems.join()).toContain('twice')
@@ -86,6 +90,12 @@ describe('asset families', () => {
         // while this one writes the page of revision 2, another writes the list and the page of 3
         await publishNewest(async() => live, async(d: any) => { if (d.revision === 2) live = {revision: 3}; page = d })
         expect(page.revision).toBe(3)
+    })
+    test('a list sent again takes the place of the last one, and keeps its pictures', () => {
+        const d: any = doc()
+        d.projects[0].picture = 'https://files.threepipe.org/p/city/{item}.jpg'
+        setProject(d, {id: 'city', name: 'City', items: {'park-ash': 'ash'}})
+        expect(d.projects).toEqual([{id: 'city', name: 'City', items: {'park-ash': 'ash'}, picture: 'https://files.threepipe.org/p/city/{item}.jpg'}])
     })
     test('approving keeps what the catalog has, and sends none of what it works out', () => {
         const a = asWritten({key: 'threepipe/elm_a', name: 'elm_a', kind: 'model', files: [{url: 'x'}], parts: [], rank: 1, links: {}, files_main: [], created: 'x'})

@@ -131,6 +131,12 @@ export function add(doc, {id, under, name, variants}) {
     groups.get(under).children.push({id, name, ...variants?.length ? {variants} : {}})
 }
 
+/** A project's own list, in place of its last one; where its pictures are stays when it is not said again */
+export function setProject(doc, p) {
+    const before = doc.projects?.find(x => x.id === p.id)
+    doc.projects = [...(doc.projects || []).filter(x => x !== before), {...before?.picture ? {picture: before.picture} : {}, ...p}]
+}
+
 /** Links models to their families ([{name, family}]), and takes the claims of `by` on them off */
 export function link(doc, rows, by) {
     const all = familiesOf(doc)
@@ -150,14 +156,18 @@ function withDefault(row) {
     return {...row, metadata: JSON.stringify({...metadata, files: files.map(({is_default: _, ...f}) => ({...f, default: f.url === row.url}))})}
 }
 
-/** The rows of a submission as catalog assets that wait for review, and what is wrong with them */
-export async function pending(rows, families) {
+/** The rows of a submission of `by` as catalog assets that wait for review, and what is wrong with them */
+export async function pending(rows, families, by) {
     const {toAsset} = await tables()
     const problems = [], assets = [], seen = new Set()
     for (const {family, ...row} of rows) {
         const {asset, problems: p} = toAsset(withDefault({source: SOURCE, kind: 'model', ...row}))
         if (!family) p.push('no family: which thing is it? (find, or add)')
         else if (!families.has(family)) p.push(`no family "${family}"`)
+        else {
+            const c = families.get(family).node.claim
+            if (c && c.by !== by) p.push(`${family} is claimed by ${c.by} (${c.where}): ask them first`)
+        }
         if (asset.source !== SOURCE) p.push(`source ${asset.source}: only our own models have a family`)
         if (!row.thumb_url) p.push('no picture (thumb_url): it is reviewed by it')
         if (seen.has(row.name)) p.push('twice')
@@ -254,14 +264,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         async project() {
             need('by')
             const p = JSON.parse(fs.readFileSync(rest[0], 'utf8'))
-            await edit({by: o.by, note: `the list of ${p.name}`}, doc => { doc.projects = [...(doc.projects || []).filter(x => x.id !== p.id), p] })
+            await edit({by: o.by, note: `the list of ${p.name}`}, doc => setProject(doc, p))
             await board(readKey())
         },
         async submit() {
             need('by')
             const key = readKey(), {rows} = JSON.parse(fs.readFileSync(rest[0], 'utf8')), doc = await live()
             const {purgeCatalog, writeAssets} = await tables()
-            const {assets, problems} = await pending(rows, familiesOf(doc))
+            const {assets, problems} = await pending(rows, familiesOf(doc), o.by)
             // a model that is listed is changed by the catalog's own scripts: a submission would take it off the list
             const listed = new Map((await catalogModels(key)).filter(m => m.status !== 'pending').map(m => [m.name, m.status]))
             for (const a of assets) if (listed.has(a.name)) problems.push(`${a.name}: is in the catalog already (${listed.get(a.name)}); a new version needs another name`)

@@ -198,6 +198,25 @@ describe('looks', () => {
         await plugin.setLook()
         expect(mesh.material).toBe(mine)
     })
+    test('of two looks asked for at once, the last one stays', async() => {
+        const real = globalThis.fetch as any
+        // the first answer comes last
+        vi.stubGlobal('fetch', async(url: string) => { if (url.includes('painted')) await new Promise(done => setTimeout(done, 30)); return real(url) })
+        await Promise.all([plugin.setLook(A + 'painted/'), plugin.setLook(A + 'wet/')])
+        expect(plugin.look!.manifest.name).toBe('wet')
+        await Promise.all([plugin.setLook(A + 'painted/'), plugin.setLook()])
+        expect(plugin.look).toBeUndefined()
+    })
+    test('leaves cut out of a picture keep it in a plain look', async() => {
+        const map = new tp.Texture(), card = new tp.PhysicalMaterial({color: '#ffffff', map, alphaTest: 0.5})
+        card.userData.role = 'bark'
+        const mesh = new tp.Mesh(new tp.BoxGeometry(), card)
+        await plugin.setLook(A + 'painted/')
+        plugin.dress(mesh as any)
+        const worn = mesh.material as any
+        expect([worn === card, worn.map, worn.alphaTest, worn.color.getHexString(), worn.roughness]).toEqual([false, map, 0.5, 'ff0000', 0.5])
+        expect(card.color.getHexString()).toBe('ffffff')
+    })
     test('things of one look share its material', async() => {
         await plugin.setLook(A + 'painted/')
         const [a, b] = [await plugin.make('wood/log'), await plugin.make('wood/log')]

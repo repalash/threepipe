@@ -75,7 +75,7 @@ function poseSkin(mesh: SkinnedMesh) {
 export function measureObject(root: Object3D): PackMeasure {
     root.updateWorldMatrix(true, true)
     const inverse = root.parent ? new Matrix4().copy(root.parent.matrixWorld).invert() : new Matrix4()
-    const box = new Box3(), hash = new Hash(), materials = new Set<Material>(), parts: Box3[] = [], v = new Vector3()
+    const box = new Box3(), hash = new Hash(), materials = new Map<Material, number>(), parts: Box3[] = [], v = new Vector3()
     let triangles = 0, broken = false
     root.traverseVisible(o => {
         const mesh = o as Mesh, g = mesh.geometry, position = g?.attributes?.position
@@ -85,7 +85,9 @@ export function measureObject(root: Object3D): PackMeasure {
         const drawn: number[] = []
         for (const [start, end, m] of drawnRanges(g, mesh.material)) {
             if (end - start < 3 || !times) continue
-            if (m) materials.add(m)
+            if (m && !materials.has(m)) materials.set(m, materials.size)
+            // which material these triangles wear
+            hash.add([start, end, m ? materials.get(m)! : -1])
             for (let i = start, n = start + Math.floor((end - start) / 3) * 3; i < n; i++) drawn.push(index ? index.getX(i) : i)
         }
         if (!drawn.length) return
@@ -95,7 +97,7 @@ export function measureObject(root: Object3D): PackMeasure {
             hash.add((mesh as SkinnedMesh).skeleton.boneMatrices ?? [])
         }
         const vertex = (i: number) => mesh.getVertexPosition(i, v)
-        if (mesh.morphTargetInfluences) hash.add(mesh.morphTargetInfluences)
+        if (mesh.morphTargetInfluences) hash.add([...mesh.morphTargetInfluences, +g.morphTargetsRelative])
         triangles += drawn.length / 3 * times
         hash.add(drawn)
         for (const name of Object.keys(g.attributes).sort()) {
@@ -141,8 +143,8 @@ export function measureObject(root: Object3D): PackMeasure {
             for (const b of local.values()) parts.push(b.clone().applyMatrix4(m))
         }
     })
-    for (const m of materials) hashMaterial(hash, m)
-    return {triangles: Math.round(triangles), box, materials: [...materials], groups: groupsOf(parts, box), fingerprint: hash.value, broken}
+    for (const m of materials.keys()) hashMaterial(hash, m)
+    return {triangles: Math.round(triangles), box, materials: [...materials.keys()], groups: groupsOf(parts, box), fingerprint: hash.value, broken}
 }
 
 /** How many groups of touching boxes there are (swept along x; a gap under 1% of the whole still touches) */
