@@ -112,6 +112,7 @@ async function init() {
             const dt = Math.min(0.1, (now - weathered) / 1000), was = field.time.hour
             weathered = now
             game.wet = weather.wet
+            game.rain = weather.rain
             if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still && !game.paused ? dt * game.speed : 0, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
             if (was !== field.time.hour) looked = ''
             field.update()

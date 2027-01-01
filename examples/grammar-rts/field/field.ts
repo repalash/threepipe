@@ -8,7 +8,7 @@ import {GroundMesh, resend} from './ground.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
 import {Laid} from '../motion/laid.js'
-import {coloursAt, dayAt, lampLight, YEAR, yearAt} from '../motion/year.js'
+import {coloursAt, dayAt, gardenAt, lampLight, YEAR, yearAt} from '../motion/year.js'
 import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
@@ -88,6 +88,8 @@ export class Field {
     crops?: Crops
     /** roads: which stones lie, and all of them; the walls of terraces */
     private _road = new Road()
+    /** the stones of roads: how many there are, whether one lies so near */
+    get paving(): Pick<Road, 'many' | 'near'> { return this._road }
     private _stones?: Laid
     private _walls?: Laid
     /** a terrace that is rising */
@@ -930,9 +932,15 @@ export class Field {
         Object.assign(this.time, {hour: (hour % 24 + 24) % 24, season})
         const y = yearAt(season)
         YEAR.labYear.value.set(y.autumn, y.snow, y.bloom, dayAt(this.time.hour, {height: 42, side: 0}).lamps)
-        if (was !== this.time.hour) this._light()
+        const g = gardenAt(season), u = YEAR.labGarden.value
+        u.set(g.greens, g.flowers, g.fruit, u.w)
+        const grown = [g.greens, g.flowers, g.fruit]
+        if (was !== this.time.hour) this._light(); else if (grown.some((v, k) => Math.abs(v - this._grownAt[k]) > 0.04)) { this._grownAt = grown; this.shades() }
         this._v.viewer.setDirty()
     }
+    private _grownAt = [1, 1, 0]
+    /** the shadows are drawn anew: something grew, or was taken in */
+    shades() { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
     /** behind it all */
     readonly sky = new Sky()
     /** how wet the land is of rain (0 … 1) */

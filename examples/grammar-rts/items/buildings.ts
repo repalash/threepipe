@@ -8,6 +8,7 @@ import {type Fit, type House, ITEM_OF} from '../play/match.js'
 import {KIND} from '../looklab/style.js'
 import {Afar, gathered, gathering, type Home, type How, howFar, simpler} from './afar.js'
 import {paint} from './general.js'
+import {shadowOf} from '../things/life.js'
 import {buildingNow} from './older.js'
 import {meets, meetsBox} from './pick.js'
 import {sketches, sketchOf} from './sketch.js'
@@ -259,7 +260,9 @@ export class Buildings {
         this.root.add(this._held.root, this.dust.mesh, this._afar.root)
     }
 
-    private _look(h: Pick<House, 'item' | 'looks' | 'health' | 'seed'> & {colour?: string | null}) { return buildingNow(this._table, h.item, h.looks ?? {}, h.health, h.seed, h.colour) }
+    /** how one looks that stands there: its garden makes room for what stands in it (the game says so) */
+    looks: (h: House) => Record<string, number> | null = h => h.looks
+    private _look(h: Pick<House, 'item' | 'looks' | 'health' | 'seed'> & {colour?: string | null, id?: number}) { return buildingNow(this._table, h.item, (h.id === undefined ? h.looks : this.looks(h as House)) ?? {}, h.health, h.seed, h.colour) }
     /** the model of a look: at once if it is there, else it is made, one after another */
     private _model(key: string, make: () => Promise<Object3D>, spare = false): Model | null {
         const m = this._models.get(key)
@@ -473,6 +476,8 @@ export class Buildings {
                 m.name = 'Building ' + k
                 w.at.forEach((a, i) => m.setMatrixAt(i, a))
                 m.castShadow = m.receiveShadow = k !== 'lot'
+                const shadow = shadowOf(p.material)
+                if (shadow) m.customDepthMaterial = shadow
                 m.userData.__keepShadowDef = true
                 m.userData.userSelectable = false
                 m.computeBoundingSphere()

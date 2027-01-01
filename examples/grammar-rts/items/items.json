@@ -2143,7 +2143,7 @@
    "name": "Plot",
    "kind": "general",
    "from": "table",
-   "says": "A piece of land and what stands on it, laid out by a grammar: a house, a path to its door, a fence, garden beds, trees.",
+   "says": "A piece of land and what stands on it, laid out by a grammar: a house, a path to its door, a fence, garden beds, trees; and all that stands between them.",
    "see": "A plot with the numbers below. Its rules split the land until each piece is one thing. The game uses its variants.",
    "made": [
     {
@@ -2175,6 +2175,9 @@
     },
     {
      "item": "garden-bench"
+    },
+    {
+     "item": "garden-rule"
     }
    ],
    "settings": {
@@ -2226,9 +2229,10 @@
      "value": "yes",
      "options": [
       "yes",
-      "no"
+      "no",
+      "hedge"
      ],
-     "label": "A fence round it",
+     "label": "A fence round it, or a hedge",
      "group": "Lot"
     },
     "gates": {
@@ -2276,6 +2280,26 @@
      "max": 1,
      "step": 0.05,
      "label": "Wood, barrels, a bench: a share",
+     "group": "Living"
+    },
+    "full": {
+     "value": 0.55,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How full its garden is",
+     "group": "Living"
+    },
+    "garden": {
+     "value": "own",
+     "options": [
+      "own",
+      "kitchen",
+      "flowers",
+      "orchard",
+      "work"
+     ],
+     "label": "What the garden is mostly for (own: as who lives there)",
      "group": "Living"
     },
     "square": {
@@ -3675,7 +3699,9 @@
     "work": 1,
     "green": 0.45,
     "seed": 5,
-    "gates": "every-side"
+    "gates": "every-side",
+    "full": 0.3,
+    "garden": "flowers"
    },
    "code": {
     "type": "Group",
@@ -12552,6 +12578,26 @@
     "is": "The picture's own: nobody walks faster or slower for it",
     "object": "Wear",
     "file": "field/wear.ts"
+   }
+  },
+  {
+   "id": "garden-rule",
+   "name": "Garden rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "What stands between the houses: in the yard, behind the house, along the fence and before it.",
+   "steps": [
+    "Each thing knows its place: pots by the door, a water butt under the eaves, wood by the chimney, washing where the wind comes, hives with their backs to the far fence, flowers along a fence and before it.",
+    "It stands at the first such place that has room for it, else it is not there. Nothing stands in a door, in a gate or on a path, and a side or two stay empty.",
+    "How full a garden is says how many of them come; what it is mostly for, how rich and how old the house is, says which come first.",
+    "The year does the rest: beds are bare in winter, fruit is ripe in autumn, and washing is taken in from rain, snow and the night.",
+    "What one takes away leaves its place free, and what one puts there has its room: a garden thing in its way steps aside."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A few dozen things and their places, tried in order",
+    "object": "between",
+    "file": "items/between.ts"
    }
   },
   {

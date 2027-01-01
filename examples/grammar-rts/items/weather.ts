@@ -3,7 +3,7 @@ import type {Field} from '../field/field.js'
 import {Falling} from '../motion/falling.js'
 import {HAND} from '../motion/hand.js'
 import {COMING} from '../motion/pieces.js'
-import {dayAt, fallsAt, yearAt} from '../motion/year.js'
+import {dayAt, fallsAt, YEAR, yearAt} from '../motion/year.js'
 import type {Table} from './table.js'
 
 // The movements of the land and of what is built, as the table has them: the day, the year, the wind, and how pieces come and a
@@ -66,9 +66,13 @@ export class Weather {
         const sky = dayAt(f.time.hour, {height: 42, side: 0}), y = yearAt(f.time.season), melts = f.time.season % 4 > 3.6 || f.time.season % 4 < 0.45 ? 0.75 * Math.min(1, 4 * y.snow * (1 - y.snow)) : 0, want = Math.max(this.rain, melts)
         this.wet += want > this.wet ? (want - this.wet) * Math.min(1, dt / 1.6) : goes ? Math.max(want - this.wet, -goes * (sky.day ? 0.004 + 0.009 * sky.strength : 0.002)) : (want - this.wet) * Math.min(1, dt / 0.6)
         f.wet(this.wet)
+        // washing hangs out on a dry day; from rain, snow and the night it is taken in
+        const air = YEAR.labGarden.value, dry = this.rain < 0.08 && y.snow < 0.25 && f.time.hour > 6.5 && f.time.hour < 19.3 ? 1 : 0, out = now ? dry : air.w + Math.max(-dt / 2.2, Math.min(dt / 3, dry - air.w)), hangs = Math.abs(out - air.w) > 1e-4
+        air.w = out
+        if (hangs && out === dry) f.shades()
         if ((this._lampsAt -= dt) < 0 && (f.time.hour > 17 || f.time.hour < 7)) { this._lampsAt = 0.6; f.lamps(lamps()) }
         const much = fallsAt(f.time.season), share = wind ? t.number('wind-movement', 'falls') : 0, h = f.time.hour
         const falls = this._falling.step(dt, this._at.set(goal.x, 0, goal.z), goal.dist, (x, z) => f.land.height(x, z), {petals: much.petals * share, leaves: much.leaves * share, snow: much.snow * share, rain: y.snow > 0.3 ? 0 : this.rain}, h > 6 && h < 18 ? 1 : 0.3)
-        return falls || wind
+        return falls || wind || hangs
     }
 }

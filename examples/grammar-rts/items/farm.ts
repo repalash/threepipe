@@ -1,7 +1,9 @@
-import {Box3, type LOD, Mesh, Object3D, SphereGeometry, Vector3} from 'threepipe'
+import {Box3, Float32BufferAttribute, type LOD, Mesh, Object3D, type PhysicalMaterial, Vector3} from 'threepipe'
 import {random, Tris} from '../looklab/plants.js'
 import {board} from '../looklab/scene.js'
 import {KIND} from '../looklab/style.js'
+import {apples} from '../things/garden.js'
+import {lives, shadowOf} from '../things/life.js'
 import {group, paint} from './general.js'
 
 // What stands on a farm beside the house (its plot's rules say where: plot.ts). The corn is the land's own (field.ts, `acres`).
@@ -34,6 +36,8 @@ const KITCHEN: {leaf: P, rib: P, leaves: number, long: number, wide: number, up:
     {leaf: [0.23, 0.44, 0.24], rib: [0.55, 0.66, 0.42], leaves: 13, long: 0.3, wide: 0.13, up: 0.72, curl: 0.10}, {leaf: [0.42, 0.62, 0.14], rib: [0.66, 0.78, 0.30], leaves: 15, long: 0.24, wide: 0.11, up: 0.95, curl: 0.05}, {leaf: [0.14, 0.40, 0.10], rib: [0.25, 0.52, 0.16], leaves: 12, long: 0.36, wide: 0.045, up: 1.6, curl: 0.12},
 ]
 const GREENS: [string, string, string][] = [['#2c6b4a', '#5f9f63', '#1c4f47'], ['#558f22', '#9cc23c', '#33702f'], ['#246f28', '#5aa337', '#175430']]
+/** it comes up out of the bed in spring, and is gone in winter */
+function sown(m: Mesh): Mesh { const p = m.geometry.attributes.position, up = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) up[i * 2] = Math.max(0.001, p.getY(i) - 0.16); m.geometry.setAttribute('uv', new Float32BufferAttribute(up, 2)); m.customDepthMaterial = shadowOf(m.material as PhysicalMaterial); return m }
 /** a bed of the kitchen garden: boards about turned earth, three rows of one kind (cabbage, lettuce, carrots) */
 export function kitchenBed(kind: number): Object3D {
     const wood = new Tris(), soil = new Tris(), green = new Tris(), r = random(kind * 7 + 3), {leaf, rib, leaves, long, wide, up, curl} = KITCHEN[kind % 3], X = 1.6, Z = 0.95, V = (x: number, y: number, z: number) => new Vector3(x, y, z)
@@ -55,38 +59,39 @@ export function kitchenBed(kind: number): Object3D {
             for (const [p, q, e, cp, cq, ce] of [[base, L, mid, dim(rib, tone * 0.7), dim(leaf, tone), dim(rib, tone)], [base, mid, R, dim(rib, tone * 0.7), dim(rib, tone), dim(leaf, tone)], [L, tip, mid, dim(leaf, tone), dim(leaf, tone * 1.1), dim(rib, tone)], [mid, tip, R, dim(rib, tone), dim(leaf, tone * 1.1), dim(leaf, tone)]] as [P, P, P, P, P, P][]) green.tri(p, q, e, cp, cq, ce, n)
         }
     }
-    return group(wood.mesh('Bed boards', paint('Bed boards', {kind: KIND.painted, clean: '#b98558'}, true)), soil.mesh('Turned earth', paint('Turned earth', {kind: KIND.painted, clean: '#7a5237'}, true)), green.mesh('Kitchen garden', paint('Kitchen greens ' + kind % 3, {kind: KIND.leaf, ref: 0.3, greens: GREENS[kind % 3]}, true)))
+    return group(wood.mesh('Bed boards', paint('Bed boards', {kind: KIND.painted, clean: '#b98558'}, true)), soil.mesh('Turned earth', paint('Turned earth', {kind: KIND.painted, clean: '#7a5237'}, true)), sown(green.mesh('Kitchen garden', lives(paint('Kitchen greens ' + kind % 3, {kind: KIND.leaf, ref: 0.3, greens: GREENS[kind % 3]}, true)))))
 }
-const APPLE = new SphereGeometry(0.1, 8, 6)
 /** a tree with the leaves it has from afar: there are many of them */
 function light(tree: Object3D): Object3D {
     for (const c of [...tree.children]) { const l = c as LOD; if (l.isLOD) { l.removeFromParent(); const o = l.levels[l.levels.length - 1].object; o.visible = true; tree.add(o) } else light(c) }
     return tree
 }
-/** a tree of the garden's kind with apples in it */
-export function appleTree(tree: Object3D, seed: number): Object3D {
-    const r = random(seed), o = new Object3D(), m = paint('Apples', {kind: KIND.painted, accent: '#e8453c'})
-    o.add(light(tree))
+const trees = new WeakMap<Object3D, Object3D[]>()
+/** a tree of the garden's kind with apples in it: one of a few, made once. The apples are there when they are ripe (things/life.ts) */
+export function appleTree(of: Object3D, look: number): Object3D {
+    let all = trees.get(of)
+    if (!all) trees.set(of, all = [])
+    const n = (look % 4 + 4) % 4
+    return (all[n] ??= bearing(light(of.clone()), n + 1)).clone()
+}
+function bearing(tree: Object3D, seed: number): Object3D {
+    const r = random(seed), o = new Object3D()
+    o.add(tree)
     // (each on a leaf at the outside of the crown)
     let leaves: Mesh | null = null
     tree.updateMatrixWorld(true)
     tree.traverse(c => { const g = c as Mesh; if (g.isMesh && (!leaves || g.geometry.attributes.position.count > leaves.geometry.attributes.position.count)) leaves = g })
     if (!leaves) return o
-    const on = leaves as Mesh, p = on.geometry.attributes.position, into = tree.matrixWorld.clone().invert().multiply(on.matrixWorld), v = new Vector3(), mid = new Vector3(), box = new Box3()
+    const on = leaves as Mesh, p = on.geometry.attributes.position, into = tree.matrixWorld.clone().invert().multiply(on.matrixWorld), v = new Vector3(), mid = new Vector3(), box = new Box3(), at: Vector3[] = []
     for (let k = 0; k < p.count; k += 3) box.expandByPoint(v.fromBufferAttribute(p, k).applyMatrix4(into))
     box.getCenter(mid)
     const half = box.getSize(new Vector3()).multiplyScalar(0.5)
-    for (let k = 0, tries = 0; k < 18 && tries < 900; tries++) {
+    for (let tries = 0; at.length < 20 && tries < 900; tries++) {
         v.fromBufferAttribute(p, Math.floor(r() * p.count)).applyMatrix4(into)
         if (Math.hypot((v.x - mid.x) / half.x, (v.y - mid.y) / half.y, (v.z - mid.z) / half.z) < 0.72) continue
-        k++
-        const f = new Mesh(APPLE, m)
-        f.position.copy(v).lerp(mid, -0.03)
-        f.position.y -= 0.05
-        f.castShadow = f.receiveShadow = true
-        f.userData.__keepShadowDef = true
-        o.add(f)
+        at.push(v.clone().lerp(mid, -0.03).setY(v.y - 0.05))
     }
+    for (const q of apples(at, seed)) { const f = new Mesh(q.geometry, q.material as PhysicalMaterial); f.name = 'Apples'; f.castShadow = f.receiveShadow = true; f.userData.__keepShadowDef = true; f.customDepthMaterial = shadowOf(q.material); o.add(f) }
     return o
 }
 /** the barn: the timber building with these numbers */

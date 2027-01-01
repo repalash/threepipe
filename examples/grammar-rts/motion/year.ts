@@ -27,6 +27,7 @@ function airMap(): DataTexture {
 /** autumn, snow, blossom, lamps (each 0 … 1); the air: time (seconds), wind, the clouds' shadows; the lamps: where, how strong */
 export const YEAR = {
     labYear: {value: new Vector4()}, /** snow lies all year from about this height on (metres; 0: nowhere) */ labPeaks: {value: 0}, labAir: {value: new Vector4()}, labAirMap: {value: airMap()},
+    /** gardens: how far what is sown has grown, flowers, fruit (each 0 … 1), how much of the washing hangs out (things/life.ts) */ labGarden: {value: new Vector4(1, 1, 0, 1)},
     /** all lamps' light, drawn into one picture seen from above (however many there are, it costs the same): how much, and from how high; the
      *  square it covers: its corner, one over its side */
     labPools: {value: poolMap(4)}, labPoolsAt: {value: new Vector4(0, 0, 1, 0)},
@@ -67,7 +68,7 @@ export function lampLight(all: [x: number, y: number, z: number, strong: number]
 export const YEAR_GLSL = /* glsl */`
 #ifndef LAB_YEAR
 #define LAB_YEAR
-uniform vec4 labYear; uniform float labPeaks; uniform vec4 labAir; uniform sampler2D labAirMap;
+uniform vec4 labYear; uniform float labPeaks; uniform vec4 labAir; uniform vec4 labGarden; uniform sampler2D labAirMap;
 float yearHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /* (soft noise, one patch a unit: looked up, not reckoned, as a dot of the screen asks for it many times) */
 float yearNoise(vec2 p) { return texture2D(labAirMap, p / 16.0).g; }
@@ -102,6 +103,11 @@ export function yearAt(season: number) {
         snow: smooth(2.9, 3.45, after) * (1 - smooth(3.6, 4.45, after)),
         bloom: smooth(0.2, 0.6, s) * (1 - smooth(1, 1.45, s)),
     }
+}
+/** What grows in gardens at a time of the year (0 … 1): sown in spring, high in summer, taken in as autumn ends; flowers; fruit, ripe in autumn */
+export function gardenAt(season: number) {
+    const s = (season % 4 + 4) % 4
+    return {greens: (0.25 + 0.75 * smooth(0.15, 1.3, s)) * (1 - smooth(2.55, 3, s)) + 0.25 * smooth(3.75, 4, s), flowers: smooth(0.35, 0.9, s) * (1 - smooth(2.3, 2.8, s)), fruit: 0.55 * smooth(1.3, 1.7, s) * (1 - smooth(2.6, 2.95, s)) + 0.45 * smooth(1.8, 2.2, s) * (1 - smooth(2.6, 2.95, s))}
 }
 /** what falls through the air at a time of the year (0 … 1) */
 export function fallsAt(season: number) {

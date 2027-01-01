@@ -1,4 +1,5 @@
 import {BufferAttribute, BufferGeometry, type Camera, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Vector3} from 'threepipe'
+import {shadowOf} from '../things/life.js'
 import {lighter} from '../looklab/plants.js'
 import {heart, mesh as leavesMesh, thin} from './woods.js'
 
@@ -20,6 +21,8 @@ const made = new WeakMap<BufferGeometry, Partial<Record<How, BufferGeometry>>>()
 /** a piece's shape as it is from there */
 export function simpler(g: BufferGeometry, how: How): BufferGeometry {
     if (how === 'near') return g
+    // (what stands in gardens brings its own plain shape: things/garden.ts)
+    if (g.userData.far) return how === 'light' ? g : g.userData.far as BufferGeometry
     let own = made.get(g)
     if (!own) made.set(g, own = {})
     if (g.userData.leaf) return own[how] ??= foliage(g, how)
@@ -231,6 +234,8 @@ export class Afar {
         m.name = 'Homes ' + k
         m.visible = false
         m.castShadow = m.receiveShadow = true
+        const shadow = shadowOf(p.material)
+        if (shadow) m.customDepthMaterial = shadow
         m.matrixAutoUpdate = false
         m.userData.__keepShadowDef = true
         m.userData.userSelectable = false

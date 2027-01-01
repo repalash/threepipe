@@ -137,6 +137,7 @@ export class Sandbox {
         for (const m of this._marks.children) { m.castShadow = false; m.userData.__keepShadowDef = true; m.userData.userSelectable = false }
         this._marks.visible = false
         this._live = new LiveHome(_d.table)
+        this._live.room = p => { const g = this._gripped, at = g && this._place(g.id), {houses, theirs} = _d.game.play.state; return at?.t.sort === 'building' ? _d.game.gardens.aside(p, {x: at.x, z: at.z, rot: at.t.it.rot}, [...houses, ...theirs].filter(h => h.looks && h.id !== g!.id && Math.hypot(h.x - at.x, h.z - at.z) < 60)) : [] }
         // (what springs up is heard, softly: not all of a row at once)
         this._live.sprung = name => { const now = performance.now(), h = this._gripped?.at.position; if (h && now - this._sprungAt > 90) { this._sprungAt = now; _d.game.town.heard(['Tree', 'Apple tree', 'Bush', 'Bed', 'Kitchen bed', 'Haystack'].includes(name) ? 'rustling-sound' : 'laying-sound', h.x, h.z) } }
         this._grips = this._held()
