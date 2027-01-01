@@ -18,12 +18,12 @@ const v = new Vector3()
 const most = (m: Whole, p: Piece) => { const [a, b] = p.box.getSize(v).toArray().sort((x, y) => y - x), big = a * b; return p.box.max.y > m.high * 0.8 || big > LEAST.off ? Infinity : big > LEAST.far ? FROM.off : FROM.far }
 
 /** a piece that stands in many places, from near to far */
-const shapes = ({geometry: g, material}: Part) => g.userData.leaf ? (['near', 'light', 'far', 'off'] as const).map(h => simpler(g, h)) : [g, g, farther({geometry: g, material}, COARSE.far), farther({geometry: g, material}, COARSE.off)]
+const shapes = ({geometry: g, material}: Part) => g.userData.leaf ? (['near', 'light', 'far', 'off', 'dot'] as const).map(h => simpler(g, h)) : [g, g, farther({geometry: g, material}, COARSE.far), farther({geometry: g, material}, COARSE.off), farther({geometry: g, material}, COARSE.off)]
 
 /** how a whole thing is drawn: what it has for itself, what others have too, and what cannot be drawn so */
 interface Drawn {own: Kind | null, with_: {kind: Kind, matrix: Matrix4, most: number}[], apart: Piece[], high: number}
 /** in every piece; simpler; its shape alone */
-const FAR_OWN = [FROM.far, 300, Infinity], FAR_WITH = [FROM.light, 140, 300, Infinity]
+const FAR_OWN = [FROM.far, 300, Infinity], FAR_WITH = [FROM.light, 140, 300, FROM.dot, Infinity]
 
 export class Stands {
     private _layer: Layer
@@ -72,8 +72,9 @@ export class Stands {
         }
         return ready
     }
-    /** what it will look like is laid down before it stands there; whether it is */
-    ahead(m: Whole, away = 0): boolean { const {own} = this.drawn(m); if (!own || Many.has(own)) return true; this._many.want(own, FAR_OWN.findIndex(f => away < f), away); return false }
+    /** What it will look like is laid down before it stands there; whether it is. `now`: one looks at it, so as it should be from there; else its
+     * simplest shape is enough, till it comes into the picture */
+    ahead(m: Whole, away = 0, now = false): boolean { const {own} = this.drawn(m); if (!own || Many.has(own)) return true; this._many.want(own, now ? FAR_OWN.findIndex(f => away < f) : FAR_OWN.length - 1, away); return false }
     /** it does not stand there any more */
     take(key: string) { const was = this._there.get(key); if (!was) return; this._there.delete(key); this._layer.set(key + ' own', [], []); this._layer.set(key + ' with', [], []); this._gone(was.of, key) }
     /** (its shapes are given back when nobody else looks so) */

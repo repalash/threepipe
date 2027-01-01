@@ -45,7 +45,7 @@ describe('a home from afar', () => {
         expect(simpler(g, 'far')).toBe(far)
     })
     test('it is simpler from where it is said to be', () => {
-        expect([10, FROM.light + 1, FROM.far + 1, FROM.off + 1].map(howFar)).toEqual(['near', 'light', 'far', 'off'])
+        expect([10, FROM.light + 1, FROM.far + 1, FROM.off + 1, FROM.dot + 1].map(howFar)).toEqual(['near', 'light', 'far', 'off', 'dot'])
     })
 })
 

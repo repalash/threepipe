@@ -4,6 +4,7 @@ import type {Kind, Layer, Many, One} from '../field/many.js'
 import {bushOf, crownsOf, leaves, rocksOf, treeOf} from './general.js'
 import {deerSkins, oreRock} from './older.js'
 import {formation} from './formations.js'
+import {COARSE, farther} from './afar.js'
 import {sketchOf} from './sketch.js'
 import type {Table} from './table.js'
 
@@ -12,7 +13,8 @@ import type {Table} from './table.js'
 // few. As a sketch they are paper and ink at any distance.
 
 const SQUARE = 40
-/** metres off, up to which each of the three is drawn, one by one; the shadow of each the same, so that a crown's own shade fits it */
+/** (a fifth, still simpler, was tried from 720 m on: one saw it in a wood's crowns)
+ * metres off, up to which each of the four is drawn, one by one; the shadow of each the same, so that a crown's own shade fits it */
 const FAR = [45, 115, 345, Infinity]
 
 interface Part {geometry: BufferGeometry, material: Material}
@@ -65,7 +67,7 @@ function grown(o: Object3D, crowns: number[][]): Look {
     o.traverse(c => { if ((c as LOD).isLOD) lod = c as LOD; else if ((c as Mesh).isMesh && c.parent !== lod) rest.push({geometry: keep((c as Mesh).geometry), material: (c as Mesh).material as Material}) })
     const light = (lod!.levels[1].object as Mesh).geometry, material = leaves() as Material
     const near = keep(light), mid = thin(light, 3, 1.55), far = thin(light, 18, 2.8)
-    for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35) }
+    for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35); }
     return {levels: [[{geometry: near, material}, ...rest], [{geometry: mesh(mid), material}, ...rest], [{geometry: mesh(far), material}, ...rest], [{geometry: mesh(far), material}]]}
 }
 /** what a thing of the made land looks like: `tree.0` … `ore.2`, or in a way of its own: `stone.ledge.1` (formations.ts) */
@@ -80,7 +82,8 @@ export async function lookOf(t: Table, look: string): Promise<Look> {
     const o = own ? own.o : kind === 'stone' ? rocksOf(s, 'stone-outcrop') : await oreRock(shape), parts: Part[] = []
     o.updateMatrixWorld(true)
     o.traverse(c => { const m = c as Mesh; if (m.isMesh) parts.push({geometry: moved(m.geometry, m.matrixWorld), material: m.material as Material}) })
-    return {levels: [parts, parts, parts, parts]}
+    const small = (cell: number) => parts.map(p => ({...p, geometry: farther(p, cell)}))
+    return {levels: [parts, parts, parts, small(COARSE.far)]}
 }
 /** its sketch, from the look itself (the sketches' style is loaded: sketch.ts) */
 export function draw(l: Look, green: boolean): Part[] {

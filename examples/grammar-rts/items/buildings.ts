@@ -395,7 +395,7 @@ export class Buildings {
             const how = this._paper(h.item) ? 'paper' : 'near', k = model ? `${key} ${step} ${how}` : 'lot'
             if (model && this._was.get(h.id)?.[1] !== model) { this._was.set(h.id, [key, model]); this.shaped() }
             // (posts and a rope where something is being built, or is still being made; that before all others)
-            if (falls && model && (!h.done || this._paper(h.item) || this._stands.ahead(model))) falls.ready = true
+            if (falls && model && (!h.done || this._paper(h.item) || this._stands.ahead(model, Math.hypot(eye.x - h.x, eye.y - y, eye.z - h.z), true))) falls.ready = true
             if ((!h.done || !model) && !falls) this._rope(h)
             if (!model && this._models.get(look.key) !== null) this._waits = true
             if (model && (!h.done || this._sites.has(h.id) || this._rising.has(h.id))) {
@@ -427,7 +427,7 @@ export class Buildings {
         // what stands, as it is now; one that is another now is as it was till its new look is there
         const stood = new Set<string>()
         for (const {id, key, model, place, far} of whole) {
-            const k = 'house ' + id, now = this._stands.ahead(model, far) ? model : this._stands.of(k)
+            const k = 'house ' + id, now = this._stands.ahead(model, far, this._stands.has(k)) ? model : this._stands.of(k)
             stood.add(k)
             if (!now) continue
             this._stands.set(k, now, place)

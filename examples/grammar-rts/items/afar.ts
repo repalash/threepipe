@@ -10,11 +10,11 @@ import {heart, mesh as leavesMesh, thin} from './woods.js'
 // still only what is as large as a door has a shape. All of it is made from the pieces of that very home: its size, its roof, its
 // garden and its colours are its own at any distance. Which is drawn when, and how so many of them are: stands.ts.
 
-/** `near`: as it is; `light`: with the leaves a garden has from there; `far`, `off`: its main shapes, simpler */
-export type How = 'near' | 'light' | 'far' | 'off'
+/** `near`: as it is; `light`: with the leaves a garden has from there; `far`, `off`: its main shapes, simpler; `dot`: of a crown hardly more than its dark */
+export type How = 'near' | 'light' | 'far' | 'off' | 'dot'
 /** from so many metres on each of them is drawn */
-export const FROM: Record<Exclude<How, 'near'>, number> = {light: 45, far: 105, off: 260}
-export const howFar = (metres: number): How => metres > FROM.off ? 'off' : metres > FROM.far ? 'far' : metres > FROM.light ? 'light' : 'near'
+export const FROM: Record<Exclude<How, 'near'>, number> = {light: 45, far: 105, off: 260, dot: 600}
+export const howFar = (metres: number): How => metres > FROM.dot ? 'dot' : metres > FROM.off ? 'off' : metres > FROM.far ? 'far' : metres > FROM.light ? 'light' : 'near'
 interface Part {geometry: BufferGeometry, material: Material}
 
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
@@ -35,8 +35,8 @@ function foliage(g: BufferGeometry, how: How): BufferGeometry {
     let base = g
     if (g.userData.leaf === 36) { const l = lighter({p: position.array, n: normal.array, c: color.array}); base = leavesMesh(l) }
     if (how === 'light') return base
-    const out = how === 'far' ? crowns.length ? thin(base, 2, 1.3) : thin(base, 5, 1.9) : thin(base, 18, 2.8)
-    for (const c of crowns) if (how === 'far') heart(out, c, 0.74, 2, 1.3); else heart(out, c, 0.95, 1, 1.35)
+    const out = how === 'far' ? crowns.length ? thin(base, 2, 1.3) : thin(base, 5, 1.9) : how === 'off' ? thin(base, 18, 2.8) : thin(base, 64, 4.6)
+    for (const c of crowns) if (how === 'far') heart(out, c, 0.74, 2, 1.3); else if (how === 'off') heart(out, c, 0.95, 1, 1.35); else heart(out, c, 1, 0, 1.6)
     return leavesMesh(out)
 }
 

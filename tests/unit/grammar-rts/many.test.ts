@@ -138,15 +138,26 @@ describe('whole things', () => {
         s.take('3')
         expect(m.holds).toMatchObject({corners: 0, places: 0})
     })
+    test('when there is no more room, what is not in the picture goes first, and comes again when one looks', () => {
+        const m = many(), s = new Stands(m, 'houses'), look = (x: number) => { m.update(eye(x, 20, 60, [x, 0, 0]), card); all(m); m.update(eye(x, 20, 60, [x, 0, 0]), card); return drawn(m)[0] }
+        // (a card with room for hardly more than two of them)
+        const one = Math.ceil(2 * (20 * 15 + 20 * 12 + 15 * 12) * 2 * 3 / PIECE) + 1, take = (m as any)._take.bind(m)
+        ;(m as any)._take = (n: number) => m.holds.corners / PIECE + n > one * 2.6 ? null : take(n)
+        for (let k = 0; k < 5; k++) s.set(String(k), house(8 + k / 10), new Matrix4().makeTranslation(k * 300, 0, 0))
+        const near = look(0)
+        expect(near).toBeGreaterThan(one - 2)
+        for (const k of [1, 2, 3, 4, 0]) expect(look(k * 300)).toBeGreaterThan(one - 2)
+        expect(m.holds.corners).toBeLessThanOrEqual(one * 2.6 * PIECE)
+    })
     test('one that looks another way now is asked for before it takes the place', () => {
         const m = many(), s = new Stands(m, 'houses'), was = house(), now = house(11)
         s.set('1', was, new Matrix4())
         m.update(eye(0, 20, 60), card)
         all(m)
-        expect(s.ahead(now, 60)).toBe(false)
+        expect(s.ahead(now, 60, true)).toBe(false)
         expect(s.of('1')).toBe(was)
         all(m)
-        expect(s.ahead(now, 60)).toBe(true)
+        expect(s.ahead(now, 60, true)).toBe(true)
         expect(s.set('1', now, new Matrix4())).toBe(true)
     })
     test('work is done in slices: one call does not take much longer than it is given', () => {

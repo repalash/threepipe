@@ -362,7 +362,8 @@ export class Many {
             const {kind, level, go} = this._job, r = go.next()
             if (!r.done) continue
             this._job = null
-            if (!r.value) { if (!this._clean(kind)) return some; this._wanted.set(kind, [level, 0]); continue }
+            // (all there is room for is in the picture: it stays as it is, till one looks elsewhere)
+            if (!r.value) { if (this._clean(kind)) this._wanted.set(kind, [level, 0]); continue }
             kind.levels[level] = r.value
             kind.seen![level] = this._pictures
             kind.triangles[level] = r.value.reduce((n, q) => n + q.pieces * PIECE / 3, 0)
@@ -371,13 +372,14 @@ export class Many {
         }
         return some
     }
-    /** Room is made: the shapes of large ones that nobody saw for the longest time go. Whether there were any */
+    /** Room is made: shapes of large ones that are not in the picture go, those first that nobody saw for the longest time; the simplest of each
+     * stays as long as there is anything else. Whether there were any */
     private _clean(but: Kind): boolean {
-        const all: [Kind, number, number][] = []
-        for (const l of this.layers) for (const b of l.bunches.values()) for (const k of b.kinds) if (k.make && k !== but) k.levels.forEach((r, n) => { if (r && k.seen![n] < this._pictures - 120) all.push([k, n, k.seen![n]]) })
+        const all: [Kind, number, number][] = [], known = new Set<Kind>()
+        for (const l of this.layers) for (const b of l.bunches.values()) for (const k of b.kinds) if (k.make && k !== but && !known.has(k)) { known.add(k); k.levels.forEach((r, n) => { if (r && k.seen![n] < this._pictures && n < k.levels.length - 1) all.push([k, n, k.seen![n]]) }) }
         all.sort((a, b) => a[2] - b[2])
-        const gone = all.slice(0, Math.max(1, Math.ceil(all.length / 4)))
-        for (const [k, n] of gone) if (k.levels[n]) { for (const r of k.levels[n]!) this._give(r); k.levels[n] = null }
+        const gone = all.slice(0, Math.ceil(all.length / 4))
+        for (const [k, n] of gone) { for (const r of k.levels[n]!) this._give(r); k.levels[n] = null }
         if (gone.length) this.stir()
         return gone.length > 0
     }

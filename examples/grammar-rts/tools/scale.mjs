@@ -2,7 +2,7 @@
 // browser (~/.aibox/host/browser.url). SCALE.md has what came out.
 // node examples/grammar-rts/tools/scale.mjs <table|times|shots|edits> [--at <address of items/index.html, or a released x.y.z>,<another>]
 //   [--land <id> --seed <n>] [--homes <n>] [--views near,half,all] [--size 1920x876 --dpr 2] [--touch] [--hour 11 --season 1.6]
-//   [--out <folder>] [--name <for its files>] [--secs 4] [--sharp 1] [--kinds 40] [--json] [--why 30]
+//   [--out <folder>] [--name <for its files>] [--secs 4] [--sharp 1|auto] [--picture 0|1|2|auto] [--kinds 40] [--json] [--why 30]
 //   table  one picture's draw calls, instances and triangles, by pass and by kind of thing
 //   times  milliseconds a frame while the view turns a little, all versions taking turns
 //   shots  a picture of each view
@@ -28,13 +28,13 @@ async function open(a) {
     page.on('pageerror', e => wrong.push(e.message.slice(0, 200)))
     page.on('console', m => { if (m.text().startsWith('waits')) console.log(m.text()); if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) wrong.push(m.text().slice(0, 200)) })
     const url = /^\d/.test(a) ? `https://files.threepipe.org/p/gablecrown/v/${a}/items/index.html` : a
-    await page.goto(`${url}?play=1&sandbox&picture=0${extra ? '&' + extra : ''}`, {timeout: 60000})
+    await page.goto(`${url}?play=1&sandbox${arg('picture', '0') === 'auto' ? '' : '&picture=' + arg('picture', '0')}${extra ? '&' + extra : ''}`, {timeout: 60000})
     await page.waitForFunction(() => window.__items?.sandbox?.on, null, {timeout: 60000, polling: 250})
     const card = await page.evaluate(() => { const gl = window.__items.viewer.renderManager.webglRenderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER) })
     if (/swiftshader|llvmpipe/i.test(card)) throw new Error('not the graphics card: ' + card)
     if (land) await page.evaluate(async([l, s]) => { const i = window.__items; if (i.sandbox._d.lands.now().land !== l || s) await i.sandbox._d.lands.go(l, s || undefined) }, [land, seed])
     // (as sharp as it can be, all the time: the versions are to draw the same)
-    await page.evaluate(([at_]) => { const i = window.__items; i.pace.moved = () => {}; i.pace._set(at_[2] ? Number(at_[2]) : i.pace._most()); if (at_[0] || at_[1]) { const d = i.sandbox._d.time, [a, b] = d.get(); d.set(at_[0] === '' ? a : Number(at_[0]), at_[1] === '' ? b : Number(at_[1])) } }, [[hour, season, arg('sharp', '')]])
+    await page.evaluate(([at_]) => { const i = window.__items; if (at_[3]) return; i.pace.moved = () => {}; i.pace._set(at_[2] ? Number(at_[2]) : i.pace._most()); if (at_[0] || at_[1]) { const d = i.sandbox._d.time, [a, b] = d.get(); d.set(at_[0] === '' ? a : Number(at_[0]), at_[1] === '' ? b : Number(at_[1])) } }, [[hour, season, arg('sharp', ''), arg('sharp', '') === 'auto']])
     if (homes) { const r = await page.evaluate(town, homes); console.log(short(a), 'put down', JSON.stringify(r)) }
     // (everything there is has been made)
     await settled(page)
