@@ -1,4 +1,4 @@
-import {Box3, GeneratorModule, GeneratorParam, InstancedMesh, Material, Matrix4, Mesh, Object3D, ThreeViewer, Vector3} from 'threepipe'
+import {Box3, drawnRanges, GeneratorModule, GeneratorParam, InstancedMesh, Material, Matrix4, Mesh, Object3D, ThreeViewer, Vector3} from 'threepipe'
 import * as threepipe from 'threepipe'
 import {PACK_SIZES, PackItem, PackManifest} from './manifest'
 import {isMaterialRole} from './roles'
@@ -40,60 +40,68 @@ class Hash {
     get value() { return (this._h >>> 0).toString(16) }
 }
 
-/** Counts, measures and hashes what an object draws, as it stands in its own space */
+/** Counts, measures and hashes what an object draws, as it stands in its parent (or in the world, without one) */
 export function measureObject(root: Object3D): PackMeasure {
-    root.updateMatrixWorld(true)
-    const inverse = new Matrix4().copy(root.matrixWorld).invert(), box = new Box3(), hash = new Hash(), materials = new Set<Material>(), parts: Box3[] = [], v = new Vector3()
+    root.updateWorldMatrix(true, true)
+    const inverse = root.parent ? new Matrix4().copy(root.parent.matrixWorld).invert() : new Matrix4()
+    const box = new Box3(), hash = new Hash(), materials = new Set<Material>(), parts: Box3[] = [], v = new Vector3()
     let triangles = 0, broken = false
     root.traverseVisible(o => {
         const mesh = o as Mesh, g = mesh.geometry, position = g?.attributes?.position
         if (!mesh.isMesh || !position) return
-        const index = g.index, count = index?.count ?? position.count, many = (mesh as InstancedMesh).isInstancedMesh ? mesh as InstancedMesh : undefined
-        triangles += count / 3 * (many?.count ?? 1)
-        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (m) materials.add(m)
-        hash.add(position.array)
-        if (index) hash.add(index.array)
-        if (g.attributes.color) hash.add(g.attributes.color.array)
-        // the parts of the geometry: vertices at one place are one, and a triangle joins its three
-        const ids = new Map<string, number>(), own = new Int32Array(position.count), join: number[] = []
+        const index = g.index, many = (mesh as InstancedMesh).isInstancedMesh ? mesh as InstancedMesh : undefined, times = many?.count ?? 1
+        // the vertices of the triangles that are drawn: of visible materials, in the draw range
+        const drawn: number[] = []
+        for (const [start, end, m] of drawnRanges(g, mesh.material)) {
+            if (end - start < 3 || !times) continue
+            if (m) materials.add(m)
+            for (let i = start, n = start + Math.floor((end - start) / 3) * 3; i < n; i++) drawn.push(index ? index.getX(i) : i)
+        }
+        if (!drawn.length) return
+        triangles += drawn.length / 3 * times
+        hash.add(drawn)
+        for (const name of Object.keys(g.attributes).sort()) {
+            hash.text(name)
+            hash.add(g.attributes[name].array)
+        }
+        // its parts: vertices at one place are one, and a triangle joins its three
+        const ids = new Map<string, number>(), own = new Map<number, number>(), join: number[] = []
         const find = (i: number) => { while (join[i] !== i) i = join[i] = join[join[i]]; return i }
-        for (let i = 0; i < position.count; i++) {
+        for (const i of drawn) {
+            if (own.has(i)) continue
             v.fromBufferAttribute(position, i)
             if (!Number.isFinite(v.x + v.y + v.z)) broken = true
             const key = Math.round(v.x * 1e4) + ' ' + Math.round(v.y * 1e4) + ' ' + Math.round(v.z * 1e4)
             let id = ids.get(key)
             if (id === undefined) ids.set(key, join[id = join.length] = id)
-            own[i] = id
+            own.set(i, id)
         }
-        for (let i = 0; i < count; i += 3) {
-            const at = (k: number) => find(own[index ? index.getX(i + k) : i + k]), a = at(0)
+        for (let i = 0; i < drawn.length; i += 3) {
+            const at = (k: number) => find(own.get(drawn[i + k])!), a = at(0)
             join[at(1)] = a
             join[at(2)] = a
         }
         const local = new Map<number, Box3>()
-        for (let i = 0; i < count; i++) {
-            const k = index ? index.getX(i) : i, id = find(own[k])
+        for (const [i, k] of own) {
+            const id = find(k)
             let b = local.get(id)
             if (!b) local.set(id, b = new Box3())
-            b.expandByPoint(v.fromBufferAttribute(position, k))
+            b.expandByPoint(v.fromBufferAttribute(position, i))
         }
-        const base = inverse.clone().multiply(mesh.matrixWorld), m = new Matrix4()
-        for (let i = 0; i < (many?.count ?? 1); i++) {
+        const base = inverse.clone().multiply(mesh.matrixWorld), m = new Matrix4(), at = new Matrix4()
+        for (let i = 0; i < times; i++) {
             m.copy(base)
             if (many) {
-                const at = new Matrix4()
                 many.getMatrixAt(i, at)
                 m.multiply(at)
             }
             hash.add(m.elements)
-            for (const b of local.values()) {
-                const placed = b.clone().applyMatrix4(m)
-                parts.push(placed)
-                box.union(placed)
-            }
+            // the vertices themselves: the corners of a box that is turned are not of the thing
+            for (const k of own.keys()) box.expandByPoint(v.fromBufferAttribute(position, k).applyMatrix4(m))
+            for (const b of local.values()) parts.push(b.clone().applyMatrix4(m))
         }
     })
-    for (const m of [...materials]) hash.text(m.name + (m.userData.role ?? '') + ((m as any).color?.getHexString?.() ?? ''))
+    for (const m of materials) hash.text(m.name + (m.userData.role ?? '') + ((m as any).color?.getHexString?.() ?? ''))
     return {triangles: Math.round(triangles), box, materials: [...materials], groups: groupsOf(parts, box), fingerprint: hash.value, broken}
 }
 
@@ -208,6 +216,8 @@ export async function checkPack(pack: PackManifest, {module, model, viewer, seed
             const made: any = await mod.generate({params: {...p}, seed, viewer: viewer as ThreeViewer, provided: {threepipe}})
             const object: Object3D = made?.isObject3D ? made : made?.object
             if (!object?.isObject3D) throw new Error('it makes no object')
+            // in a parent, as RuntimeGeneratorPlugin puts it: with the place and the size it has itself
+            new Object3D().add(object)
             return measureObject(object)
         }
         let full = 0

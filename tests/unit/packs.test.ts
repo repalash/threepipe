@@ -106,6 +106,38 @@ describe('the checks: each finds what is broken', () => {
         expect(await found({y: 0.1})).toEqual(['error place'])
         expect(await found({y: 0.1, item: {sinks: 0.5}})).toEqual([])
     })
+    test('what it returns may have a place and a size of its own, and turned parts', async() => {
+        const wood = () => { const m = new tp.PhysicalMaterial(); m.userData.role = 'wood'; return m }
+        const check = async(make: () => any, item = {}) => {
+            const pack = packs.parsePack(good())
+            Object.assign(pack.items!.crate, {triangles: 2000}, item)
+            return (await packs.checkPack(pack, {module: async() => ({generator: {name: 'crate', params: {}}, generate: make})})).map(f => `${f.level} ${f.check}`)
+        }
+        const box = (change: (m: any) => void) => () => { const m = new tp.Mesh(new tp.BoxGeometry(0.8, 0.8, 0.8), wood()); change(m); return m }
+        expect(await check(box(m => { m.position.y = 0.4 }))).toEqual([])
+        expect([...new Set(await check(box(m => { m.scale.setScalar(10); m.position.y = 4 })))]).toEqual(['error size'])
+        // a ball turned by 45 degrees stands where it stood: the corners of its box are not it
+        const ball = () => { const m = new tp.Mesh(new tp.SphereGeometry(0.4, 32, 16), wood()); m.rotation.z = Math.PI / 4; m.position.y = 0.4; return new tp.Object3D().add(m) }
+        expect(await check(ball)).toEqual([])
+    })
+    test('only what is drawn counts', async() => {
+        expect(await found({more: root => root.children[0].geometry.setDrawRange(0, 0)})).toEqual(['error builds'])
+        // a hidden material without a role, in the ground, on a part of the geometry
+        expect(await found({more: root => {
+            const mesh = root.children[0], hidden = new tp.PhysicalMaterial()
+            hidden.visible = false
+            mesh.geometry.clearGroups()
+            mesh.geometry.addGroup(0, 30, 0)
+            mesh.geometry.addGroup(30, 6, 1)
+            mesh.material = [mesh.material, hidden]
+        }, item: {triangles: 10}})).toEqual([])
+    })
+    test('other normals or texture coordinates each time', async() => {
+        for (const name of ['normal', 'uv']) {
+            let n = 0
+            expect(await found({more: root => root.children[0].geometry.attributes[name].setX(0, ++n / 100)}), name).toEqual(['error same'])
+        }
+    })
     test('it is a hundred times too large', async() => expect(await found({scale: 100})).toEqual(['error size']))
     test('a part hangs in the air', async() => expect(await found({more: root => {
         const lid = root.children[0].clone()

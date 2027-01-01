@@ -1,5 +1,5 @@
 import {
-    AViewerPluginEventMap, AViewerPluginSync, IMaterial, IObject3D, Mesh, Object3D2, PhysicalMaterial, RuntimeGeneratorPlugin, ThreeViewer,
+    AViewerPluginEventMap, AViewerPluginSync, IMaterial, IObject3D, Mesh, Object3D2, PhysicalMaterial, RuntimeGeneratorPlugin, ThreeViewer, Vector3,
 } from 'threepipe'
 import {LookMaterial, PackError, PackItem, PackManifest, parsePack} from './manifest'
 import {isMaterialRole, MaterialRole} from './roles'
@@ -71,8 +71,10 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
     private _look: LoadedPack | undefined
     /** What the plugin made and dresses */
     private _made = new Set<IObject3D>()
-    /** The material a dressed one stands for */
-    private _originals = new WeakMap<IMaterial, IMaterial>()
+    /** What a dressed mesh had on before, and what it was given: two materials that a look makes alike stay two */
+    private _dressedMeshes = new WeakMap<object, {own: IMaterial | IMaterial[], worn: IMaterial | IMaterial[]}>()
+    /** Outputs of generators that have the size of the world */
+    private _sized = new WeakSet<object>()
     /** The dressed materials of the look, by what they are made from: things share them */
     private _dressed = new Map<string, IMaterial>()
 
@@ -146,14 +148,15 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
         const [packName, itemName] = name.split('/'), pack = this.packs.get(packName), item = pack?.manifest.items?.[itemName]
         if (!pack || !item) throw new PackError(name, `there is no such item (${Object.keys(this.items).join(', ') || 'no pack is loaded'})`)
         const url = pack.url + (item.generator ?? item.model)
-        const made = await this._viewer!.import<IObject3D>(url, item.generator ? {fileExtension: 'tpgen', params: {...far ? item.far : {}, ...params}, seed} as any : {})
+        // imported anew each time: the importer gives the same object again for the same path and settings
+        const made = await this._viewer!.import<IObject3D>(url, {forceImport: true, ...item.generator ? {fileExtension: 'tpgen', params: {...far ? item.far : {}, ...params}, seed} as any : {}})
         if (!made) throw new PackError(name, 'did not load')
         let object = made
         if (item.generator) this._size(object)
         else {
             object = new Object3D2() as any as IObject3D
-            made.scale.multiplyScalar(this.scale)
             object.add(made)
+            grow(made, this.scale)
         }
         object.name = item.label ?? itemName
         object.userData.pack = {item: name, version: pack.manifest.version}
@@ -174,33 +177,40 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
         object.traverse(o => {
             const mesh = o as any as Mesh
             if (!mesh.isMesh || !mesh.material) return
-            const dressed = (m: any) => this._material(m)
-            const next: any = Array.isArray(mesh.material) ? mesh.material.map(dressed) : dressed(mesh.material)
-            if (Array.isArray(next) ? next.some((m, i) => m !== (mesh.material as any)[i]) : next !== mesh.material) mesh.material = next
+            const now = mesh.material as any as IMaterial | IMaterial[], before = this._dressedMeshes.get(mesh)
+            // (one that the app has put on it since is its own)
+            const own = before && same(before.worn, now) ? before.own : Array.isArray(now) ? [...now] : now
+            const worn = Array.isArray(own) ? own.map(m => this._material(m)) : this._material(own)
+            if (!same(worn, now)) mesh.material = worn as any
+            if (same(worn, own)) this._dressedMeshes.delete(mesh)
+            else this._dressedMeshes.set(mesh, {own, worn})
         })
     }
 
-    private _material(m: IMaterial): IMaterial {
-        const own = this._originals.get(m) ?? m, role = own.userData.role, spec = isMaterialRole(role) ? this._look?.manifest.look?.materials[role] : undefined
+    /** The look's material for one of a thing, or that one */
+    private _material(own: IMaterial): IMaterial {
+        const role = own.userData.role, spec = isMaterialRole(role) ? this._look?.manifest.look?.materials[role] : undefined
         if (!spec) return own
         // a plain surface is the same for all of a role, but for the colours baked into the vertices and the sides it shows
         const key = spec.keep ? own.uuid : [role, own.name, (own as any).vertexColors, own.side].join(' ')
         const before = this._dressed.get(key)
-        // (a plain one stands for the first of the alike: the same role, name and sides)
         if (before) return before
         const made: IMaterial = spec.keep ? own.clone() : new PhysicalMaterial({vertexColors: (own as any).vertexColors, side: own.side, roughness: 1, metalness: 0})
         apply(made, spec)
         made.name = own.name
         made.userData.role = role
         this._dressed.set(key, made)
-        this._originals.set(made, own)
         this.dispatchEvent({type: 'dressMaterial', material: made, role: role as MaterialRole})
         return made
     }
 
-    /** Gives what a generator made the size of the world: the part of the object that it builds again with each change */
+    /** Gives what a generator made the size of the world, once: the part of the object that it builds again with each change */
     private _size(object: IObject3D) {
-        for (const c of object.children) if (c.userData.generatorOutput) c.scale.setScalar(this.scale)
+        for (const c of object.children) {
+            if (!c.userData.generatorOutput || this._sized.has(c)) continue
+            this._sized.add(c)
+            grow(c, this.scale)
+        }
         object.updateMatrixWorld(true)
     }
 
@@ -229,6 +239,14 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
             this._viewer?.console.warn(`PackPlugin: ${manifest.name} was made for the surfaces ${b.join(', ')}, and the look ${this._look!.manifest.name} is ${a.join(', ')}`)
         }
     }
+}
+
+const same = (a: IMaterial | IMaterial[], b: IMaterial | IMaterial[]) => Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((m, i) => m === b[i]) : a === b
+
+/** Scales an object in its parent, with the place and the size it has */
+function grow(o: {position: Vector3, scale: Vector3}, by: number) {
+    o.position.multiplyScalar(by)
+    o.scale.multiplyScalar(by)
 }
 
 function apply(m: any, spec: LookMaterial) {

@@ -27,12 +27,15 @@ const FILES: Record<string, any> = {
 
 /** A log as a generator makes it: a bark and a moss of its own, which every log shares */
 let own: Record<'bark' | 'moss', any>
+/** the transform a file or a generator gives its object */
+let authored: ((o: any) => void) | undefined
 /** What RuntimeGeneratorPlugin gives: an object that stays, and in it what the generator made, another one for each change */
 const fill = (root: any) => {
     root.clear()
     const output = new tp.Object3D()
     output.userData.generatorOutput = true
     for (const m of Object.values(own)) output.add(new tp.Mesh(new tp.BoxGeometry(), m))
+    authored?.(output)
     return root.add(output)
 }
 
@@ -42,12 +45,20 @@ beforeEach(() => {
     own.bark.userData.role = 'bark'
     own.moss.userData.role = 'leaf'
     imported = []
+    authored = undefined
+    const cache = new Map<string, any>()
     generators = Object.assign(new EventDispatcher<any>(), {trustedUrls: [] as string[], isTrusted: (u: string) => generators.trustedUrls.some((t: string) => u.startsWith(t))})
     viewer = Object.assign(new EventDispatcher<any>(), {
         getPlugin: () => generators, scene: {addObject: vi.fn()}, renderManager: {resetShadows: vi.fn()}, setDirty: vi.fn(), console: {warn: vi.fn()},
         import: async(url: string, options: any) => {
             imported.push([url, options])
-            return /glb$/.test(url) ? new tp.Object3D().add(new tp.Mesh(new tp.BoxGeometry(), own.bark)) : fill(new tp.Object3D())
+            const {forceImport, ...rest} = options, key = url + JSON.stringify(rest)
+            if (forceImport || !cache.has(key)) {
+                const o = /glb$/.test(url) ? new tp.Object3D().add(new tp.Mesh(new tp.BoxGeometry(), own.bark)) : fill(new tp.Object3D())
+                if (/glb$/.test(url)) authored?.(o)
+                cache.set(key, o)
+            }
+            return cache.get(key)
         },
     })
     vi.stubGlobal('fetch', async(url: string) => ({ok: url in FILES, status: 404, json: async() => structuredClone(FILES[url])}))
@@ -82,7 +93,7 @@ describe('packs', () => {
         await plugin.add(A + 'wood/', {trust: true})
         const log = await plugin.make('wood/log', {params: {moss: 1}, seed: 4})
         await plugin.make('wood/log', {far: true, params: {moss: 1}, addToScene: false})
-        expect(imported).toEqual([[A + 'wood/log.js', {fileExtension: 'tpgen', params: {moss: 1}, seed: 4}], [A + 'wood/log.js', {fileExtension: 'tpgen', params: {detail: 0.2, moss: 1}, seed: undefined}]])
+        expect(imported).toEqual([[A + 'wood/log.js', {forceImport: true, fileExtension: 'tpgen', params: {moss: 1}, seed: 4}], [A + 'wood/log.js', {forceImport: true, fileExtension: 'tpgen', params: {detail: 0.2, moss: 1}, seed: undefined}]])
         expect(log.name).toBe('Log')
         expect(log.userData.pack).toEqual({item: 'wood/log', version: '1.0.0'})
         expect(viewer.scene.addObject).toHaveBeenCalledTimes(1)
@@ -102,6 +113,25 @@ describe('packs', () => {
         expect(new tp.Vector3().setFromMatrixScale(local).x).toBe(25)
         generators.dispatchEvent({type: 'generate', object: fill(log)})
         expect(sizeOf(log)).toBe(25)
+    })
+    test('the same thing made twice is two things', async() => {
+        await plugin.add(A + 'wood/', {trust: true})
+        const [a, b] = [await plugin.make('wood/log'), await plugin.make('wood/log')]
+        // (the importer gives the same object for the same path and options, unless it is told to import again)
+        expect(a).not.toBe(b)
+    })
+    test('the size of the world goes with the place and the size something was made with', async() => {
+        plugin.scale = 10
+        await plugin.add(A + 'rock/')
+        authored = o => { o.position.y = 0.5; o.scale.set(2, 1, 1) }
+        const rock = await plugin.make('rock/rock'), box = new tp.Box3().setFromObject(rock)
+        expect(box.min.toArray()).toEqual([-10, 0, -5])
+        expect(box.max.toArray()).toEqual([10, 10, 5])
+        await plugin.add(A + 'wood/', {trust: true})
+        const log = await plugin.make('wood/log'), b = new tp.Box3().setFromObject(log)
+        expect([b.min.y, b.max.x]).toEqual([0, 10])
+        generators.dispatchEvent({type: 'generate', object: log})
+        expect(new tp.Box3().setFromObject(log).max.x).toBe(10)
     })
     test('a game.json: its scale, its look and its packs, from where it is', async() => {
         await expect(plugin.load(A + 'game/game.json')).rejects.toThrow(/^trust: /)
@@ -142,6 +172,31 @@ describe('looks', () => {
         expect(bark.color.g).toBeLessThan(0.5)
         await plugin.setLook()
         expect(materials(log)[0]).toBe(own.bark)
+    })
+    test('two materials that a look makes alike are two again without it', async() => {
+        // (the same role, name and sides: only their colours differ)
+        const a = own.bark, b = new tp.PhysicalMaterial({name: 'Bark', color: '#0000ff'})
+        b.userData.role = 'bark'
+        const one = new tp.Mesh(new tp.BoxGeometry(), a), two = new tp.Mesh(new tp.BoxGeometry(), b), list = new tp.Mesh(new tp.BoxGeometry(), [b, a])
+        const root = new tp.Object3D().add(one, two, list) as any
+        await plugin.setLook(A + 'painted/')
+        plugin.dress(root)
+        expect(one.material).toBe(two.material)
+        await plugin.setLook(A + 'wet/')
+        plugin.dress(root)
+        expect((two.material as any).color.b).toBeGreaterThan((two.material as any).color.g)
+        await plugin.setLook()
+        plugin.dress(root)
+        expect([one.material, two.material]).toEqual([a, b])
+        expect(list.material).toEqual([b, a])
+    })
+    test('a material the app gives a dressed mesh is its own from then on', async() => {
+        const log = await plugin.make('wood/log'), mesh = log.children[0].children[0] as any
+        await plugin.setLook(A + 'painted/')
+        const mine = new tp.PhysicalMaterial({color: '#123456'})
+        mesh.material = mine
+        await plugin.setLook()
+        expect(mesh.material).toBe(mine)
     })
     test('things of one look share its material', async() => {
         await plugin.setLook(A + 'painted/')
