@@ -30,7 +30,7 @@ import type {MeshData} from '@threepipe/mesh-kernel'
 import {EntrySnapshot, ModellingDocument} from './document'
 import {HistoryEntry, ModellingHistory} from './history'
 import {CommandRegistry} from './commands/registry'
-import {Command, CommandContext, CommandDefinition, CommandResult, validateParams} from './commands/types'
+import {Command, CommandContext, CommandDefinition, CommandResult, expandIndexRanges, validateParams} from './commands/types'
 import {createCommands} from './commands/create'
 import {editCommands} from './commands/edit'
 import {fillCommands} from './commands/fill'
@@ -358,6 +358,8 @@ export class ModellingPlugin extends AViewerPluginSync<ModellingPluginEventMap> 
         delete params.op
         const errors = validateParams(def, params)
         if (errors.length) return fail(errors.join('; '))
+        let expanded: Record<string, unknown>
+        try { expanded = expandIndexRanges(def, params) } catch (e) { return fail((e as Error).message) }
 
         const warnings: string[] = []
         const ctx: CommandContext = {
@@ -367,10 +369,10 @@ export class ModellingPlugin extends AViewerPluginSync<ModellingPluginEventMap> 
             warn: (m: string) => warnings.push(m),
         }
 
-        const targets = def.mutates && this.reportLocality ? targetIds(command, this.document) : []
+        const targets = def.mutates && this.reportLocality ? targetIds({...expanded, op} as Command, this.document) : []
         if (def.mutates) this.document.beginRecording()
         try {
-            const output = await def.run(params, ctx) || {}
+            const output = await def.run(expanded, ctx) || {}
             // materials no object uses any more go with the command that dropped their last user
             if (def.mutates) this.document.pruneMaterials()
             const before = def.mutates ? this.document.endRecording() : []
@@ -378,7 +380,7 @@ export class ModellingPlugin extends AViewerPluginSync<ModellingPluginEventMap> 
             if (def.mutates && this.reportLocality) {
                 try {
                     // Object locality: document data slots (node groups, ...) are not objects.
-                    locality = computeLocality(command, before.filter((b): b is EntrySnapshot => b.kind !== 'data'), this.document, targets)
+                    locality = computeLocality({...expanded, op} as Command, before.filter((b): b is EntrySnapshot => b.kind !== 'data'), this.document, targets)
                 } catch (e) {
                     warnings.push(`could not compute locality: ${(e as Error).message}`)
                 }

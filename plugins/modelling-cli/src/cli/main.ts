@@ -10,7 +10,8 @@
  */
 
 import '../node/polyfill'
-import {readFile, stat, mkdir, writeFile} from 'node:fs/promises'
+import {readFile, stat, mkdir, mkdtemp, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
 import {basename, extname, isAbsolute, join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {Command, CommandResult, parseCommands} from '@threepipe/plugin-modelling'
@@ -31,7 +32,7 @@ export interface CliIO {
 
 export const VERBS: Record<string, string> = {
     run: 'run <cmd.json | transcript.json | - | \'{"op": ...}\'> - run commands in order; prints {ok, ran, failed, results}',
-    session: 'session <build.mjs> - run a build script ({run, runAll, look, inspect, log}); writes transcript.json and looks to --out-dir',
+    session: 'session <build.mjs> - run a build script ({run, runAll, look, inspect, log}); writes transcript.json and looks to --out-dir (default: a new temporary folder)',
     look: 'look [params] - render (angles sheet by default) to --out (look.jpg) and describe it; needs --doc or --connect',
     measure: 'measure [params] - bounds, overlaps, or --mode topology',
     validate: 'validate [params] - Blender\'s BM_mesh_is_valid and a spec (--spec {...}); PASS / FAIL / UNVERIFIED',
@@ -223,7 +224,10 @@ async function runVerb(args: ParsedArgs, session: ModellingSession, io: CliIO, l
 async function sessionVerb(args: ParsedArgs, session: ModellingSession, io: CliIO, log: (m: string) => void): Promise<unknown> {
     const script = args.positional[0]
     if (!script) throw new Error('`session` needs a build script (.mjs default-exporting an async function)')
-    const outDir = resolve(io.cwd, (args.flags.get('out-dir') as string | undefined) ?? 'modelling-session')
+    // without --out-dir, a fresh temporary folder: a default under the working directory left a modelling-session/
+    // folder in whatever checkout the script was run from. The result names the folder (transcript path).
+    const given = args.flags.get('out-dir') as string | undefined
+    const outDir = given ? resolve(io.cwd, given) : await mkdtemp(join(tmpdir(), 'threepipe-modelling-session-'))
     await mkdir(outDir, {recursive: true})
     const modulePath = isAbsolute(script) ? script : resolve(io.cwd, script)
     const build = (await import(pathToFileURL(modulePath).href)).default

@@ -30,7 +30,7 @@ export const subdivideCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to subdivide.'),
         objects: S.objectRef('Alias for `object`.'),
-        edges: S.array('Edge indices to cut. Default every edge.', {type: 'integer'}),
+        edges: S.indices('Edge indices to cut. Default every edge.'),
         cuts: S.integer('New vertices per edge, 1..100. Default 1.', {minimum: 1, maximum: 100}),
         smoothness: S.number('Bulge along the curvature. Default 0 (flat).', {minimum: 0, maximum: 1000}),
         ngon: S.boolean('Allow faces with more than four sides. Default true.'),

@@ -49,7 +49,7 @@ export default async s => {
         const parts = (await k.run({op: 'inspect'})).data.names.filter(nm => !nm.startsWith('stall-') && !placed.has(nm))
         await k.run({op: 'join', object: parts})
         await k.run({op: 'rename', object: parts[0], name})
-        await k.run({op: 'transform', object: name, rotate: [0, rotY, 0], pivot: 'origin'})
+        await k.run({op: 'transform', object: name, rotate: [0, rotY, 0], pivot: [0, 0, 0]}) // the stall is built about the world origin
         await k.run({op: 'transform', object: name, move: at})
         placed.add(name)
     }

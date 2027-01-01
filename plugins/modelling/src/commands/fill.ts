@@ -106,9 +106,9 @@ export function runOnSelection<R>(mesh: MeshData, sel: ElementSelection, fn: (bm
 const selectionSchema = {
     object: S.objectRef('The object to edit.'),
     objects: S.objectRef('Alias for `object`.'),
-    verts: S.array('Vertex indices to select, in selection order.', {type: 'integer'}),
-    edges: S.array('Edge indices to select.', {type: 'integer'}),
-    faces: S.array('Face indices to select.', {type: 'integer'}),
+    verts: S.indices('Vertex indices to select, in selection order.'),
+    edges: S.indices('Edge indices to select.'),
+    faces: S.indices('Face indices to select.'),
     selectMode: S.enum('Edit-mode select mode the operator sees. Default: the smallest domain given.', ['vertex', 'edge', 'face']),
 }
 
