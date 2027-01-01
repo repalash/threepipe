@@ -200,11 +200,11 @@ export function connect(studio: Studio) {
         untouched: () => projects.doc?.pristine ?? true,
         /** Keeps the project from now on, as if something had changed. */
         touch: () => projects.touch(),
-        /** Keeps the project on this device now, before something takes the page away. */
+        /** Keeps the project on this device now, before something takes the page away; done when it is written. */
         keep() {
             projects.look()
             const doc = projects.doc
-            return doc && !doc.pristine && doc.now !== doc.kept ? projects.keep(doc) : Promise.resolve(true)
+            return doc && !doc.pristine && doc.now !== doc.kept ? projects.keep(doc) : projects.kept()
         },
         /** Opens the project of the last visit, or the one the person was on when they left to sign in. */
         async resume(draft: Draft): Promise<boolean> {
