@@ -9,7 +9,7 @@ const n = new Noise2(61)
 const A = 'https://files.threepipe.org/a/'
 /** The two scans with -alpha are the catalog's with their alpha maps put back (tools/alpha_glb.py). */
 /** Models of the asset catalog (cloud.threepipe.org/catalog): treegen (MIT), Poly Haven (CC0). */
-const M = {
+export const M = {
     bracken: A + 'aabc72928adc2414/bracken-lod1.glb',
     brackenNear: A + 'aabc72928adc2414/bracken.glb',
     pinkSorrel: A + '5045a6455270cab4/pink-wood-sorrel-lod1.glb',
@@ -137,5 +137,5 @@ export const forest: Biome = {
         {asset: 'trunk a', make: trunk(1), perMeter: 0.045, z: [-34, -14], scale: [1.3, 2.4], reach: 80, seed: 39},
         {asset: 'trunk b', make: trunk(2), perMeter: 0.14, z: [-61, -26], scale: [1.2, 2.2], reach: 80, seed: 40},
     ],
-    credits: 'Pickup: "1950s pickup truck" by Scenario (CC BY 4.0), made with GPT-6 Astra. Plants: TreeGen Studio by SamG-Coder (MIT). Moss, rocks, ground, bark, sky: Poly Haven (CC0). Track, trunks, roots, mushrooms and acorn generated at runtime.',
+    credits: 'Grove 07 and trail models generated with Python. Fallback pickup: "1950s pickup truck" by Scenario (CC BY 4.0), made with GPT-6 Astra. Plants: TreeGen Studio by SamG-Coder (MIT). Moss, rocks, ground, bark, sky: Poly Haven (CC0). Track, trunks, roots, mushrooms and acorn generated at runtime.',
 }

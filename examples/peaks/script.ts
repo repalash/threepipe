@@ -126,6 +126,13 @@ async function init() {
         plugins: [GBufferPlugin, SSAAPlugin, new SSAOPlugin(undefined, 1, false), BloomPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin,
             new SSGIPlugin(HalfFloatType, gi, giMode !== 'off'), new VignettePlugin(false), ColorGradePlugin, new DepthOfFieldPlugin(false)],
     })
+    // A camera study is driven by film.advance from its first frame. A hard cut has no temporal history.
+    const study = getUrlQueryParam('groveStudy') === '1'
+    if (study) {
+        viewer.renderManager.webglRenderer.setAnimationLoop(null)
+        const taa = viewer.getPlugin(TemporalAAPlugin)
+        if (taa) taa.enabled = false
+    }
     viewer.renderManager.stableNoise = true
     // threepipe stops rendering after an exception in a frame; a game should try again (a few times)
     let renderErrors = 0
@@ -261,7 +268,7 @@ async function init() {
         await ground.init()
         const real = BIOMES[made.biome].real
         const trail = new Trail(viewer, made.profile, ground)
-        await trail.init()
+        await trail.init(made.biome === 'forest' && mode.kind !== 'custom' ? mode.id : undefined)
         world = {trail, soft: !!BIOMES[made.biome].softGround, profile: made.profile, wcfg, ground, levelEvery: made.levelEvery, name: made.name, shafts: real.shafts && new Shafts(viewer, sun.dir, real.shafts)}
         return made
     }
@@ -291,7 +298,7 @@ async function init() {
         await w.ground.ensure(p.x - win[0], p.x + win[1])
         // shaders and a few frames with the camera in place under the loading screen, then the fade (the run starts
         // after it: the clock does not run while the screen is up)
-        await loader.finish(film.starting, on => { warming = on })
+        await loader.finish(film.starting || study, on => { warming = on })
         hud.resetPops()
         hud.hidePanel()
         dirt.clear()

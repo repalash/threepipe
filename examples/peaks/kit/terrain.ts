@@ -71,15 +71,14 @@ function arrayTexture(data: Uint8Array, size: number, depth: number, srgb: boole
 }
 
 /** Packs the layers into two RGBA texture arrays: albedo + roughness, normal + height. */
-export async function loadTerrainLayers(layers: TerrainLayer[], res: '1k' | '2k' = '1k') {
-    const size = res === '2k' ? 2048 : 1024
+export async function loadTerrainLayers(layers: TerrainLayer[], res: '1k' | '2k' = '1k', size = res === '2k' ? 2048 : 1024) {
     const n = Math.min(4, layers.length)
-    const loaded = await Promise.all(layers.slice(0, n).map(l => loadLayer(l, res, size)))
+    // Pack a layer at a time to bound the number of decoded source images on mobile.
     const px = size * size
     const albedo = new Uint8Array(px * 4 * 4)
     const normal = new Uint8Array(px * 4 * 4)
     for (let i = 0; i < 4; i++) {
-        const L = loaded[i]
+        const L = i < n ? await loadLayer(layers[i], res, size) : undefined
         const a = i * px * 4
         for (let p = 0; p < px; p++) {
             const o = p * 4
