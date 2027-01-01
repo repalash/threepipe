@@ -194,7 +194,7 @@ describe('what goes to the card', () => {
         }
     })
     test('when the card has lost all, what stands is laid again: small kinds at once, large ones when they are seen', () => {
-        const m = many(), l = m.layer('t'), small = m.kind([[{geometry: box(), material: wood}], [{geometry: box(), material: wood}]])!, made: number[] = [], home = m.large(2, 1, function* (n) { made.push(n); return [{geometry: box(3), material: stone}] })
+        const m = many(), l = m.layer('t'), small = m.kind([[{geometry: box(), material: wood}], [{geometry: box(), material: wood}]])!, made: number[] = [], home = m.large(2, 1, function* (n) { made.push(n); yield; return [{geometry: box(3), material: stone}] })
         l.set('a', [{kind: small, at: at(0)}, {kind: home, at: at(4)}], [Infinity])
         const look = () => { m.update(eye(0, 20, 60), card); while (m.waits) m.work(5); m.update(eye(0, 20, 60.01 + made.length), card) }
         sent.length = 0
