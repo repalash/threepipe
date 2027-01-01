@@ -16,7 +16,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, AnimationObjectPlugin, new TimelineUiPlugin(true)],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), AnimationObjectPlugin, new TimelineUiPlugin(true)],
     })
     viewer.timeline.endTime = 5 // 5 secs
 

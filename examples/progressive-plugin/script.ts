@@ -28,7 +28,7 @@ async function init() {
                 importConfig: true,
             },
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#1f5566', '#4a95a8', '#16323d']})],
     })
     viewer.addPluginSync(new ProgressivePlugin(window.TESTING ? 20 : 200))
     viewer.addPluginSync(new SSAAPlugin())

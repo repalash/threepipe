@@ -766,11 +766,14 @@ const processRawStartHook = (event: IAssetImporterEventMap['processRawStart'], m
             if (!camera.parent || options.replaceCameras === false) {
                 iCameraCommons.upgradeCamera.call(camera)
             } else {
-                const newCamera: ICamera = (camera as any).iCamera ??
-                !(camera as Partial<ICamera>).isOrthographicCamera ?
-                    new PerspectiveCamera2('', manager.viewer.canvas) :
-                    new OrthographicCamera2('', manager.viewer.canvas)
+                const cachedCamera: ICamera | undefined = (camera as any).iCamera
+                const newCamera: ICamera = cachedCamera ?? (
+                    !(camera as Partial<ICamera>).isOrthographicCamera ?
+                        new PerspectiveCamera2('', manager.viewer.canvas) :
+                        new OrthographicCamera2('', manager.viewer.canvas))
                 if (camera === newCamera) continue
+                // it moves here from where it was, and copy() below adds the children again
+                if (cachedCamera) cachedCamera.removeFromParent().clear()
                 camera.parent.children.splice(camera.parent.children.indexOf(camera), 1, newCamera)
                 newCamera.parent = camera.parent as any
                 newCamera.copy(camera as any)
@@ -786,15 +789,18 @@ const processRawStartHook = (event: IAssetImporterEventMap['processRawStart'], m
             if (!light.parent || options.replaceLights === false) {
                 iLightCommons.upgradeLight.call(light)
             } else {
-                const newLight: ILight | undefined = (light as any).iLight ??
-                (light as any).isDirectionalLight ? new DirectionalLight2() :
-                    (light as any).isPointLight ? new PointLight2() :
-                        (light as any).isSpotLight ? new SpotLight2() :
-                            (light as any).isAmbientLight ? new AmbientLight2() :
-                                (light as any).isHemisphereLight ? new HemisphereLight2() :
-                                    (light as any).isRectAreaLight ? new RectAreaLight2() :
-                                        undefined
+                const cachedLight: ILight | undefined = (light as any).iLight
+                const newLight: ILight | undefined = cachedLight ?? (
+                    (light as any).isDirectionalLight ? new DirectionalLight2() :
+                        (light as any).isPointLight ? new PointLight2() :
+                            (light as any).isSpotLight ? new SpotLight2() :
+                                (light as any).isAmbientLight ? new AmbientLight2() :
+                                    (light as any).isHemisphereLight ? new HemisphereLight2() :
+                                        (light as any).isRectAreaLight ? new RectAreaLight2() :
+                                            undefined)
                 if (light === newLight || !newLight) continue
+                // as for the cameras, but the target stays: the light adds its own in the constructor
+                if (cachedLight) cachedLight.removeFromParent().remove(...cachedLight.children.filter(c => c !== (cachedLight as any).target))
                 light.parent.children.splice(light.parent.children.indexOf(light), 1, newLight)
                 newLight.parent = light.parent as any
                 newLight.copy(light as any)

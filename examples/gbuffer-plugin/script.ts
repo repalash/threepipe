@@ -16,7 +16,7 @@ const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
     zPrepass: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']})],
 })
 
 async function init() {

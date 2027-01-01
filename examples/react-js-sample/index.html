@@ -5,6 +5,8 @@
     <title>Threepipe React/JS Sample</title>
     <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
     <style>
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #1e2a38; }
         html, body{
             width: 100%;
             height: 100%;
@@ -37,7 +39,7 @@
         React.useEffect(() => {
             const viewer = new ThreeViewer({
                 canvas: canvasRef.current,
-                plugins: [LoadingScreenPlugin],
+                plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#61dafb', '#1b9cc4', '#3178c6']})],
             })
 
             // Load an environment map

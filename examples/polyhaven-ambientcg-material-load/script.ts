@@ -12,7 +12,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 
 const viewer = new ThreeViewer({renderScale: 'auto', canvas: document.getElementById('mcanvas') as HTMLCanvasElement, msaa: true,
     // the loaders of ambientCG zips (acgzip) and Poly Haven material glTFs (phmatgltf)
-    plugins: [LoadingScreenPlugin, AmbientCGLoadPlugin, PolyhavenMaterialLoadPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#8a6238', '#8f968f', '#4f7a3a']}), AmbientCGLoadPlugin, PolyhavenMaterialLoadPlugin],
 })
 
 async function init() {

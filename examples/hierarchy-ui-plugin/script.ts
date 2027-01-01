@@ -8,7 +8,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, HierarchyUiPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#0d2f6e', '#2f6fd0', '#9db4d6']}), HierarchyUiPlugin, PickingPlugin],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

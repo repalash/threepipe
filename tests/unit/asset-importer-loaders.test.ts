@@ -1,7 +1,7 @@
 /**
  * Unit tests for the loaders created and cached by AssetImporter (Node).
  */
-import {beforeAll, describe, expect, it} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import {Loader, Texture} from 'three'
 
 // Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
@@ -94,6 +94,33 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('https://example.com/d.zip')).toBe(loaderA)
     })
 
+    it('uses the mime type of a file when its extension has no importer', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['abc'], ['model/abc'], true), new tp.Importer(LoaderB, ['xyz'], ['model/xyz'], true))
+        const file = (name: string, mime?: string) => Object.assign(new Blob([]), {name, mime}) as any
+
+        const noExtension = file('model', 'model/xyz')
+        expect(importer.registerFile('blob:http://localhost/1234', noExtension)).toBeInstanceOf(LoaderB)
+        expect(noExtension.mime).toBe('model/xyz')
+        const noMime = file('model')
+        expect(importer.registerFile('blob:http://localhost/5678', noMime)).toBeUndefined()
+        expect(noMime.mime).toBeUndefined()
+
+        // the extension of the file, or a given one, is first
+        expect(importer.registerFile('b.abc', file('b.abc', 'model/xyz'))).toBeInstanceOf(LoaderA)
+        expect(importer.registerFile('c', file('c', 'model/xyz'), 'abc')).toBeInstanceOf(LoaderA)
+    })
+
+    it('a json file whose parse fails rejects', async() => {
+        class FailingLoader extends tp.SimpleJSONLoader {
+            async parseAsync(): Promise<any> {
+                throw new Error('test: parse failed')
+            }
+        }
+        await expect(new FailingLoader().loadAsync('data:application/json,{}')).rejects.toThrow('test: parse failed')
+        await expect(new tp.SimpleJSONLoader().loadAsync('data:application/json,{"a":1}')).resolves.toEqual({a: 1})
+    })
+
     it('a texture from a file has no rootPath of its file name, a texture from a url keeps its url', async() => {
         // like TextureLoader of the three.js fork: userData.rootPath is the path it loaded
         class TexLoader extends Loader {
@@ -126,6 +153,64 @@ describe('AssetImporter loaders', () => {
         importer.addEventListener('importFile', e => states.set(e.path, e.state))
         await importer.importFiles(new Map([['a.tex', new File([new Uint8Array(1)], 'a.tex')]]), {processRaw: false})
         expect(states.get('a.tex')).toBe('done')
+    })
+
+    // like GLTFLoader: the loading manager's item ends with the download, the result comes later (parse, decode)
+    class SlowLoader extends Loader {
+        static finish: (fail?: boolean) => void
+        async loadAsync(url: string) {
+            this.manager.itemStart(url)
+            this.manager.itemStart('tex.png')
+            this.manager.itemEnd(url)
+            this.manager.itemEnd('tex.png')
+            return new Promise<Texture>((resolve, reject) => {
+                SlowLoader.finish = fail => fail ? reject(new Error('test: parse failed')) : resolve(new Texture())
+            })
+        }
+    }
+    const loadSlow = async() => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(SlowLoader, ['slow'], [], false))
+        const events: string[] = []
+        importer.addEventListener('importFile', e => events.push(`${e.path} ${e.state}`))
+        const result = importer.importSingle<any>('https://example.com/a.slow')
+        await vi.waitFor(() => expect(events).toContain('tex.png done'))
+        return {events, result, last: () => events.filter(e => e.includes('a.slow')).pop()}
+    }
+
+    it('a downloaded file is processing until its loader is done, not done when the download ends', async() => {
+        const {events, result, last} = await loadSlow()
+        expect(last()).toBe('https://example.com/a.slow processing')
+        expect(events).not.toContain('https://example.com/a.slow done')
+        SlowLoader.finish()
+        expect((await result).isTexture).toBe(true)
+        expect(last()).toBe('https://example.com/a.slow done')
+    })
+
+    it('a file that fails after its download ends with an error, not done', async() => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const {events, result, last} = await loadSlow()
+        SlowLoader.finish(true)
+        expect(await result).toBeUndefined()
+        expect(last()).toBe('https://example.com/a.slow error')
+        expect(events).not.toContain('https://example.com/a.slow done')
+        log.mockRestore()
+    })
+
+    it('the download progress is unknown when the size is, not 100%', async() => {
+        const send = [{loaded: 5, total: 0, lengthComputable: false}, {loaded: 5, total: 10, lengthComputable: true}, {loaded: 12, total: 10, lengthComputable: true}]
+        class ProgressLoader extends Loader {
+            async loadAsync(_: string, onProgress?: (e: any) => void) {
+                send.forEach(e => onProgress?.(e))
+                return new Texture()
+            }
+        }
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(ProgressLoader, ['prog'], [], false))
+        const progress: any[] = []
+        importer.addEventListener('importFile', e => e.loadedBytes && progress.push(e.progress))
+        await importer.importSingle('https://example.com/a.prog')
+        expect(progress).toEqual([undefined, 0.5, 1])
     })
 
     it('imports a path again after a failed import, instead of returning the failure from the cache', async() => {

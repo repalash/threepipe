@@ -4,7 +4,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 
 const viewer = new ThreeViewer({renderScale: 'auto', canvas: document.getElementById('mcanvas') as HTMLCanvasElement, msaa: true,
     // the loader of .mtlx files, and the material extension that adds the GLSL of procedural graphs
-    plugins: [LoadingScreenPlugin, MaterialXPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Holographic'}), MaterialXPlugin],
 })
 
 // The examples of the MaterialX repository (Apache-2.0), at the release the plugin's node library comes from

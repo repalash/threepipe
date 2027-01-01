@@ -45,8 +45,8 @@
 }
 body { margin: 0 }
 [hidden] { display: none !important }
-:where(#browser,.play-heading,.codefiles,#floating-actions) * { box-sizing: border-box }
-:where(#browser,.play-heading,.codefiles,#floating-actions) :is(a,button,input) {
+:where(#browser,.example-list,.play-heading,.codefiles,#floating-actions) * { box-sizing: border-box }
+:where(#browser,.example-list,.play-heading,.codefiles,#floating-actions) :is(a,button,input) {
     font: inherit;
     color: inherit;
     background: none;
@@ -54,11 +54,11 @@ body { margin: 0 }
     cursor: pointer;
     text-decoration: none;
 }
-:where(#browser,.play-heading,.codefiles,#floating-actions) :is(a,button,input):focus-visible {
+:where(#browser,.example-list,.play-heading,.codefiles,#floating-actions) :is(a,button,input):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
 }
-:where(#browser,.play-heading,.codefiles-actions,#floating-actions) svg:not(.github-icon) {
+:where(#browser,.example-list,.play-heading,.codefiles-actions,#floating-actions) svg:not(.github-icon) {
     width: 17px;
     height: 17px;
     stroke: currentColor;
@@ -176,11 +176,24 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 iframe { display: block; border: 0; width: 100%; height: 100% }
 .panes-separator { flex: none; z-index: 1; touch-action: none }
 .panes-separator:is(:hover,.pane-sep-dragging) .panes-separator-line { background: var(--accent); width: 2px }
-#floating-actions { position: absolute; left: 12px; top: 12px; display: none; gap: 5px }
+#floating-actions { position: absolute; left: 12px; bottom: 12px; display: none; gap: 5px } /* the card of an example is at the top */
 #floating-actions button { padding: 6px 10px; color: white; background: #161618dd; border-radius: 6px }
-.focus .codebar, .focus .panes-separator { display: none }
-.focus .right-pane { width: 100% !important; margin: 0 }
-.focus #floating-actions { display: flex }
+.example-list { width: 268px; flex: none; display: flex; flex-direction: column; background: var(--surface); box-shadow: inset -1px 0 var(--divider) }
+#listInput { flex: none; margin: 0 12px 8px; padding: 7px 10px; border-radius: 7px; background: var(--luminosity-hover); color: var(--strong); font-size: 13px; cursor: text; min-width: 0 }
+#listInput::placeholder { color: var(--muted) }
+#list { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 24px; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent }
+#list h2 { margin: 16px 6px 6px; font-size: 12px; color: var(--muted); font-weight: 500 }
+#list h2:first-child { margin-top: 4px }
+#list a { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 7px; font-size: 13px; line-height: 1.25; color: var(--sidebar-text) }
+#list a:hover { background: var(--luminosity-hover); color: var(--strong) }
+#list a.selected { background: var(--accent-soft); color: var(--accent); font-weight: 600 }
+.thumb { flex: none; width: 52px; aspect-ratio: 1.6; border-radius: 5px; overflow: hidden; background: var(--placeholder); display: grid; place-items: center; color: var(--placeholder-icon) }
+.thumb img { width: 100%; height: 100%; object-fit: cover }
+.toggle-code[aria-pressed=true] { color: var(--accent) }
+#playground:not(.list) .example-list, #playground:not(.code) :is(.codebar,.panes-separator) { display: none }
+#playground:not(.code) .right-pane { width: auto !important; margin: 0 }
+#playground:not(.list) #floating-actions { display: flex }
+#playground.code:not(.list) #floating-actions .toggle-code { display: none }
 .roughness-value { background: #ffb9401a; color: var(--accent) !important; cursor: ew-resize; border-radius: 3px }
 @media (min-width: 1750px) {
     #results { grid-template-columns: repeat(4,minmax(0,1fr)) }
@@ -205,8 +218,10 @@ iframe { display: block; border: 0; width: 100%; height: 100% }
     #filters h2 { display: none }
     #gallery { padding: 4px 14px 30px }
     #playground { flex-direction: column-reverse }
-    .codebar, .right-pane { width: 100% !important; margin: 0; height: 50% }
-    .focus .right-pane { height: 100% }
+    .example-list, .codebar, .right-pane { width: 100% !important; margin: 0; height: 50%; flex: none }
+    #playground:not(.list,.code) .right-pane { height: 100% }
+    #floating-actions { display: flex; top: 12px; bottom: auto } /* and here at the bottom */
+    #floating-actions button { min-height: 36px; min-width: 36px }
     .panes-separator { display: none }
 }
 @media (max-width: 520px) {

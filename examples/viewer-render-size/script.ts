@@ -6,7 +6,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, CanvasSnapshotPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#e0703a', '#f2b277', '#4f7fa8']}), CanvasSnapshotPlugin],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

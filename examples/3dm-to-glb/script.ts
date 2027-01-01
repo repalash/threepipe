@@ -15,7 +15,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin, Rhino3dmLoadPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#dfe4ea', '#9aa4b0', '#5f6b78']}), Rhino3dmLoadPlugin],
 })
 
 async function init() {

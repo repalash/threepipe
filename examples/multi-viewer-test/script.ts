@@ -21,7 +21,7 @@ async function init(i: number) {
                 autoSetBackground: true,
             },
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#0f6a80', '#37c5d1', '#d08a35']})],
     })
 
     if (i == 0) {

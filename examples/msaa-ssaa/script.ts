@@ -22,7 +22,7 @@ async function init() {
                 importConfig: true,
             },
         },
-        plugins: [LoadingScreenPlugin, InteractionPromptPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#7f93bd', '#b9c5e0', '#5d6f96']}), InteractionPromptPlugin],
     })
 
     viewer.addPluginSync(new SSAAPlugin())

@@ -5,6 +5,8 @@
     <title>Threepipe Vue/HTML Sample</title>
     <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
     <style>
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #e6ece9; }
         html, body{
             width: 100%;
             height: 100%;
@@ -33,7 +35,7 @@
             onMounted(() => {
                 const viewer = new ThreeViewer({
                     canvas: canvasRef.value,
-                    plugins: [LoadingScreenPlugin],
+                    plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#42b883', '#35495e', '#2f9a6a']})],
                 });
 
                 // Load an environment map

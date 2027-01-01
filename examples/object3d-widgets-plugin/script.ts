@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [CameraViewPlugin, Object3DGeneratorPlugin, LoadingScreenPlugin],
+        plugins: [CameraViewPlugin, Object3DGeneratorPlugin, new LoadingScreenPlugin({preset: 'XYZ'})],
     })
     const widgets = viewer.addPluginSync(Object3DWidgetsPlugin)
     // click the icon (or the lines) of a light or a camera to select it

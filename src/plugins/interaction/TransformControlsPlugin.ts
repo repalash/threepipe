@@ -1,6 +1,6 @@
 import {uiButton, uiConfig, uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
-import {PickingPlugin} from './PickingPlugin'
+import {PickingPlugin, type PickingPluginEventMap} from './PickingPlugin'
 import {JSUndoManager, onChange} from 'ts-browser-helpers'
 import {OrbitControls3, TransformControls} from '../../three'
 import {
@@ -12,7 +12,7 @@ import {
     UnlitLineMaterial,
     UnlitMaterial,
 } from '../../core'
-import {Euler, MathUtils, Object3D, Vector3} from 'three'
+import {Euler, EventListener2, MathUtils, Object3D, Vector3} from 'three'
 import type {UndoManagerPlugin} from './UndoManagerPlugin'
 import {MultiSelectHelper} from './MultiSelectHelper'
 import {gizmoActions, type GizmoActionTarget, withShift} from '../../three/controls/gizmoKeyboardHandler'
@@ -84,6 +84,7 @@ export class TransformControlsPlugin extends AViewerPluginSync {
     selectionFilterTest: ((obj: IObject3D)=>IObject3D|null)|undefined = undefined
 
     private _multi = new MultiSelectHelper()
+    private _picking?: PickingPlugin
     /** Removes the actions of the gizmo from the viewer */
     private _unregisterActions?: () => void
 
@@ -109,31 +110,8 @@ export class TransformControlsPlugin extends AViewerPluginSync {
             this._viewer.setDirty() // rerender for color change
         })
         viewer.scene.addObject(this.transformControls, {addToRoot: true})
-        const picking = viewer.getPlugin(PickingPlugin)!
-        picking.addEventListener('selectedObjectChanged', (event) => {
-            if (!this.transformControls) return
-            if (this.isDisabled()) {
-                if (this.transformControls.object) this.transformControls.detach()
-                this._multi.clear(this._viewer!)
-                return
-            }
-            const objects = (event.objects || []).filter((o: any) => o?.isObject3D) as IObject3D[]
-            if (objects.length > 1) {
-                this.transformControls.attach(this._multi.setup(objects, this._viewer!))
-            } else if (event.object) {
-                this._multi.clear(this._viewer!)
-                let obj: IObject3D|null = event.intersects?.selectedHandle ?? event.intersects?.selectedObject ?? event.object
-                if (this.selectionFilterTest) obj = this.selectionFilterTest(obj)
-                if (!obj || !obj.isObject3D) {
-                    this.transformControls.detach()
-                    return
-                }
-                this.transformControls.attach(obj)
-            } else {
-                this._multi.clear(this._viewer!)
-                this.transformControls.detach()
-            }
-        })
+        this._picking = viewer.getPlugin(PickingPlugin)!
+        this._picking.addEventListener('selectedObjectChanged', this._selectedObjectChanged)
 
         viewer.forPlugin<UndoManagerPlugin>('UndoManagerPlugin', (um)=> {
             this.undoManager = um.undoManager
@@ -194,6 +172,8 @@ export class TransformControlsPlugin extends AViewerPluginSync {
 
     onRemove(viewer: ThreeViewer) {
         viewer.scene.removeEventListener('mainCameraChange', this._mainCameraChange)
+        this._picking?.removeEventListener('selectedObjectChanged', this._selectedObjectChanged)
+        this._picking = undefined
         this._multi.clear(viewer)
         this._unregisterActions?.()
         this._unregisterActions = undefined
@@ -204,6 +184,31 @@ export class TransformControlsPlugin extends AViewerPluginSync {
         }
         this.transformControls = undefined
         super.onRemove(viewer)
+    }
+
+    private _selectedObjectChanged: EventListener2<'selectedObjectChanged', PickingPluginEventMap, PickingPlugin> = (event) => {
+        if (!this.transformControls) return
+        if (this.isDisabled()) {
+            if (this.transformControls.object) this.transformControls.detach()
+            this._multi.clear(this._viewer!)
+            return
+        }
+        const objects = (event.objects || []).filter((o: any) => o?.isObject3D) as IObject3D[]
+        if (objects.length > 1) {
+            this.transformControls.attach(this._multi.setup(objects, this._viewer!))
+        } else if (event.object) {
+            this._multi.clear(this._viewer!)
+            let obj: IObject3D|null = event.intersects?.selectedHandle ?? event.intersects?.selectedObject ?? event.object
+            if (this.selectionFilterTest) obj = this.selectionFilterTest(obj)
+            if (!obj || !obj.isObject3D) {
+                this.transformControls.detach()
+                return
+            }
+            this.transformControls.attach(obj)
+        } else {
+            this._multi.clear(this._viewer!)
+            this.transformControls.detach()
+        }
     }
 
     private _mainCameraChange = () => {

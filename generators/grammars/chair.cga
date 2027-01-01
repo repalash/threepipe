@@ -1,0 +1,58 @@
+// @label Chair
+// @tags furniture, chair, stool, bench
+// @doc A wooden chair: four legs, rails, a seat, a back of slats and arms if one likes; wide it is a bench, high a bar stool, without its back a stool
+// @credit threepipe (MIT); materials: Poly Haven (CC0)
+// @lot 0.48 x 0.5
+// @seed 1
+// @param width 0.34..1.8 step 0.02 "Width"
+// @param depth 0.34..0.6 step 0.02 "Depth"
+// @param Seat 0.3..0.8 step 0.01 "Seat height"
+// @param Back 0..0.8 step 0.02 "Back"
+// @param Arms 0..1 step 1 "Arms"
+
+// The knobs, in metres: how high one sits, how high the back is over the seat (0: a stool), arms or none
+attr Seat = 0.45
+attr Back = 0.42
+attr Arms = 0
+style Stool { Back = 0 }
+style BarStool { Seat = 0.74, Back = 0.2 }
+style Armchair { Arms = 1, Back = 0.46 }
+
+// How thick a leg and the seat are
+const Leg = 0.036
+const Board = 0.032
+
+// Four things on one plot; each makes its own box from it (they start a millimetre over each other, and take that back)
+Lot       --> Extrude(1) Split(Y) { 0.001: Under | 0.001: Top | 0.001: BackAt | ~1: ArmsAt }
+
+// What stands on the floor: a row of legs in front, one at the back, bars between them
+Under     --> Size(scope.x, Seat - Board, scope.z) Split(Z) { Leg: LegRow | ~1: Sides | Leg: LegRow }
+LegRow    --> Split(X) { Leg: LegPiece | ~1: Between | Leg: LegPiece }
+LegPiece  --> Mat("Wood") I("Leg")
+// (a long bench has a leg in the middle too)
+Between   --> when(scope.x > 0.95): Split(X) { ~1: Bars | Leg: LegPiece | ~1: Bars }
+            | else: Bars
+Bars      --> Split(Y) { ~1: NIL | 0.062: Rail }
+Sides     --> Split(X) { Leg: SideBars | ~1: NIL | Leg: SideBars }
+SideBars  --> Split(Y) { 0.15: NIL | 0.026: Rung | ~1: NIL | 0.062: Rail }
+Rail      --> when(scope.x > scope.z): Size(scope.x, scope.y, 0.02) Center(Z) Mat("Wood") I("Bar")
+            | else: Size(0.02, scope.y, scope.z) Center(X) Mat("Wood") I("Bar")
+Rung      --> Size(0.02, scope.y, scope.z) Center(X) Mat("Wood") I("Bar")
+
+// The seat stands out a little all round
+Top       --> Translate(-0.012, Seat - Board - 0.001, -0.012) Size(scope.x + 0.024, Board, scope.z + 0.03) Mat("Wood") I("Seat")
+
+// The back leans: two posts, a rail on top, and as many slats as fit
+BackAt    --> when(Back < 0.05): NIL
+            | else: Translate(0, Seat - 0.002, 0.004) Rotate(1, -0.07, 0, 0) Size(scope.x, Back, 0.03) Split(X) { Leg: Post | ~1: Middle | Leg: Post }
+Post      --> Mat("Wood") I("Leg")
+Middle    --> Split(Y) { ~1: Slats | 0.07: Rail | 0.012: NIL }
+Slats     --> Repeat(X, 0.075) { SlatCell }
+SlatCell  --> Split(X) { ~1: NIL | 0.026: Slat | ~1: NIL }
+Slat      --> Size(scope.x, scope.y, 0.012) Center(Z) Mat("Wood") I("Bar")
+
+ArmsAt    --> when(Arms < 0.5): NIL
+            | else: Translate(-0.006, Seat - 0.003, 0) Size(scope.x + 0.012, 0.2, scope.z) Split(X) { 0.048: Arm | ~1: NIL | 0.048: Arm }
+Arm       --> Split(Y) { ~1: ArmPost | 0.022: ArmRest }
+ArmPost   --> Split(Z) { ~1: NIL | 0.034: Post | 0.05: NIL }
+ArmRest   --> Mat("Wood") I("Seat")

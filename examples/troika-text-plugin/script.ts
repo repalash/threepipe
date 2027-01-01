@@ -18,7 +18,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin, DepthBufferPlugin, Object3DGeneratorPlugin, BloomPlugin, PickingPlugin, TroikaTextPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ffffff', '#c9ccd3', '#8b909b']}), DepthBufferPlugin, Object3DGeneratorPlugin, BloomPlugin, PickingPlugin, TroikaTextPlugin],
     })
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

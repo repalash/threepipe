@@ -27,7 +27,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, new LoadingScreenPlugin({preset: 'Clay'})],
     })
 
     const simplify = viewer.addPluginSync(SimplifyModifierPluginImpl)

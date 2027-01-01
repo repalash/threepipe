@@ -18,6 +18,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #fff1dc; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;
@@ -27,10 +29,13 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, ThreeViewer} from 'threepipe'
+        import {_testFinish, _testStart, ThreeViewer, LoadingScreenPlugin} from 'threepipe'
 
 
-        const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas')})
+        const viewer = new ThreeViewer({
+            canvas: document.getElementById('mcanvas'),
+            plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#c8683a', '#e3a9bd', '#6f9fd8']})],
+        })
 
         async function init() {
 

@@ -22,7 +22,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GLTFMeshOptDecodePlugin, KTX2LoadPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#c9a58a', '#8fa3b8', '#6b5a45']}), GLTFMeshOptDecodePlugin, KTX2LoadPlugin],
     })
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

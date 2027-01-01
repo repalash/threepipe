@@ -12,7 +12,7 @@ const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
     renderScale: 'auto',
-    plugins: [LoadingScreenPlugin, SSAAPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']}), SSAAPlugin],
 })
 
 async function init() {
