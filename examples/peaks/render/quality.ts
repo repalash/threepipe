@@ -35,7 +35,7 @@ export interface TierSettings {
 export const TIERS: Record<Tier, TierSettings> = {
     // phones and tablets: where the milliseconds go was measured on an iPad. No SSAO and no velocity pass (TAA follows the
     // camera alone, which follows the truck): both cost more there than the pixels they are traded for
-    low: {pixels: 1.5e6, maxDpr: 2, giRays: 0, giSteps: 0, ssao: false, velocity: false, shadowMap: 2048, scatter: 0.75, moss: 0.55, bloom: false, lens: 40, fill: 0.78, ssr: false, minScale: 0.6, giScale: 0.5},
+    low: {pixels: 1.9e6, maxDpr: 2, giRays: 0, giSteps: 0, ssao: false, velocity: false, shadowMap: 2048, scatter: 0.75, moss: 0.55, bloom: false, lens: 40, fill: 0.78, ssr: false, minScale: 0.6, giScale: 0.5},
     mid: {pixels: 1.8e6, maxDpr: 2, giRays: 1, giSteps: 8, ssao: false, velocity: true, moss: 1, shadowMap: 2048, scatter: 0.9, bloom: true, lens: 56, fill: 1, ssr: false, minScale: 0.75, giScale: 0.5},
     // a desktop: ~4 MP (a 1440p window at DPR 2 renders near native), half-resolution GI with the bilateral upsample
     // (full resolution costs ~50 % more frame time at 4 MP on an M4 Pro), the floor close to 1
