@@ -20,6 +20,7 @@ import {BABYGAR as G} from '../hull-kit/offsets.mjs'
 export const meta = {id: 'runabout', label: 'Mahogany runabout (1920s, 33 ft)', ground: false, originPart: 'hull', colors: {'door-paint': '#7d2a22'},
     poses: [{label: 'engine hatch open (80°)', params: {hatch: 80}}]}
 
+const SEAM_STRAKE_W = 4 * IN // sheet 1's outboard profile: the topside strakes 0.33 ft wide amidships (eight, chine to sheer)
 const PLANK = 16 * MM, TRANSOM_T = 1.25 * IN, KEEL_HW = 1 * IN // (chosen) double-planked mahogany; the keel's half-siding
 
 export function table() {
@@ -52,7 +53,7 @@ export function opts() {
         bow: {rabbet: rab, sheer: [[0.0, 3.62], ...t.z.slice(0, 3).map((z, s) => [z, t.sheer[s].y])], sheerHBHead: KEEL_HW / FT, zHead: rab[0][0]},
         stern: {transom: {z: G.transomZ, pts: tr, thick: TRANSOM_T}},
         counts: [36, 16, 8], per: [3, 2, 1], nEnd: [6, 4, 2], breaks: ['chine'], split: N => { const nb = Math.round((N - 1) * 0.5); return [nb, N - 1 - nb] },
-        plank: PLANK, slot: 'wood-varnish', bottomSlot: 'paint-red', boot: 0, bootTop: {y: 3 * IN, slot: 'paint-white'}, transomSlot: 'wood-varnish',
+        plank: PLANK, grooves: {lods: [0], from: 18, strakes: 8, width: 3 * MM, depth: 2 * MM}, slot: 'wood-varnish', bottomSlot: 'paint-red', boot: 0, bootTop: {y: 3 * IN, slot: 'paint-white'}, transomSlot: 'wood-varnish',
         load: 2.700, loadNote: '2,700 kg in fresh water (chosen)', lodDist: [31.2, 93.6], fairWLs: [2.5, 2.0, 1.5],
     }
 }
@@ -194,6 +195,32 @@ export function build(b) {
         importMesh(b, 'chine-strips', 'wood-varnish', m, {smooth: 40}); b.run({op: 'boolean', object: 'chine-strips', with: '__outer', operation: 'DIFFERENCE'})
         for (const h of hulls) { b.allowOverlap('chine-strips', h, 'on the chine'); b.touches('chine-strips', h, 'on the planking') }
         for (const q of ['keel', 'stem', 'transom', 'deck', 'floor', 'seat-*']) b.allowOverlap('chine-strips', q, 'boxes only')
+    }
+    // ---- carvel seams on the varnished topsides (LOD 0; 3 mm is under a pixel at 31 m): the grooves are made in the hull's
+    // skin (haerHull's grooves: the planking lined off from the chine to the sheer in equal girths at every column); each
+    // seam's pale caulk fills its groove to 0.5 mm under the surface (a wedge: its face 2.4 mm wide, 0.3 mm clear of the walls, its edge 0.5 mm over the floor: the twisted quads of the bow's grooves are off their chords by tenths of a mm). The painted bottom's seams are filled and painted
+    // over: none drawn there.
+    if (ctx.seams) {
+        const caulk = new Mesh()
+        for (const fr of ctx.seams) for (const sd of [1, -1]) { const rings = fr.slice(1).map(({p, t, n}) => [[0, -1.5], [1.2, -0.5], [-1.2, -0.5]].map(([u, v]) => [sd * (p[0] + (t[0] * u + n[0] * v) * MM), p[1] + (t[1] * u + n[1] * v) * MM, p[2]]))
+            caulk.append(outward(grid(rings, {closed: true, capStart: true, capEnd: true}))) } // from the second column: the first is at the stem's rabbet
+        importMesh(b, 'seams', 'paint-white', caulk, {smooth: 30})
+        for (const h of hulls) { b.allowOverlap('seams', h, 'in the grooves'); b.touches('seams', h, 'clear in the grooves') }
+        for (const q of ['keel', 'stem', 'transom', 'deck', 'floor', 'seat-*', 'chine-strips', 'coaming-*', 'engine-house', 'windscreen-frame', 'steering-*', 'flag-staff', 'cleat-*', 'rudder-stock']) b.allowOverlap('seams', q, 'boxes only')
+        b.touches('seams', 'stem', 'ends at the rabbet'); b.touches('seams', 'transom', 'ends at its face'); b.touches('seams', 'chine-strips', 'clear')
+        // the grooves measured: a bar along each midship seam's normal meets the planking 2 mm inside the skin
+        const kMid = colZ.reduce((best, z, k) => Math.abs(z) < Math.abs(colZ[best]) ? k : best, 0), probes = [{op: 'duplicate', object: hulls[0], name: '__hs'}, {op: 'boolean', object: '__hs', with: hulls.slice(1), operation: 'UNION', cutters: 'keep'}], want = []
+        ctx.seams.forEach((fr, j) => { const {p, n} = fr[kMid], nm = `__sg${j}`
+            probes.push({op: 'primitive', type: 'cube', name: nm, width: 10 * MM, height: 0.5 * MM, depth: 0.5 * MM, position: [p[0] - n[0] * 2 * MM, p[1] - n[1] * 2 * MM, p[2]], rotation: [0, 0, Math.atan2(n[1], n[0])]},
+                {op: 'applyTransform', object: nm}, {op: 'boolean', object: nm, with: '__hs', operation: 'INTERSECT', cutters: 'keep'}, {op: 'measure', mode: 'bounds', object: nm}, {op: 'delete', object: nm})
+            want.push({p, n}) })
+        probes.push({op: 'delete', object: '__hs'})
+        const gMid = ctx.seams.length + 1
+        b.verify(`carvel seams: ${gMid - 1} a side (${gMid} strakes, ${(Math.hypot(ctx.seams[1][kMid].p[0] - ctx.seams[0][kMid].p[0], ctx.seams[1][kMid].p[1] - ctx.seams[0][kMid].p[1]) / IN).toFixed(1)} in amidships; sheet 1: ${(SEAM_STRAKE_W / IN).toFixed(1)}); each midship groove's floor 2 mm inside the skin`, probes, r => {
+            const got = want.map((w, q) => { const d = r[2 + q * 5 + 3]?.data?.[0]; if (!d) return NaN
+                return Math.max(...[[d.min[0], d.min[1]], [d.max[0], d.max[1]], [d.min[0], d.max[1]], [d.max[0], d.min[1]]].map(([x, y]) => (x - w.p[0]) * w.n[0] + (y - w.p[1]) * w.n[1])) })
+            return {got: got.map(v => `${(-v / MM).toFixed(2)}`).join(', ') + ' mm', want: '2.00 (less the bar\'s box, 0.25 mm)', ok: got.every(v => -v <= 2 * MM + 0.01 * MM && -v >= 2 * MM - 0.25 * MM)}
+        })
     }
     // ---- under the stern (sheet 1 and 4): strut, shaft, a three-bladed propeller, the rudder; exhausts on the transom
     {   const zH = zm(31.3), R = 0.60 * FT, RS = 0.75 * IN // a 14.4 in propeller (chosen)

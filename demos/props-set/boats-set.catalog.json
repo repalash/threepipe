@@ -1,0 +1,99 @@
+{
+  "name": "threepipe boats and ships (set 12)",
+  "tag": "vehicle",
+  "note": "Boats and ships modelled from their lines: Steel's 1805 tables of offsets for the collier brig, HAER's measured drawings and tables of offsets for the skiff, the Salish dugout canoe, the gillnet bowpicker, the 1927 runabout and the cedar launch, each hull lofted from every table entry and checked against it. Deck gear (oar, Admiralty anchor, truck-carriage cannon, Steel's windlass, SOLAS lifebuoy) is its own model and is placed in the craft as a sub-model. Each GLB holds one mesh per material (moving parts such as rudders, tillers, oars and the windlass barrel separate); craft have their origin on the design waterline.",
+  "gallery": "boats-set-sheet.png",
+  "assets": {
+    "brig": {
+      "name": "brig_collier",
+      "label": "Brig (collier, 170 tons, 1805)",
+      "doc": "A collier brig of 170½ tons from Steel's Shipwright's Vade-Mecum (1805): 76'3\" between perpendiculars, 83'0\" extreme, 22'6\" moulded breadth, 10'9\" load draught. The hull is lofted from all 16 timbers of Steel's table with its four diagonals (every entry within 10 mm), planked 2½ in, with a square tuck and raked counter, wales, the ochre topside strake, channels, deadeyes and chain plates. Masts, topmasts, topgallants, yards, boom, gaff, bowsprit and jib boom follow Steel's 1797 rules; four shrouds a side with ratlines, stays, backstays and bowsprit rigging; square sails on the foremast, topsail and topgallant over a bare cross-jack yard and a boom mainsail on the main, fore topmast staysail and jib, all cambered. Steel's windlass is placed 2 ft abaft the foremast; the rudder turns ±35° with its tiller. Origin on the load waterline, amidships. Pose: sails furled (the topsail and topgallant yards lowered).",
+      "tags": ["category:vehicle", "setting:coastal", "era:19th-century", "material:wood", "material:fabric", "palette:dark", "kit:threepipe-boats"],
+      "variants": {
+        "copper": {"name": "brig_collier_coppered", "label": "Brig (collier, copper-sheathed bottom)", "doc": "The same brig with its bottom sheathed in copper up to the load waterline.", "tags": ["category:vehicle", "setting:coastal", "era:19th-century", "material:wood", "material:metal", "palette:dark", "kit:threepipe-boats"]}
+      }
+    },
+    "river-skiff": {
+      "name": "river_skiff",
+      "label": "St. Lawrence River skiff (15 ft, lapstrake)",
+      "doc": "A St. Lawrence River skiff, 15'0\" long, from HAER NY-561's lines and table of offsets: seven lapstrake strakes of 5/16 in cedar on a flat keel plank, stems, ribs, risers, two thwarts, floorboards, decks at both ends, a varnished outwale and two pairs of tholepins, with a pair of 7'6\" spoon oars shipped on the thwarts. Waterline solved for two people aboard (225 kg). Pose: oars out, the leathered looms between the tholepins, blades squared at the waterline; each oar swings ±35° from square and the pair sweep clear of each other.",
+      "tags": ["category:vehicle", "era:19th-century", "material:wood", "palette:warm", "kit:threepipe-boats"]
+    },
+    "dugout-canoe": {
+      "name": "dugout_canoe",
+      "label": "Salish dugout canoe (15 ft 7 in)",
+      "doc": "A Northwest Coast (Salish) dugout canoe, 15'7\", from HAER's lines and offsets (every entry within 4 mm): a single log hollowed to a 25 mm wall, canvas-covered, with its raised bow and stern pieces, gunwale rail and thwarts. Waterline solved for its load; origin on it.",
+      "tags": ["category:vehicle", "setting:coastal", "material:wood", "palette:dark", "kit:threepipe-boats"],
+      "variants": {
+        "paddles": {"name": "dugout_canoe_with_paddles", "label": "Salish dugout canoe with paddles", "doc": "The canoe with its paddles lying inside.", "tags": ["category:vehicle", "setting:coastal", "material:wood", "palette:dark", "kit:threepipe-boats"]}
+      }
+    },
+    "gillnet-boat": {
+      "name": "gillnet_boat",
+      "label": "Gillnet boat (Columbia River bowpicker, 27 ft)",
+      "doc": "The Columbia River gillnet boat ENDEAVOR (1948), 27'8\" by 7'9\", from HAER OR-168's lines and table of offsets: carvel cedar planking on oak ribs and clamp, keel, cockpits with coamings, a cabin with its windows, the fish locker, lifting strake and rub rail, the net roller on its stand (it turns about its own axis, 25.5° off the keel), the propeller in its cage and the rudder (±35°). Origin on the painted waterline.",
+      "tags": ["category:vehicle", "setting:harbour", "material:wood", "palette:white", "kit:threepipe-boats"],
+      "variants": {
+        "net": {"name": "gillnet_boat_with_net", "label": "Gillnet boat with a net aboard", "doc": "The gillnet boat with a heap of net on the forward cockpit's sole.", "tags": ["category:vehicle", "setting:harbour", "material:wood", "palette:white", "kit:threepipe-boats"]}
+      }
+    },
+    "runabout": {
+      "name": "runabout_mahogany",
+      "label": "Mahogany runabout (Baby Gar, 33 ft, 1927)",
+      "doc": "The Gar Wood Baby Gar runabout SNAIL (1927), 33 ft by 6'11\", from HAER NY-549's lines and offsets: varnished mahogany topsides with caulked carvel seams (eight strakes a side, the grooves 3 mm with a pale caulk line), red bottom and white boot-top, chine strips, foredeck and cockpits, the raised engine house with its ports and hinged hatch (0-80°), the windscreen, steering wheel, flagstaff and cleats, strut, shaft, three-bladed propeller, rudder and exhausts. Origin on its solved load waterline.",
+      "tags": ["category:vehicle", "setting:harbour", "material:wood", "palette:warm", "kit:threepipe-boats"]
+    },
+    "motor-launch": {
+      "name": "motor_launch_sedan",
+      "label": "Cedar motor launch with a sedan top (20 ft)",
+      "doc": "A 1920s cedar motor launch, 20 ft, from HAER WA-180's lines and offsets (Willits Brothers): strip-planked hull, sedan top on posts, seats, engine box and bench, rudder and propeller. Origin on the scribed waterline as measured.",
+      "tags": ["category:vehicle", "setting:harbour", "material:wood", "palette:white", "kit:threepipe-boats"]
+    },
+    "oar": {
+      "name": "oar_spoon",
+      "label": "Oar (7 ft 6 in, spoon blade)",
+      "doc": "A 7'6\" (2.286 m) skiff oar: loom, handle, leather at the tholepin and a spooned blade with a copper tip. Origin at the pivot (the leather's centre), the oar along +x.",
+      "tags": ["material:wood", "palette:warm", "kit:threepipe-boats"],
+      "variants": {
+        "straight": {"name": "oar_straight", "label": "Oar (7 ft 6 in, flat blade)", "doc": "The same oar with a flat, unspooned blade.", "tags": ["material:wood", "palette:warm", "kit:threepipe-boats"]}
+      }
+    },
+    "ship-anchor": {
+      "name": "ship_anchor_admiralty",
+      "label": "Ship anchor (Admiralty pattern, wooden stock)",
+      "doc": "A long-shank Admiralty-pattern anchor, 2.70 m, its proportions within 1% of the RMG model EQS0014: forged iron shank, crown, arms and palms, ring, and an oak stock hooped in iron. Lies on its stock and a bill as it would on a deck.",
+      "tags": ["setting:harbour", "material:metal", "material:wood", "palette:dark", "kit:threepipe-boats"]
+    },
+    "ship-cannon": {
+      "name": "ship_cannon_6pdr",
+      "label": "Ship cannon on a truck carriage (6-pounder)",
+      "doc": "A cast-iron 6-pounder of 15 calibres on a four-truck carriage: bore 25/24 of the shot, trunnions at 3/7 from the base ring, cheeks, axletrees, trucks, quoin and breeching. The carriage runs in and out 1.0 m.",
+      "tags": ["era:19th-century", "material:metal", "material:wood", "palette:dark", "kit:threepipe-boats"],
+      "variants": {
+        "pounds-12": {"name": "ship_cannon_12pdr", "label": "Ship cannon on a truck carriage (12-pounder)", "doc": "The same gun and carriage sized for a 12-pound shot.", "tags": ["era:19th-century", "material:metal", "material:wood", "palette:dark", "kit:threepipe-boats"]},
+        "pounds-24": {"name": "ship_cannon_24pdr", "label": "Ship cannon on a truck carriage (24-pounder)", "doc": "The same gun and carriage sized for a 24-pound shot.", "tags": ["era:19th-century", "material:metal", "material:wood", "palette:dark", "kit:threepipe-boats"]}
+      }
+    },
+    "windlass": {
+      "name": "windlass_brig",
+      "label": "Windlass (brig, Steel 1805)",
+      "doc": "A brig's windlass to Steel's scantlings: an eight-sided barrel 14'10\" long (15½ in at the middle, 11½ in at the ends) in two lengths on iron spindles through the end and middle bitts, whelps, pall hoops, the pawl on its bracket and the handspike holes. The barrel turns freely (checked 0-270°). Its feet stand on the deck at y = 0.",
+      "tags": ["category:machine", "material:wood", "material:metal", "palette:dark", "kit:threepipe-boats"],
+      "variants": {
+        "sloop": {"name": "windlass_sloop", "label": "Windlass (sloop, Steel 1805)", "doc": "The coasting sloop's windlass: 13'0\", a one-piece barrel on two spindles.", "tags": ["category:machine", "material:wood", "material:metal", "palette:dark", "kit:threepipe-boats"]}
+      }
+    },
+    "life-ring": {
+      "name": "life_ring",
+      "label": "Life ring (SOLAS lifebuoy)",
+      "doc": "A SOLAS lifebuoy: 750 mm outside, 440 mm inside (the LSA Code's limits 800 / 400), in orange with four reflective bands and a 3.0 m grabline in four equal loops, seized at the bands. Lies flat, origin at its centre.",
+      "tags": ["setting:harbour", "era:modern", "palette:saturated", "kit:threepipe-boats"]
+    }
+  },
+  "newFacets": {
+    "category": {"ship-gear": "why: the oar, anchor, life ring (and the windlass, now machine) are fittings of a vessel; no value fits (vehicle is the craft, decoration and structure are wrong)", "weapon": "why: the ship cannon; set 9 asks for the same value"},
+    "setting": {"river": "why: the St. Lawrence skiff and the launch are river and lake craft; coastal and harbour do not fit"},
+    "era": {"1920s": "why: the runabout (1927) and the launch (1920s); 1950s and modern are both wrong", "1940s": "why: the gillnetter ENDEAVOR (1948)"},
+    "material": {"canvas": "why: the canoe's painted canvas skin (fabric reads as cloth)"}
+  }
+}

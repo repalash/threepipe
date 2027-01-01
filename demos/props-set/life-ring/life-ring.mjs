@@ -115,21 +115,22 @@ export function build(b) {
         const tol = [0.5 * MM, 0.000863 * 6, 0.000863 * 18][lod] // LOD 1 and 2: one pixel at their switch distances
         return {got: `${(d / MM).toFixed(1)} mm`, want: `750.0 ±${(tol / MM).toFixed(1)} (<= 800)`, ok: Math.abs(d - OD) <= tol}
     })
-    // the hole: a cylinder 2 mm under the inner diameter is clear of every sector, one 2 mm over meets them (one probe
-    // per sector: a union of the face-sharing sectors is unreliable, kernel-pipeline's known false clashes)
+    // the hole: a cylinder 2 mm under the inner diameter is clear of the body (the sectors and bands made one), one 2 mm
+    // over meets it
     const dtol = [1 * MM, 0.000863 * 6, 0.000863 * 18][lod] // LOD 1 and 2: their facets, within a pixel at the switch distance
     const body = all.filter(n => n.startsWith('ring') || n.startsWith('band'))
-    const probe = (tag, d) => body.flatMap((n, i) => [
-        {op: 'primitive', type: 'cylinder', name: `__hole-${tag}-${i}`, radius: d / 2, height: 0.4, axis: 'y', segments: 256, position: [0, 0.1, 0]},
-        {op: 'boolean', object: `__hole-${tag}-${i}`, with: n, operation: 'INTERSECT', cutters: 'keep'}])
-    const names = tag => body.map((_, i) => `__hole-${tag}-${i}`)
+    const probe = (tag, d) => [
+        {op: 'primitive', type: 'cylinder', name: `__hole-${tag}`, radius: d / 2, height: 0.4, axis: 'y', segments: 256, position: [0, 0.1, 0]},
+        {op: 'boolean', object: `__hole-${tag}`, with: '__body', operation: 'INTERSECT', cutters: 'keep'}]
     b.verify('inner diameter (LSA Code: not less than 400 mm): a probe 1 mm (LOD 1, 2: 1 px) under it clear of the body, one over it meets it (at the seizings 432 mm)', [
+        {op: 'duplicate', object: body[0], name: '__body'}, {op: 'boolean', object: '__body', with: body.slice(1), operation: 'UNION', cutters: 'keep'},
         ...probe('in', ID - 2 * dtol), ...probe('out', ID + 2 * dtol),
-        {op: 'measure', mode: 'topology', object: [...names('in'), ...names('out')]},
-        {op: 'delete', object: [...names('in'), ...names('out')]},
-    ], r => {
-        const t = r.at(-2).data, tris = tag => t.filter(x => x.name.startsWith(`__hole-${tag}`)).reduce((s, x) => s + (x.tris ?? 0), 0)
-        return {got: `${((ID - 2 * dtol) / MM).toFixed(0)} probe ${tris('in') ? 'meets' : 'clear'}, ${((ID + 2 * dtol) / MM).toFixed(0)} probe ${tris('out') ? 'meets' : 'clear'}`, want: 'clear, meets', ok: !tris('in') && tris('out') > 0}
+        {op: 'measure', mode: 'topology', object: ['__hole-in', '__hole-out', '__body', ...body]},
+        {op: 'delete', object: ['__hole-in', '__hole-out', '__body']},
+    ], r => { // the union keeps every part's volume (no part dropped)
+        const t = r.at(-2).data, tris = tag => t.filter(x => x.name === `__hole-${tag}`).reduce((s, x) => s + (x.tris ?? 0), 0)
+        const vU = t.find(x => x.name === '__body').volume, vS = t.filter(x => body.includes(x.name)).reduce((s, x) => s + x.volume, 0), okU = Math.abs(vU / vS - 1) < 1e-3
+        return {got: `${((ID - 2 * dtol) / MM).toFixed(0)} probe ${tris('in') ? 'meets' : 'clear'}, ${((ID + 2 * dtol) / MM).toFixed(0)} probe ${tris('out') ? 'meets' : 'clear'}; the union ${okU ? 'keeps' : 'loses'} the parts' volume`, want: 'clear, meets, keeps', ok: !tris('in') && tris('out') > 0 && okU}
     })
     const loops = [0, 1, 2, 3].map(k => { const n = ss.length; let s = 0; for (let i = 0; i < n; i++) s += len(sub(pts[(k * n + i + 1) % pts.length], pts[k * n + i])); return s })
     const L = loops.reduce((a, v) => a + v, 0)

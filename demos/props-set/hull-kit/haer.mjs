@@ -9,7 +9,7 @@
  * per, breaks, tolFair}.
  */
 import {MM} from '../lib.mjs'
-import {FT, fairRow, middleBody, densify, haerSections, endColumns, loftRows, halfShell, outerSolid, volumeBelow, waterplane, inflections, pchip, lin, clean, probe, orderSection, fitSection} from './hull-kit.mjs'
+import {FT, fairRow, middleBody, densify, haerSections, endColumns, loftRows, halfShell, outerSolid, volumeBelow, waterplane, inflections, pchip, lin, clean, probe, orderSection, fitSection, grooveRows} from './hull-kit.mjs'
 import {Mesh, grid, outward, importMesh, importCmd} from './mesh.mjs'
 
 /** the table faired: each waterline's and buttock's inflections in the middle body nudged out, each point by at most tol (ft) */
@@ -83,7 +83,9 @@ export function haerHull(b, t0, o) {
     }
     const rowsM = toM(L.rows, dwl)
     const shellRows = rowsM.map(r => r.slice(0, kEnd + 1))
-    const port = halfShell(shellRows, o.plank, null, 1), stbd = halfShell(shellRows, o.plank, null, -1)
+    // carvel seams (o.grooves at its levels): grooves in the outer skin, lined off from row `from` to the sheer
+    const gr = o.grooves && o.grooves.lods.includes(lod) ? grooveRows(shellRows, o.grooves.from, shellRows.length - 1, o.grooves.strakes, o.grooves.width, o.grooves.depth) : null
+    const port = halfShell(shellRows, o.plank, null, 1, gr?.rows), stbd = halfShell(shellRows, o.plank, null, -1, gr?.rows)
     const hull = new Mesh().append(port.mesh).append(stbd.mesh)
     if (!o.envelopeOnly) importMesh(b, 'hull', o.slot, hull, {smooth: 50}) // envelopeOnly: the craft makes its own planking (a clinker hull's strakes)
     if (o.bottomSlot) {
@@ -103,7 +105,7 @@ export function haerHull(b, t0, o) {
         }
     }
     const zm = z => (zMid - z) * FT, ym = y => (y - dwl) * FT
-    const ctx = {L, rowsM, shellRows, port, stbd, kEnd, zMid, dwl, zm, ym, colZ: shellRows[0].map(p => p[2]), colX: shellRows[0].map(p => p[0]), colRab: shellRows[0].map(p => p[1]), colTop: port.edgeTop}
+    const ctx = {L, rowsM, shellRows, port, stbd, kEnd, zMid, dwl, zm, ym, seams: gr?.frames ?? null, colZ: shellRows[0].map(p => p[2]), colX: shellRows[0].map(p => p[0]), colRab: shellRows[0].map(p => p[1]), colTop: port.edgeTop}
     if (L.zEndFace !== null) {
         const ring = k => { const out = []; for (let i = 0; i < L.N; i++) out.push(rowsM[i][k]); for (let i = L.N - 1; i >= 0; i--) out.push([-rowsM[i][k][0], rowsM[i][k][1], rowsM[i][k][2]]); return out }
         importMesh(b, 'transom', o.transomSlot ?? o.slot, outward(grid([ring(kEnd), ring(rowsM[0].length - 1)], {closed: true, capStart: true, capEnd: true})), {smooth: 30})

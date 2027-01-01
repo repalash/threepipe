@@ -18,11 +18,13 @@ import {MM, IN} from '../lib.mjs'
 import {FT, fi, pchip, lin, ribAt, sectionAt, atHeight} from '../hull-kit/hull-kit.mjs'
 import {haerHull} from '../hull-kit/haer.mjs'
 import {hullFns, slabMesh, insetInner, makeDeck} from '../hull-kit/fitout.mjs'
-import {Mesh, grid, outward, prism, revolve, importMesh, boxMesh, rotMat, transform} from '../hull-kit/mesh.mjs'
+import {Mesh, grid, outward, prism, revolve, importMesh, boxMesh, rotMat, transform, cross as cross3} from '../hull-kit/mesh.mjs'
 import {SKIFF as K} from '../hull-kit/offsets.mjs'
-import {oarParts, PIVOT, L as OAR_L} from '../oar/oar.mjs'
+import {oarParts, PIVOT, L as OAR_L, R_LOOM, LEATHER_T} from '../oar/oar.mjs'
+const L_OAR = OAR_L
 
-export const meta = {id: 'river-skiff', label: 'St. Lawrence River skiff (15 ft, lapstrake)', ground: false, originPart: 'strake-7', colors: {'wood-raw': '#c79a68'}}
+export const meta = {id: 'river-skiff', label: 'St. Lawrence River skiff (15 ft, lapstrake)', ground: false, originPart: 'strake-7', colors: {'wood-raw': '#c79a68'},
+    poses: [{label: 'oars out (rowing)', params: {oars: 'out'}}]}
 
 const T = 5 / 16 * IN, NS = 7, KEEL_T = 0.75 * IN // strakes 5/16" (data pages); seven; the keel plank's thickness (chosen)
 // the keel plank 3 1/4 in wide amidships, narrowing to 1 1/2 in at the end stations (where the table's 3 in waterline is
@@ -152,7 +154,7 @@ export function build(b) {
     for (const q of ['strake-*', 'ribs-*']) b.allowOverlap('floorboards', q, 'boxes only'); b.touches('floorboards', 'strake-1', 'clear of the garboard'); b.touches('floorboards', 'strake-2', 'clear') }
     // the thwarts: cypress 7/8 x 8 in at 4.6 and 8.6 ft (the rowing stations), on risers along the strakes' inside 7 in
     // under the sheer (chosen)
-    const thw = [4.6, 8.6], RIS = 7 * IN
+    const thw = [4.6, 8.6], RIS = 7 * IN, THOLE_D = 1.625 * IN, PIN_R = 0.3 * IN
     const inAt = (z, y) => { const p = atHeight(sectionAt(R, z), y); return p ? p.x : 0 }
     {   const ris = new Mesh(), ry = z => sheerY(z) - RIS
         const zz = [zm(3.6), ...colZ.filter(z => z < zm(3.6) && z > zm(9.6)), zm(9.6)]
@@ -167,16 +169,79 @@ export function build(b) {
             b.allowOverlap(`thwart-${i + 1}`, 'risers', 'on its risers'); b.touches(`thwart-${i + 1}`, 'risers', 'on the risers')
             for (const q of ['strake-*', 'ribs-*', 'keel-plank', 'gunwale', 'floorboards']) b.allowOverlap(`thwart-${i + 1}`, q, 'boxes only'); b.touches(`thwart-${i + 1}`, 'strake-6', 'clear'); b.touches(`thwart-${i + 1}`, 'strake-7', 'clear')
         }
-        // tholepins: a pair each side at each station (1.0 ft abaft the thwart, 2 1/2 in apart), in the gunwale's top
+        // tholepins: a pair each side at each station (1.0 ft abaft the thwart, 3 1/4 in apart: the leathered loom swings
+        // ±35° between them, 1 mm clear at 38.9°), in the outwale's top
         // (LOD 2: their 0.6 in is under half a pixel at 43 m: left out)
         const pins = new Mesh()
         if (lod < 2) {
-        for (const zf of thw) for (const sd of [1, -1]) for (const dz of [-1.25 * IN, 1.25 * IN]) {
+        for (const zf of thw) for (const sd of [1, -1]) for (const dz of [-THOLE_D, THOLE_D]) {
             const z = zm(zf + 1.0) + dz, c = nearC(colZ, z), p = R[N - 1][c], xg = p[0] + 0.375 * IN, yg = p[1]
-            pins.append(revolve([[0, yg], [0.3 * IN, yg], [0.3 * IN, yg + 5 * IN], [0.25 * IN, yg + 5.3 * IN], [0, yg + 5.3 * IN]], [8, 6, 4][lod], {center: [sd * xg, 0, z]}))
+            pins.append(revolve([[0, yg], [PIN_R, yg], [PIN_R, yg + 5 * IN], [0.25 * IN, yg + 5.3 * IN], [0, yg + 5.3 * IN]], [8, 6, 4][lod], {center: [sd * xg, 0, z]}))
         }
         importMesh(b, 'tholepins', 'wood-raw', pins, {smooth: 40})
         b.allowOverlap('tholepins', 'gunwale', 'driven into the gunwale'); b.allowOverlap('tholepins', 'strake-*', 'boxes only'); b.allowOverlap('tholepins', 'ribs-*', 'boxes only') }
+        if (b.params.oars === 'out') {
+            // the oars out, at the forward rowing station (the rower on the forward thwart, chosen): each loom's leather
+            // between its pair of tholepins, resting 1 mm over the outwale, the blade squared (its spooned face aft) with
+            // its middle at the waterline. The handles overlap inboard, so the port one leads (left hand ahead of the
+            // right, as a sculler rows): the port oar swept a few degrees, its handle aft, clear of the starboard handle.
+            const zt = zm(thw[0] + 1.0), c = nearC(colZ, zt), p = R[N - 1][c], xg = p[0] + 0.375 * IN, yg = p[1]
+            const RL = R_LOOM + LEATHER_T, RH = 0.016, SWING = 35, wo = 0.375 * IN + 0.2 * MM + 0.5 * IN // the outwale's outer edge from the pins (and the strake inside)
+            const bladeMid = L_OAR - PIVOT - 0.30 // the pivot to the blade's middle
+            const yAxis = dl => yg + RL / Math.cos(dl) + wo / Math.cos(SWING * Math.PI / 180) * Math.tan(dl) + 1 * MM
+            const droop = y0 => { let dl = 0.2; for (let i = 0; i < 30; i++) dl = Math.asin((yAxis(dl) - y0) / bladeMid); return dl } // the blade's middle at y0
+            const dl0 = droop(0), xe = PIVOT * Math.cos(dl0) - xg // how far each handle passes the centre line
+            // the port oar's lead: at least its loom a loom's and a handle's radius and 10 mm aft of the starboard handle's end;
+            // the lead (to 25°) and h below chosen together, the least h
+            const lead0 = xe > -RH ? Math.atan((RL + RH + 10 * MM) / (xg - xe)) : 0; let lead = lead0
+            // and left over right: the port oar drooped more (its handle higher), the blades' middles h either side of the
+            // waterline, h the least that keeps the two inboard ends 5 mm apart all through the stroke (mirrored sweeps, each
+            // within ±35° of square;
+            // the axes sampled every 5 mm, their radii the leather's, the loom's and the handle's)
+            const strokeAng = ld => Array.from({length: 15}, (_, k) => -SWING + ld * 180 / Math.PI + (2 * SWING - ld * 180 / Math.PI) * k / 14), rad = x => x < -PIVOT + 0.14 ? RH : Math.abs(x) <= 0.2 ? RL : R_LOOM
+            const place = (sd, al, dl) => { const d0 = [sd * Math.cos(dl), -Math.sin(dl), 0], ca = Math.cos(al), sa = Math.sin(al), ry = v => [v[0] * ca + v[2] * sa, v[1], -v[0] * sa + v[2] * ca]
+                const d = ry(d0), f = ry([0, 0, 1]), e = cross3(d, f); return {d, f, e} }
+            const inboard = (sd, al, dl) => { const P = [sd * xg, yAxis(dl), zt], {d} = place(sd, al, dl), out = []; for (let x = -PIVOT; x <= 0; x += 5 * MM) out.push([P[0] + d[0] * x, P[1] + d[1] * x, P[2] + d[2] * x, rad(x)]); return out }
+            const gap = (h) => { const dP = droop(-h), dS = droop(h); let g = Infinity
+                for (const a of strokeAng(lead)) { const A = inboard(1, -lead + a * Math.PI / 180, dP), B = inboard(-1, -a * Math.PI / 180, dS)
+                    for (const p of A) for (const q of B) g = Math.min(g, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - p[3] - q[3]) }
+                return g }
+            let best = null
+            for (let ld = lead0; ld <= 25 * Math.PI / 180; ld += 0.5 * Math.PI / 180) { lead = ld; let h = 0; while (gap(h) < 5 * MM && h < 0.2) h += 1 * MM; if (!best || h < best.h) best = {h, ld} }
+            lead = best.ld; const h = best.h, dlP = droop(-h), dlS = droop(h), ang = strokeAng(lead)
+            const sides = [['oar-l', 1, -lead, dlP], ['oar-r', -1, 0, dlS]]
+            for (const [n, sd, al, dl] of sides) {
+                const P = [sd * xg, yAxis(dl), zt], {d, f, e} = place(sd, al, dl)
+                for (const q of oarParts(lod)) {
+                    const m = new Mesh().append(q.mesh); m.V = m.V.map(([x, y, z]) => [0, 1, 2].map(i => P[i] + d[i] * x + f[i] * y + e[i] * z))
+                    const nm = `${n}-${q.name}`; importMesh(b, nm, q.slot, m, {smooth: 50})
+                    for (const qq of ['thwart-*', 'risers', 'strake-*', 'ribs-*', 'floorboards', 'keel-plank', 'gunwale', 'tholepins', 'oar-*', 'deck-*']) b.allowOverlap(nm, qq, 'boxes only')
+                    for (const t of ['gunwale', 'tholepins', 'strake-7', 'thwart-1', 'thwart-2']) b.touches(nm, t, 'clear (the loom rests 1 mm over the outwale)')
+                    if (n === 'oar-l') for (const o of oarParts(lod)) b.touches(nm, `oar-r-${o.name}`, 'the port handle leads the starboard')
+                }
+                for (const [a, c2] of [['handle', 'loom'], ['loom', 'blade'], ['blade', 'tip'], ['leather', 'loom']]) b.touches(`${n}-${a}`, `${n}-${c2}`, 'one oar')
+                // the stroke: each oar swings about its tholepins' middle, the loom between the pins; the two swing
+                // together (the check below), so each one's own sweep leaves the other oar out
+                const other = oarParts(lod).map(o => `${n === 'oar-l' ? 'oar-r' : 'oar-l'}-${o.name}`)
+                b.moves(`${n}-loom`, P, 'y', [-SWING, -SWING / 2, SWING / 2, SWING].map(a => Math.round((a - al * 180 / Math.PI) * 10) / 10), {ignore: other}) // to ±35° from square
+                for (const a of ['handle', 'blade', 'tip', 'leather']) b.attach(`${n}-${a}`, `${n}-loom`)
+            }
+            // the two oars through the stroke together (mirrored sweeps, the port lead kept): clear of each other
+            const parts = oarParts(lod).map(o => o.name), cmds = []
+            ang.forEach((a, k) => { for (const [n, sd, dl] of [['oar-l', 1, dlP], ['oar-r', -1, dlS]]) {
+                const t = `__st${k}-${n}`, P = [sd * xg, yAxis(dl), zt]
+                cmds.push({op: 'duplicate', object: `${n}-${parts[0]}`, name: t}, ...parts.slice(1).map(q => ({op: 'duplicate', object: `${n}-${q}`, name: `${t}-${q}`})),
+                    {op: 'boolean', object: t, with: parts.slice(1).map(q => `${t}-${q}`), operation: 'UNION'},
+                    {op: 'transform', object: t, angle: sd * a * Math.PI / 180, axis: 'y', pivot: P}) }
+                cmds.push({op: 'boolean', object: `__st${k}-oar-l`, with: `__st${k}-oar-r`, operation: 'INTERSECT'}, {op: 'measure', mode: 'topology', object: `__st${k}-oar-l`}, {op: 'delete', object: `__st${k}-oar-l`}) })
+            b.verify(`oars out: the two oars swept together through the stroke (the starboard oar ${ang[0].toFixed(1)} to ${ang.at(-1)}°, the port oar mirrored less its lead: both within ±35° of square) stay clear of each other`, cmds, r => {
+                const v = r.filter(x => x?.data?.[0]?.name?.startsWith('__st')).map(x => x.data[0].volume ?? 0)
+                return {got: `worst ${(Math.max(...v) * 1e9).toFixed(0)} mm³ (${v.length} angles; JS: the axes at least ${(gap(h) / MM).toFixed(1)} mm apart)`, want: 'clear', ok: v.length === ang.length && v.every(x => x < 1e-9)} })
+            b.verify('oars out: each blade in the water (its middle within ±70 mm of the waterline; the blade 140 mm wide)', [], () => {
+                const yb = dl => yAxis(dl) - bladeMid * Math.sin(dl)
+                return {got: `port ${(yb(dlP) / MM).toFixed(1)}, starboard ${(yb(dlS) / MM).toFixed(1)} mm (droop ${(dlP * 180 / Math.PI).toFixed(1)}°, ${(dlS * 180 / Math.PI).toFixed(1)}°); the handles pass the centre line by ${(xe / MM).toFixed(0)} mm: the port one leads by ${(lead * 180 / Math.PI).toFixed(1)}°${h > 0 ? ` and rides ${(h / MM).toFixed(0)} mm over` : ''}`, want: 'within ±70', ok: Math.abs(yb(dlP)) <= 70 * MM && Math.abs(yb(dlS)) <= 70 * MM}
+            })
+        } else {
         // the oars, shipped: lying fore and aft on the thwarts, a little either side of the middle (the oar model's parts)
         // (on the higher thwart, the forward one; its loom's leather 24.5 mm in radius lies on it)
         const yO = Math.max(...thwTop) + 0.0225 + 2 * MM + 0.2 * MM
@@ -188,6 +253,7 @@ export function build(b) {
                 for (const t of ['thwart-1', 'thwart-2']) b.touches(nm, t, 'on (or over) the thwart')
             }
             for (const [a, c] of [['handle', 'loom'], ['loom', 'blade'], ['blade', 'tip'], ['leather', 'loom']]) b.touches(`${n}-${a}`, `${n}-${c}`, 'one oar')
+        }
         }
     }
     void Mesh; void rotMat; void transform; void oarParts; void PIVOT; void OAR_L; void revolve; void boxMesh

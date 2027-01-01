@@ -166,15 +166,6 @@ export function build(b) {
     b.run({op: 'delete', object: ['__innerRib', '__inner']})
     for (const h of ['hull', 'hull-bottom', 'transom', 'keel', 'keel-aft']) { b.allowOverlap('sole', h, 'on the frames inside the planking'); b.touches('sole', h, 'its edge on the planking\'s inside') }
     // the coaming round the forward cockpit (to the cabin's front) and along the after cockpit: 1 in thick, 5 in high
-    const coam = (zfs) => {
-        const pts = zfs.map(zf => [zm(zf), openHW(zf)])
-        const ringAt = (z, x, side) => { const yb = deckTop(z, Math.abs(x)); return [[side * x, yb, z], [side * (x + 1 * IN), yb, z], [side * (x + 1 * IN), yb + 5 * IN, z], [side * x, yb + 5 * IN, z]] }
-        return pts
-            .map(([z, x]) => ({z, x}))
-            .map(p => p)
-            .reduce((m, p, i, arr) => { m.rings.push(ringAt(p.z, p.x, 1)); return m }, {rings: []})
-    }
-    void coam
     const coamSide = (zf0, zf1, side) => {
         const zfs = []; for (let zf = zf0; zf <= zf1 + 1e-6; zf += [0.25, 0.5, 1.0][lod]) zfs.push(Math.min(zf, zf1)); if (zfs.at(-1) < zf1) zfs.push(zf1)
         const rings = zfs.map(zf => { const z = zm(zf), x = openHW(zf), yb = deckTop(z, x + 0.5 * IN); return [[side * x, yb, z], [side * (x + 1 * IN), yb, z], [side * (x + 1 * IN), yb + 5 * IN, z], [side * x, yb + 5 * IN, z]] })
@@ -231,41 +222,48 @@ export function build(b) {
     b.allowOverlap('windows', 'pilothouse', 'set in the recesses'); b.touches('windows', 'pilothouse', 'on the recesses\' backs')
 
     // ======== on deck: the net roller (D, the starboard bow), the belaying pin (B, port), the exhausts ========
-    {   // the roller: Ø 0.5 ft, 2.0 ft long, on a frame of two iron cheeks on the starboard side deck, turned 20° (sheet 1 plan)
-        const ang = 20 * Math.PI / 180, c0 = [-2.35 * FT, 0, zm(5.0)], len = 2.0 * FT, R = 0.25 * FT
-        const yDeck = deckTop(c0[2], 2.35 * FT) + 0.02, axisY = yDeck + R + 0.05 * FT
-        const ax = [Math.sin(ang), 0, Math.cos(ang)], cen = [c0[0], axisY, c0[2]]
-        const seg = [16, 10, 6][lod]
-        // the roller: a lathe along its axis (local x), turned into place in JS
-        const rot = p => { const [x, y, z] = p; return [cen[0] + x * ax[2] + z * ax[0] * 0 + x * 0, 0, 0] }
-        void rot
-        const place = ([u, r, a]) => { const ca = Math.cos(a), sa = Math.sin(a); const lx = u, ly = r * ca, lz = r * sa // local: u along the axis
-            // the axis in plan: (sin ang, 0, cos ang)·u ; the across-axis horizontal: (cos ang, 0, -sin ang)·lz
-            return [cen[0] + ax[0] * lx + Math.cos(ang) * lz, cen[1] + ly, cen[2] + ax[2] * lx - Math.sin(ang) * lz] }
+    {   // the roller (D, sheet 1 plan, measured at 400 px/ft): Ø 0.535 ft, 2.0 ft long, its middle 1.40 ft to starboard
+        // at 5.03 ft, its axis 25.5° off the keel in plan (forward end inboard), inside the forward cockpit's coaming. Two
+        // iron cheek plates (the plan's round-ended bars) carry its spindle, tied by a flat bar along their outboard
+        // edge (the plan's double line 0.475 ft outboard of the axis). The stand on the sole, and the roller's top 1 in
+        // over the coaming (so the net runs over it), are chosen: the profile does not show it.
+        const ang = 25.5 * Math.PI / 180, zc = zm(5.03), xc = -1.40 * FT, len = 2.0 * FT, R = 0.535 / 2 * FT, half = len / 2
+        const coamTop = deckTop(zc, openHW(5.03) + 0.5 * IN) + 5 * IN, axisY = coamTop + 1 * IN - R
+        const ax = [Math.sin(ang), 0, Math.cos(ang)], wv = [Math.cos(ang), 0, -Math.sin(ang)], cen = [xc, axisY, zc] // u: forward and inboard; w: across, inboard
+        const at = (u, w, y) => [cen[0] + ax[0] * u + wv[0] * w, y, cen[2] + ax[2] * u + wv[2] * w]
+        const seg = [16, 10, 6][lod], sseg = [8, 6, 4][lod]
+        const place = ([u, r, a]) => at(u, r * Math.sin(a), cen[1] + r * Math.cos(a)) // a lathe along the axis
         const lathe = (prof, n) => { const m = new Mesh(); const id = prof.map(([r, u]) => r < 1e-9 ? [m.v(place([u, 0, 0]))] : Array.from({length: n}, (_, k) => m.v(place([u, r, 2 * Math.PI * k / n]))))
             for (let i = 0; i + 1 < id.length; i++) for (let k = 0; k < n; k++) { const A = id[i], B = id[i + 1], a0 = A[k % A.length], a1 = A[(k + 1) % A.length], b0 = B[k % B.length], b1 = B[(k + 1) % B.length]; const f = [a0, a1, b1, b0].filter((v, j, arr) => arr.indexOf(v) === j); if (f.length >= 3) m.f(...f) }
             return outward(m) }
-        const half = len / 2
-        const RB = (0.012 + 1 * MM) / Math.cos(Math.PI / [8, 6, 4][lod]) / Math.cos(Math.PI / seg) // the bore: clear of the spindle's corners
-        const roller = lathe([[RB, -half], [R * 0.9, -half], [R, -half + 0.02], [R, half - 0.02], [R * 0.9, half], [RB, half]], seg)
-        // close the profile back along the bore (a tube): the lathe above is open, so loft it as a loop
+        const RB = (0.012 + 1 * MM) / Math.cos(Math.PI / sseg) / Math.cos(Math.PI / seg) // the bore: clear of the spindle's corners
+        // the profile closed back along the bore (a tube), lofted as a loop
         importMesh(b, 'net-roller', 'rubber', latheLoop([[RB, -half], [R * 0.9, -half], [R, -half + 0.02], [R, half - 0.02], [R * 0.9, half], [RB, half]], seg, place), {smooth: 40})
-        void roller
-        // its spindle and the cheeks: iron plates at each end (2 mm clear of the roller's ends), their feet on the deck
-        importMesh(b, 'net-roller-spindle', 'steel-dark', lathe([[0, -half - 0.05], [0.012, -half - 0.05], [0.012, half + 0.05], [0, half + 0.05]], [8, 6, 4][lod]), {smooth: 40})
+        b.moves('net-roller', cen, ax, [45, 90, 180, 270]) // it turns on its spindle, about its own oblique axis
+        const SP = half + 2 * MM + 12 * MM + 30 * MM
+        importMesh(b, 'net-roller-spindle', 'steel-dark', lathe([[0, -SP], [0.012, -SP], [0.012, SP], [0, SP]], sseg), {smooth: 40})
+        // the cheeks: 12 mm plates 2 mm clear of the roller's ends, on the sole, up to 0.6 R over the axis;
+        // their outboard feet kept 40 mm inside the sole's edge (the ribs' inside)
+        const wOut = -0.525 * FT, wIn = 0.475 * FT, yT = axisY + 0.6 * R, y0 = SOLE_Y
+        const inside = p => Math.abs(p[0]) <= innerHB(p[2], SOLE_Y) - 1.5 * IN - 40 * MM
         for (const e of [-1, 1]) {
-            const u0 = e * (half + 2 * MM), u1 = e * (half + 2 * MM + 0.012)
-            const corner = (u, z, y) => [cen[0] + ax[0] * u + Math.cos(ang) * z, y, cen[2] + ax[2] * u - Math.sin(ang) * z]
-            const foot = (u, z) => { const p = corner(u, z, 0); return corner(u, z, deckTop(p[2], Math.abs(p[0])) + 2 * MM) } // each foot 2 mm over the deck under it
-            const ring = u => [foot(u, -R * 1.1), foot(u, R * 1.1), corner(u, R * 0.5, axisY + R * 0.6), corner(u, -R * 0.5, axisY + R * 0.6)]
+            const u0 = e * (half + 2 * MM), u1 = e * (half + 2 * MM + 12 * MM)
+            let wb = -0.35 * FT; while (![u0, u1].every(u => inside(at(u, wb, y0)))) wb += 5 * MM
+            const ring = u => [at(u, wb, y0), at(u, 0.35 * FT, y0), at(u, wIn, yT), at(u, wOut, yT)]
             importMesh(b, `net-roller-cheek-${e > 0 ? 'a' : 'b'}`, 'steel-dark', outward(grid([ring(u0), ring(u1)], {closed: true, capStart: true, capEnd: true})), {smooth: 20})
         }
+        // the tie bar: 1.2 x 2 in flat bar between the cheeks' inner faces, at their outboard top corners
+        const uT = half + 2 * MM, ringT = u => [at(u, wOut, yT - 2 * IN), at(u, wOut + 1.2 * IN, yT - 2 * IN), at(u, wOut + 1.2 * IN, yT), at(u, wOut, yT)]
+        importMesh(b, 'net-roller-tie', 'steel-dark', outward(grid([ringT(-uT), ringT(uT)], {closed: true, capStart: true, capEnd: true})), {smooth: 20})
+        b.allowOverlap('net-roller-tie', 'net-roller-cheek-*', 'welded between them'); b.touches('net-roller-tie', 'net-roller-cheek-a', 'welded'); b.touches('net-roller-tie', 'net-roller-cheek-b', 'welded')
         b.allowOverlap('net-roller-spindle', 'net-roller', 'through the roller'); b.touches('net-roller-spindle', 'net-roller', 'clear in the roller\'s bore')
         b.allowOverlap('net-roller-spindle', 'net-roller-cheek-*', 'through the cheeks'); b.allowOverlap('net-roller', 'net-roller-cheek-*', 'boxes only'); b.touches('net-roller', 'net-roller-cheek-*', '2 mm clear')
-        b.allowOverlap('net-roller-cheek-*', 'deck', 'bolted on the side deck'); b.allowOverlap('net-roller*', 'hull', 'boxes only'); b.allowOverlap('net-roller*', 'coaming-*', 'boxes only'); b.allowOverlap('net-roller*', 'sole', 'boxes only')
-        b.allowOverlap('net-roller*', 'deck', 'boxes only'); b.allowOverlap('net-roller*', 'net-roller*', 'boxes only'); b.allowOverlap('net-roller*', 'keel*', 'boxes only'); b.allowOverlap('net-roller*', 'hull-bottom', 'boxes only')
-        for (const n of ['net-roller', 'net-roller-spindle']) { b.touches(n, 'deck', 'clear of the deck'); b.touches(n, 'hull', 'clear') }
-        b.touches('net-roller-cheek-a', 'deck', 'on the deck'); b.touches('net-roller-cheek-b', 'deck', 'on the deck')
+        b.allowOverlap('net-roller-cheek-*', 'sole', 'bolted on the sole'); b.contact('net-roller-cheek-a', 'sole'); b.contact('net-roller-cheek-b', 'sole')
+        for (const o of ['hull', 'hull-bottom', 'coaming-*', 'deck', 'keel*', 'ribs-*', 'clamp', 'sole-bearers']) b.allowOverlap('net-roller*', o, 'boxes only')
+        b.allowOverlap('net-roller*', 'sole', 'boxes only'); b.allowOverlap('net-roller*', 'net-roller*', 'boxes only')
+        for (const n of ['net-roller', 'net-roller-spindle', 'net-roller-tie', 'net-roller-cheek-a', 'net-roller-cheek-b']) for (const o of ['hull', 'coaming-fore-stbd', 'deck', ...(lod < 2 ? ['ribs-stbd', 'clamp'] : [])]) b.touches(n, o, 'clear')
+        for (const n of ['net-roller', 'net-roller-spindle', 'net-roller-tie']) b.touches(n, 'sole', 'clear of the sole')
+        b.touches('net-roller-cheek-a', 'sole', 'on the sole'); b.touches('net-roller-cheek-b', 'sole', 'on the sole')
     }
 
     // ---- the belaying pin (B): an iron socket on the port side deck at 3.3 ft, a wooden pin in it

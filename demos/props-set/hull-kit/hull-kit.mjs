@@ -119,7 +119,7 @@ export function resample(P, n) {
  * the points, split at the feature points named in `breaks` (e.g. ['chine']): each piece is resampled by girth to its
  * count (+1 shared), so a chine stays a crease and a vertex row.
  */
-export function fitSection(ordered, counts, breaks = []) {
+export function fitSection(ordered, counts, breaks = [], {snapAll = false} = {}) {
     const pieces = [[]]
     for (const p of ordered) { pieces.at(-1).push([p.x, p.y]); if (breaks.includes(p.tag)) pieces.push([[p.x, p.y]]) }
     if (pieces.length !== counts.length) throw new Error(`fitSection: ${pieces.length} pieces for ${counts.length} counts`)
@@ -130,11 +130,14 @@ export function fitSection(ordered, counts, breaks = []) {
         // an offset next to a piece's end (a chine's hook just inside it) takes the vertex next to that end, so the chord
         // from the end does not cut across it; elsewhere the girth spacing keeps the chord's sag under a millimetre
         const taken = new Set([0, r.length - 1]), sp = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])
-        const nearEnd = q => [pc[0], pc.at(-1)].some(e => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.0 * sp)
+        // (snapAll: every table point takes its nearest vertex, where the girth spacing's chords would sag more than
+        // the table's tolerance: a big ship's long pieces)
+        const nearEnd = q => snapAll || [pc[0], pc.at(-1)].some(e => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.0 * sp)
         for (const q of pc.slice(1, -1).filter(nearEnd)) {
             let best = -1, bd = Infinity
             for (let k = 1; k < r.length - 1; k++) { if (taken.has(k)) continue; const d = Math.hypot(r[k][0] - q[0], r[k][1] - q[1]); if (d < bd) { bd = d; best = k } }
             if (best > 0 && bd < 0.5 * Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]) * 1.5) { r[best] = [q[0], q[1]]; taken.add(best) }
+            else if (snapAll) throw new Error(`fitSection: a table point (${q[0].toFixed(2)}, ${q[1].toFixed(2)}) has no free vertex near it: more points in its piece`)
         }
         out.push(...(i === 0 ? r : r.slice(1)))
     })
@@ -174,7 +177,7 @@ export function loftRows(cols, per) {
  * half-breadth at that column, or a fixed xEdge), the rim at the sheer, the ends closed flat. Mirror with `side` -1.
  * Returns the mesh, the inner skin, and edgeTop[k]: the highest point of the plank's edge on the keel's side.
  */
-export function halfShell(rows, t, xEdge, side = 1) {
+export function halfShell(rows, t, xEdge, side = 1, outerRows = null) {
     const N = rows.length, K = rows[0].length
     const inner = rows.map(r => r.map(p => [...p]))
     const edgeTop = []
@@ -200,15 +203,50 @@ export function halfShell(rows, t, xEdge, side = 1) {
         for (let i = 0; i < N; i++) if (inner[i][k][0] <= xe + 1e-9) top = Math.max(top, inner[i][k][1])
         edgeTop.push(top)
     }
-    // the loop round the section at each k: outer from the keel to the sheer, inner back down
-    const rings = []
+    // the loop round the section at each k: outer from the keel to the sheer (outerRows: the same skin with seams'
+    // grooves in it, the inner skin from the plain one), inner back down
+    const rings = [], outer = outerRows ?? rows
     for (let k = 0; k < K; k++) {
         const ring = []
-        for (let i = 0; i < N; i++) ring.push(rows[i][k])
+        for (let i = 0; i < outer.length; i++) ring.push(outer[i][k])
         for (let i = N - 1; i >= 0; i--) ring.push(inner[i][k])
         rings.push(ring.map(([x, y, z]) => [side * x, y, z]))
     }
     return {mesh: outward(grid(rings, {closed: true, capStart: true, capEnd: true})), inner, edgeTop}
+}
+
+/**
+ * Carvel seams as grooves in the outer skin: the girth from row iFrom to row iTo lined off in nStr equal strakes at every
+ * column (the boatbuilder's lining-off), each of the nStr - 1 seams a groove w wide and d deep (its walls along the
+ * section's normal). Returns {rows: the outer rows with the grooves' rows put in, frames: [seam][column] {p, t, n} (the
+ * seam's point, the girth direction up the skin and the outward normal, in the section's x, y)}.
+ */
+export function grooveRows(rows, iFrom, iTo, nStr, w, d, kRef = null) {
+    const K = rows[0].length, frames = Array.from({length: nStr - 1}, () => [])
+    const girthOf = k => { const g = [0]; for (let i = iFrom + 1; i <= iTo; i++) g.push(g.at(-1) + Math.hypot(rows[i][k][0] - rows[i - 1][k][0], rows[i][k][1] - rows[i - 1][k][1])); return g }
+    // each seam takes the place of one row, the same row at every column (the one nearest it at column kRef), so the
+    // grooves run along the grid; a neighbouring row nearer the groove than 0.5 mm is slid along the skin clear of it
+    const gR = girthOf(kRef ?? Math.floor(K / 2)), take = []
+    for (let j = 1; j < nStr; j++) { const f = gR.at(-1) * j / nStr; let best = 1; for (let i = 1; i < gR.length - 1; i++) if (Math.abs(gR[i] - f) < Math.abs(gR[best] - f)) best = i; take.push(iFrom + best) }
+    if (new Set(take).size !== take.length) throw new Error('grooveRows: two seams on one row (more rows needed)')
+    const cols = []
+    for (let k = 0; k < K; k++) {
+        const sec = rows.map(r => r[k]), g = girthOf(k)
+        const at = f => { let i = 1; while (i < g.length - 1 && g[i] < f) i++
+            const a = sec[iFrom + i - 1], c = sec[iFrom + i], u = Math.max(0, Math.min(1, (f - g[i - 1]) / ((g[i] - g[i - 1]) || 1))), tx = c[0] - a[0], ty = c[1] - a[1], l = Math.hypot(tx, ty) || 1
+            return {p: [a[0] + tx * u, a[1] + ty * u, a[2] + (c[2] - a[2]) * u], t: [tx / l, ty / l], n: [ty / l, -tx / l]} }
+        const out = sec.map(p => [p])
+        take.forEach((i, j) => { const f = g.at(-1) * (j + 1) / nStr, fr = at(f); frames[j].push(fr)
+            const q = (u, v) => [fr.p[0] + fr.t[0] * u + fr.n[0] * v, fr.p[1] + fr.t[1] * u + fr.n[1] * v, fr.p[2]]
+            out[i] = [q(-w / 2, 0), q(-w / 2, -d), q(w / 2, -d), q(w / 2, 0)]
+            const lo = f - w / 2 - 0.5e-3, hi = f + w / 2 + 0.5e-3
+            if (g[i - 1 - iFrom] > lo) out[i - 1] = [at(lo).p]
+            if (g[i + 1 - iFrom] < hi) out[i + 1] = [at(hi).p]
+        })
+        cols.push(out.flat())
+    }
+    const n = cols[0].length
+    return {rows: Array.from({length: n}, (_, i) => cols.map(c => c[i])), frames}
 }
 
 /** The outer volume of the hull (both sides, capped flat across the sheer and across the keel at the rabbet): a closed mesh */
