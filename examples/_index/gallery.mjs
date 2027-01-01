@@ -1,3 +1,4 @@
+import {showInFrame} from './frame.mjs'
 import {bindRoughness} from './roughness.mjs'
 
 const $ = selector => document.querySelector(selector)
@@ -456,8 +457,7 @@ function route() {
     playground.hidden = !item
     selected = item
     if (!item) {
-        iframe.removeAttribute('srcdoc')
-        iframe.removeAttribute('src')
+        showInFrame(iframe)
         document.title = 'threepipe Examples'
         input.value = new URLSearchParams(location.search).get('q') || ''
         render()
@@ -474,17 +474,7 @@ function route() {
     recent.unshift(slug)
     recent.length = Math.min(recent.length, 24)
     write('tp-examples-recent', JSON.stringify(recent))
-    if (item.custom) {
-        iframe.removeAttribute('src')
-        iframe.srcdoc = read('tp-examples-custom-' + slug) || ''
-    } else {
-        // in place of the last one: a new `src` would be one more step for the back button
-        if (iframe.hasAttribute('src') && !iframe.hasAttribute('srcdoc')) iframe.contentWindow.location.replace(href(item))
-        else {
-            iframe.removeAttribute('srcdoc')
-            iframe.src = href(item)
-        }
-    }
+    showInFrame(iframe, item.custom ? {srcdoc: read('tp-examples-custom-' + slug) || ''} : {src: href(item)})
     openPanes.small = undefined
     showPanes()
     if (rowsOf.size) markSelected()

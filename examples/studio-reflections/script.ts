@@ -19,7 +19,7 @@ async function init() {
     ground.shadowBaker!.maxFrameNumber = 32
     ground.groundReflection = true
     ground.physicalReflections = true
-    ground.material!.color.set(0x4e3424)
+    ground.material!.color!.set(0x4e3424)
     ground.material!.transparent = true
     ground.material!.opacity = 0.96
     ground.material!.metalness = 0.3
