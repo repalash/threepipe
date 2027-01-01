@@ -43,3 +43,16 @@ export function stageHardware() {
     frame.add(tubes)
     return frame
 }
+/**
+ * Compiles the materials of a scene without holding up the page (where the browser can: KHR_parallel_shader_compile). All of them, as
+ * one light more is another shader for everything, and twice: as the screen shows them, and as they are drawn into a picture, for a
+ * reflection or for what is seen through glass.
+ */
+export async function compileBoth(renderer, scene, camera, target) {
+    await renderer.compileAsync(scene, camera)
+    const before = renderer.getRenderTarget()
+    renderer.setRenderTarget(target)
+    const inPicture = renderer.compileAsync(scene, camera)
+    renderer.setRenderTarget(before)
+    await inPicture
+}

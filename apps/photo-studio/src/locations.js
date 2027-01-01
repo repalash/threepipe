@@ -56,6 +56,7 @@ export function stageLibrary(parent, photo) {
     const reflection = {setMirror: {value: plane?.texture}, setMirrorMatrix: {value: new T.Matrix4()}, polish: {value: 0}}
     let active
     return {
+        plane,
         // Ground bounce is drawn once per dirty set view. Keep the floor out of its own reflection.
         reflect(gl, world, eye, look, d, enabled) {
             const id = active?.group.userData.location

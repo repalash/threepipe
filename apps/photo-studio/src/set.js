@@ -4,7 +4,7 @@ import {navigation} from './navigation.js'
 import {finish, swatches} from './materials.js'
 import {stageDressing, cameraDolly, portraitLoft, tether, atelier, bench, macroRail} from './rooms.js'
 import {soundstage, polishedFloor, prepRoom} from './workshop.js'
-import {stageHardware} from './stages.js'
+import {compileBoth, stageHardware} from './stages.js'
 import * as T from 'threepipe'
 import {makeGear} from './gear.js'
 import {isProjector, lightingGLSL, opticsFrame} from './profiles.js'
@@ -982,5 +982,7 @@ export function buildSet(onEdit, select, roomData) {
         $('badges').classList.toggle('show')
         $('labels').classList.toggle('on')
     }
-    return {update, draw, nav}
+    /** Compiles what `update` put in the set, without holding up the page. */
+    const warm = () => compileBoth(gl, world, walk, locations.plane)
+    return {update, draw, nav, warm}
 }

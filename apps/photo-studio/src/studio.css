@@ -671,6 +671,26 @@ dialog p {
     top: auto;
     bottom: 90px;
 }
+#load {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+/* only transform moves, so it goes on turning while the page is busy */
+#load > span {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2px solid #ffffff2e;
+    border-top-color: var(--orange);
+    animation: turn 0.8s linear infinite;
+    will-change: transform;
+}
+@keyframes turn {
+    to {
+        transform: rotate(1turn);
+    }
+}
 #drop {
     position: fixed;
     inset: 10px;

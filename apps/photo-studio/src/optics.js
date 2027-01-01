@@ -3,6 +3,7 @@ import {resolve, fixture, ids} from './sources.js'
 import {readMaterials, surfaceControls, tileShader, swatches} from './materials.js'
 import {causticPass} from './crystal.js'
 import {opticsFrame, mask, lightingGLSL} from './profiles.js'
+import {compileBoth} from './stages.js'
 import * as T from 'threepipe'
 import {environmentFile} from './catalog'
 import {ASSETS} from './assets.js'
@@ -611,6 +612,8 @@ export async function createOptics(canvas) {
         exportMap,
         loadRoom,
         hasRoom: id => !!environments[id],
+        /** Compiles what `setup` put in the scene, without holding up the page. */
+        warm: () => compileBoth(renderer, scene, camera, reflected),
         rawRoom: () => raw,
         roomData: environments.studio.raw,
     }

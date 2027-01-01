@@ -277,15 +277,23 @@ const scenarios = {
     },
     // the studios and the sets with a light of their own: picked from pictures, kept over a reload, animated in a film
     async sets(browser) {
-        const ctx = await context(browser), page = await open(ctx)
+        // wide enough for the panel to stand next to the photo: over it, it closes after a choice
+        const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
         equal(await page.$$eval('#setTiles button', b => b.length), 14, 'four studios and ten sets')
-        await click(page, '[data-set="Light box"]')
-        equal([await room(), await page.evaluate(() => document.body.dataset.mode)], ['Jewelry Lightbox', 'set'], 'the light box for a bottle')
-        await click(page, '#rail [data-panel=set]')
+        // the note and the picture at once, the page not held up, and the view and the panel as they were
+        const pick = async value => {
+            await click(page, `[data-set="${value}"]`)
+            const now = await page.waitForFunction(() => !document.getElementById('load').hidden && document.getElementById('load').innerText, null, {timeout: 3000})
+            assert(/Preparing/.test(await now.jsonValue()), 'the note')
+            await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 40000})
+            equal(await page.evaluate(() => [document.body.dataset.mode, document.getElementById('library').hidden]), ['shot', false], 'the view and the panel')
+        }
+        await pick('Light box')
+        equal(await room(), 'Jewelry Lightbox', 'the light box for a bottle')
         equal(await page.$eval('#setTiles .on span', e => e.textContent), 'Lightbox', 'its picture is marked')
-        await click(page, '#setTiles [data-set="set:blinds"]')
+        await pick('set:blinds')
         equal(await room(), 'Wood blinds set', 'a set')
         await page.evaluate(() => {
             const e = document.querySelector('#quick [data-key=amount]')

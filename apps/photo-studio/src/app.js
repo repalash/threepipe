@@ -31,7 +31,8 @@ const canvas = $('beauty')
  */
 async function start({resume, choice}) {
     icons()
-    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, hasRoom, rawRoom, roomData} = await createOptics(canvas)
+    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, hasRoom, rawRoom, roomData, warm} =
+        await createOptics(canvas)
     const mini = buildSet(editDevice, select, roomData)
     const catalog = await fetch(asset + 'models/catalog.json')
         .then(r => r.json())
@@ -220,6 +221,15 @@ async function start({resume, choice}) {
         camera.updateMatrixWorld()
         return target
     }
+    function updateSet(state = rig, target = placeCamera(cam, ratio)) {
+        mini.update(
+            group,
+            {...state, stage, fov: camera.fov, aspect: camera.aspect, camPos: camera.position.clone(), target},
+            center,
+            d,
+            sel
+        )
+    }
     function draw(width = w, height = h, state = rig, c = cam, rotation = rot, live = true) {
         if (!group || !width || !height) return
         interruptTrace()
@@ -239,14 +249,9 @@ async function start({resume, choice}) {
         if (live) {
             if ($('orbit').clientWidth > 0 && (!moving || performance.now() - rigAt > 32)) {
                 rigAt = performance.now()
-                mini.update(
-                    group,
-                    {...state, stage, fov: camera.fov, aspect: camera.aspect, camPos: camera.position.clone(), target},
-                    center,
-                    d,
-                    sel
-                )
+                updateSet(state, target)
             }
+            warmed.add(setKey())
             $('lens').textContent = Math.round(c.lens) + ' mm'
             $('camMeta').textContent = units(c.dist) + '  ·  ' + Math.round(c.lens) + ' mm'
             dirty = changed = false
@@ -337,11 +342,43 @@ async function start({resume, choice}) {
                 rot += Math.min(60, t - last) * (quick?.active() && cam.goal === 'spin' ? Math.PI / 3000 : 0.00052)
                 dirty = true
             }
-            if (dirty || (refine && !spin && t >= interactiveUntil)) draw()
-            mini.draw()
+            if (dirty && group && !warmed.has(setKey())) prepareSet()
+            if (!preparing) {
+                if (dirty || (refine && !spin && t >= interactiveUntil)) draw()
+                mini.draw()
+            }
         }
         last = t
         requestAnimationFrame(frame)
+    }
+    // The first time a set shows, its materials compile, which takes seconds: in the background, with a note, and the last photo stays
+    const warmed = new Set()
+    let preparing = false
+    const setKey = () => (hasSet() ? 'set:' + rig.lamps[0].source : studioNow())
+    async function prepareSet() {
+        if (preparing) return
+        preparing = true
+        const painted = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+        try {
+            while (!warmed.has(setKey())) {
+                const key = setKey() // another one can be picked meanwhile
+                $('load').querySelector('strong').textContent = 'Preparing ' + $('room').textContent + '…'
+                $('load').hidden = false
+                await painted()
+                placeCamera(cam, ratio)
+                setup(rig, d, center, true, false)
+                updateSet()
+                await Promise.race([Promise.all([warm(), mini.warm()]), new Promise(resolve => setTimeout(resolve, 20000))])
+                warmed.add(key)
+            }
+        } catch (e) {
+            console.error(e) // drawn all the same, with a pause
+            warmed.add(setKey())
+        }
+        preparing = false
+        dirty = true
+        await painted()
+        if (!preparing && !loading) $('load').hidden = true
     }
     function setSpin(on) {
         spin = on
@@ -894,11 +931,12 @@ async function start({resume, choice}) {
         }
         dirty = true
         showSet()
+        // a studio changes nothing in the photo, and a phone shows one of the two
+        if (document.body.classList.contains('handset') && document.body.dataset.mode === 'shot') mode('set')
     }
     function showSet() {
         updateRoom()
         $('setHome').click()
-        if (document.body.dataset.mode === 'shot') mode('set')
     }
     function markStudio() {
         if (which !== 'set') return
@@ -2179,7 +2217,7 @@ async function start({resume, choice}) {
             scheduled = false
             if (!group) return
             if ($('motionEditor')?.open) return
-            if (recording || spin || drag || performance.now() < interactiveUntil || $('dialog').open) {
+            if (recording || preparing || spin || drag || performance.now() < interactiveUntil || $('dialog').open) {
                 setTimeout(renderTiles, 180)
                 return
             }
@@ -2199,6 +2237,11 @@ async function start({resume, choice}) {
                     continue
                 }
                 const light = recipe(i)
+                if (light.lamps[0].source) {
+                    // a set is heavy to draw for its tile: its picture
+                    pic.style.background = `url(${SETS}sources/${light.lamps[0].source}.webp) right center/200% auto no-repeat`
+                    continue
+                }
                 if (!hasRoom(light.room)) {
                     // drawn once its environment is here; asked for once
                     if (!askedRooms.has(light.room)) loadRoom(light.room).then(renderTiles, console.error)
