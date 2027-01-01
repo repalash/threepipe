@@ -1635,6 +1635,12 @@ async function* lists() {
                     links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
+                    // the GLB's bytes, when the list knows them (measured where the file was made)
+                    size: a.size,
+                    // facts of the asset (its own environment, what is known of its licence); `parts: false`: its textures are
+                    // baked for it, no use on their own; `preview`: a picture's URL, the thumbnail until our render
+                    extra: a.metadata, ...(a.parts === false ? {parts: false} : {}),
+                    ...(a.preview ? {sourceThumb: await download(a.preview, path.join(dir, 'preview', path.basename(new URL(a.preview).pathname)))} : {}),
                 }
                 continue
             }
@@ -2383,7 +2389,7 @@ for (const [group, list] of Object.entries(groups)) {
             const thumb = typeof sourceThumb === 'string' ? sourceThumb : sourceThumb && images[0]?.file
             if (thumb) fields.thumb_url = await sourceThumbnail(thumb, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
-            const parts = await partsOf(root, m, thumbs, args.out)
+            const parts = m.parts === false ? [] : await partsOf(root, m, thumbs, args.out)
             rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
                 // the source's own facts of a model (an object: Poly Haven's dimensions); a list's `extra` is its files' paths
                 ...extra && !Array.isArray(extra) ? extra : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,

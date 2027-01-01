@@ -1,37 +1,51 @@
-# A .blend's active scene as a GLB, exported by Blender's own glTF exporter (io_scene_gltf2), for the sample catalog
-# (the blender set: lists/blender-demos.json, lists/preview-objects.json). Run it headless on a Mac or Linux box:
+# A .blend's active scene as a GLB that looks like the scene renders, written by Blender's own glTF exporter
+# (io_scene_gltf2), for the sample catalog (the blender set: lists/blender-demos.json, lists/preview-objects.json).
+# Run it headless on a Mac or Linux box (Cycles bakes on the CPU):
 #
 #   Blender -b <file.blend> --python-exit-code 1 --python scripts/sample-assets/blender-export-glb.py -- \
-#       --out <file.glb> [--report <file.json>] [--no-export]
+#       --out <file.glb> [--report <file.json>] [--world <file.hdr>] [--hair-strands N] [--bake-scale 1|0.5|0.25]
+#       [--lighting COMPAT|SPEC]
+#       [--steps render,meshes,hair,modifiers,lights,materials] [--no-prepare] [--no-export]
 #
-# The export, all lossless:
-#   - glTF Binary, textures embedded. Images keep their encoding when they are PNG or JPEG files (AUTO), unless the
-#     exporter packs channels of several images into one (metallic and roughness); any other image (EXR, HDR, TGA,
-#     TIFF, generated, ...) is written as an 8-bit PNG by the exporter (the report lists them).
-#   - The active scene only (a file can hold several scenes), objects that render only: the camera icon of the object
+# Before the export, in memory (the .blend is never saved), blender_glb_prepare.py turns what the exporter can't write
+# into forms it maps (see its header for each step): the viewport at render settings (modifiers on or off as they
+# render, every particle and child, hair steps), curves and text as meshes, hair strands as ribbon meshes,
+# modifiers applied once per distinct result and shared (the exporter copies the mesh per instance otherwise), area
+# lights as spot lights (and emissive planes where Cycles shows them to the camera), emitters the camera doesn't see
+# as spot lights, every material as a Principled BSDF with its procedural parts baked by Cycles. --world renders the
+# world, which glTF can't hold, to an equirectangular HDR next to the GLB (and <name>-background.hdr when the world
+# shows the camera another background than it lights the scene with).
+#
+# The export:
+#   - glTF Binary, textures embedded. PNG and JPEG files keep their bytes (AUTO), unless the exporter packs channels of
+#     several images into one (metallic and roughness); any other image (EXR, HDR, TGA, TIFF, generated) is written as
+#     an 8-bit PNG by the exporter (the report lists them).
+#   - The active scene in its view layer that renders (a file saved showing another layer opens in that one), objects
+#     that render only: the camera icon of the object
 #     and its collections (use_renderable), and the view layer: the exporter doesn't check it, so objects of collections
 #     excluded from the view layer (an asset shelf, the sources of Geometry Nodes instances) are marked hide_render in
-#     memory before the export (the file is never saved), unless a particle or collection instance uses them (the
-#     exporter drops the instances of a source it doesn't export). The report lists them (outside_view_layer).
-#   - Modifiers applied as the exporter evaluates them: the viewport depsgraph, so a modifier off in the viewport is
-#     not applied and a Subdivision Surface uses its viewport level (the report lists where render differs).
-#     Geometry Nodes instances exported too (export_gn_mesh), when a Geometry Nodes modifier of the scene makes
-#     instances: the exporter's loop for them visits every instance of the scene for every node, so with it on, a scene
-#     of thousands of particle instances and no such modifier takes hours for nothing. Particle, collection and
-#     vertex/face instances are always exported.
-#   - Materials as the exporter maps them (Principled BSDF, Emission, image textures, normal maps, ...): procedural
-#     textures and other shader nodes have no glTF form and are dropped (the report lists them per material).
-#   - Cameras and punctual lights (KHR_lights_punctual, Blender's physically based unit conversion). glTF has no area
-#     lights, no world/environment and no light radius or sun angle: those are lost (the report lists them).
+#     memory before the export, unless a particle or collection instance uses them (the exporter drops the instances of
+#     a source it doesn't export). The report lists them (outside_view_layer).
+#   - Geometry Nodes instances (export_gn_mesh) when a Geometry Nodes modifier of the scene makes instances: the
+#     exporter's loop for them visits every instance of the scene for every node, so with it on, a scene of thousands
+#     of particle instances and no such modifier takes hours for nothing. Particle, collection and vertex/face
+#     instances are always exported.
+#   - Cameras and punctual lights (KHR_lights_punctual) in the exporter's Unitless mode by default (COMPAT: a point
+#     light of P watts is P / 4 pi, a sun its W/m2): the scale three.js and threepipe light with when an emission of
+#     strength S shows as S, as in Blender. The Standard mode (SPEC) multiplies lights by 683 lm/W, for viewers that
+#     work in photometric units.
 #   - The scene as it is at the file's current frame (export_current_frame): by default the exporter moves to frame 0
 #     first, where particles emitted at frame 1 don't exist yet and objects stand in other poses.
 #   - Animations as the exporter's defaults (actions, sampled); no Draco, no meshopt, no quantization, no gltfpack.
+#   - A mesh with UV maps but none active for render gets one in memory (the active, else the first), or the exporter
+#     writes texCoord -1 for its textures (KhronosGroup/glTF-Blender-IO#2816); the report lists them (render_uv_map_set).
+#     A mesh with no UV map at all gets its textures baked onto a new one (blender_glb_prepare.py).
 #   - The scene's active camera is exported like every camera; its name is in the report (glTF has no active camera).
 #
 # The report (--report, JSON): Blender and exporter versions, the file's version, scenes, the active camera, objects by
-# type, lights by type, what the GLB can't hold (area lights, world, hair, volumes, procedural materials, ...), images
-# (packed, external, missing), libraries, text blocks (where some demo files keep their licence), modifiers, the
-# triangles the scene renders in the viewport evaluation, and the export's time and size. --no-export: the report only.
+# type, lights by type, images (packed, external, missing), libraries, text blocks (where some demo files keep their
+# licence), modifiers, the triangles the scene renders, what the preparation did (prepare, prepare_notes), and the
+# export's time and size. --no-export: the report of the file as it is, nothing changed.
 # Blender writes the exporter's own log to stdout.
 import json
 import os
@@ -50,6 +64,10 @@ def arg(name, default=None):
 OUT = arg('--out')
 REPORT = arg('--report')
 EXPORT = '--no-export' not in argv
+PREPARE = '--no-prepare' not in argv
+STEPS = (arg('--steps') or 'render,meshes,modifiers,hair,materials,lights').split(',')
+LIGHTING = arg('--lighting', 'COMPAT')
+WORLD = arg('--world')
 if EXPORT and not OUT:
     raise SystemExit('--out <file.glb> is required (or --no-export)')
 
@@ -256,7 +274,7 @@ def export(out, gn_instances):
         export_current_frame=True,
         export_cameras=True,
         export_lights=True,
-        export_import_convert_lighting_mode='SPEC',
+        export_import_convert_lighting_mode=LIGHTING,
         export_materials='EXPORT',
         export_image_format='AUTO',
         export_draco_mesh_compression_enable=False,
@@ -280,12 +298,55 @@ def outside_view_layer():
             and not o.hide_render and not all(c.hide_render for c in o.users_collection)]
 
 
+def set_render_uv_maps():
+    """Meshes with UV maps but none active for render get one, in memory only (the .blend is not saved): the active
+    UV map, else the first. Without it the exporter writes texCoord -1, an invalid glTF, for their textures
+    (KhronosGroup/glTF-Blender-IO#2816: it reads uv_layers.active_render_index, -1 there, e.g. after a join)."""
+    changed = []
+    for mesh in bpy.data.meshes:
+        if mesh.library or not mesh.uv_layers or mesh.uv_layers.active_render_index >= 0:
+            continue
+        uv = mesh.uv_layers.active or mesh.uv_layers[0]
+        uv.active_render = True
+        changed.append(f'{mesh.name}: {uv.name}')
+        print(f'blender-export-glb: no render UV map on mesh {mesh.name!r}, using {uv.name!r} (in memory)')
+    return changed
+
+
+def use_render_view_layer(scene):
+    """The view layer that renders (a file saved while showing another, like the Barcelona Pavillion's clay layer with
+    a material override and rendering off, opens in that one)."""
+    if bpy.context.view_layer.use:
+        return bpy.context.view_layer.name
+    layer = next((v for v in scene.view_layers if v.use), None)
+    if layer is None:  # no layer renders (the Cube Diorama, an asset file): the open one
+        return bpy.context.view_layer.name
+    for w in bpy.context.window_manager.windows:
+        if w.scene == scene:
+            w.view_layer = layer
+    return bpy.context.view_layer.name
+
+
+VIEW_LAYER = use_render_view_layer(bpy.context.scene)
 r = report()
+r['view_layer'] = VIEW_LAYER
 if EXPORT:
+    r['render_uv_map_set'] = set_render_uv_maps()
     hidden = outside_view_layer()
     for o in hidden:
         o.hide_render = True  # in memory only: the .blend is not saved
     r['outside_view_layer'] = [o.name for o in hidden]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import blender_glb_prepare as prep
+    if WORLD:  # the world, which glTF can't hold, as an HDR next to the GLB
+        r['world_hdr'] = prep.world_hdrs(bpy.context.scene, WORLD)
+    if PREPARE:  # the scene as it renders, in forms the exporter maps (blender_glb_prepare.py)
+        t = time.time()
+        r['prepare'] = prep.prepare(bpy.context.scene, keep=set(r['gn_instancers']), steps=STEPS,
+                                    hair_strands=int(arg('--hair-strands')) if arg('--hair-strands') else None,
+                                    bake_scale=float(arg('--bake-scale', '1')))
+        r['prepare_notes'] = prep.NOTES
+        r['prepare_seconds'] = round(time.time() - t, 1)
     t = time.time()
     export(OUT, bool(r['gn_instancers']))
     r['export_seconds'] = round(time.time() - t, 1)
