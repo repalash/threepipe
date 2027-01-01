@@ -15,6 +15,12 @@ varying vec3 vWorldPositionPrevious;
 
 uniform mat4 modelMatrixPrevious;
 
+uniform mat3 mapCutTransform;
+varying vec2 vMapCutUv;
+#ifndef MAP_CUT_UV
+#define MAP_CUT_UV uv
+#endif
+
 #ifdef USE_INSTANCING
 // the previous frame's instance matrices (VelocityBufferPlugin): 4 texels (columns) per instance, 1024 instances a row
 uniform sampler2D instanceMatrixPrevious;
@@ -29,6 +35,7 @@ mat4 getInstanceMatrixPrevious() {
 void main() {
 
     #include <uv_vertex>
+    vMapCutUv = ( mapCutTransform * vec3( MAP_CUT_UV, 1.0 ) ).xy;
     #include <batching_vertex>
     #include <skinbase_vertex>
 

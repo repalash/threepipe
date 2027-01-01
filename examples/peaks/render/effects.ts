@@ -138,6 +138,9 @@ export class Dust {
         const c = document.createElement('canvas')
         c.width = c.height = 64
         const g = c.getContext('2d')!
+        // an alpha map is read from the green channel: the puff fades on black
+        g.fillStyle = '#000'
+        g.fillRect(0, 0, 64, 64)
         const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31)
         grd.addColorStop(0, 'rgba(255,255,255,0.9)')
         grd.addColorStop(0.5, 'rgba(255,255,255,0.35)')

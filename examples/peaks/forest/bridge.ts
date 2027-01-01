@@ -10,7 +10,7 @@ export const bridgeStage: Biome = {
     ...forest,
     id: 'bridge',
     name: 'The Log Bridge',
-    painted: {url: 'https://files.threepipe.org/a/9f58a38ecde9bfc7/', at: [AT, 0]},
+    painted: {url: 'https://files.threepipe.org/a/30a5bf3cbdcce222/', at: [AT, 0]},
     look: {
         ...forest.look,
         fill: 2.3,

@@ -16,6 +16,8 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `VelocityBufferPlugin` cuts out a material with `alphaTest` by the alpha of its colour `map`, as the render and the GBuffer do (only `alphaMap` was used). The transparent parts of leaves, fences and other glTF `MASK` materials wrote their motion over what is seen through them, so `TemporalAAPlugin` smeared it while the camera moved
+- The motion of a pixel that was above the top edge of the screen in the last frame is 0, as at the other three edges
 - `VelocityBufferPlugin` uploads the instance matrices of an `InstancedMesh` for the next frame only when they changed (`instanceMatrix.version`). It uploaded all of them, to the mesh's full capacity, in every frame
 - `AdvancedGroundPlugin`: the baked shadow of a small model (a ground of up to about 1.5 units) was empty. The near plane of the bake's light (`RandomizedDirectionalLight`) was one unit too far, so it cut the model away
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)

@@ -129,7 +129,7 @@ async function init() {
         zPrepass: getUrlQueryParam('zp') !== '0',
         // a phone gets only the effects of its level: the others hold their buffers even while they are off
         plugins: [GBufferPlugin, SSAAPlugin, TemporalAAPlugin, new VignettePlugin(false), ColorGradePlugin, new DepthOfFieldPlugin(false),
-            ...small ? [] : [new SSAOPlugin(undefined, 1, false), BloomPlugin, SSReflectionPlugin, VelocityBufferPlugin, new SSGIPlugin(HalfFloatType, gi, giMode !== 'off')]],
+            ...small ? [] : [new SSAOPlugin(undefined, 1, false), BloomPlugin, SSReflectionPlugin, new VelocityBufferPlugin(HalfFloatType), new SSGIPlugin(HalfFloatType, gi, giMode !== 'off')]],
     })
     // A camera study is driven by film.advance from its first frame. A hard cut has no temporal history.
     const study = getUrlQueryParam('groveStudy') === '1'
@@ -429,7 +429,8 @@ async function init() {
             if (run.respawnDue) respawn()
         } else sim.events.length = 0
         dirt.update(sim, dt, landed)
-        dust.update(sim, dt, world.soft ? 0 : landed, !world.soft)
+        const dry = !world.soft && !(world.ground instanceof PaintedStage)
+        dust.update(sim, dt, dry ? landed : 0, dry)
         {
             const v = sim.vehicle, c = v.chassis
             let wet = 0

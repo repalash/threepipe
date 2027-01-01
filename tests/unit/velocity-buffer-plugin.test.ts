@@ -107,3 +107,29 @@ test('the TAA clamp is compiled out only while it is off (the history kept as re
     pass.clamp = true
     expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
 })
+
+test('a material with alphaTest is cut by the alpha of its colour map, an opaque one is not', () => {
+    const plugin = new VelocityBufferPlugin()
+    const m = plugin.material as any, u = m.extraUniformsToUpload
+    const map = new tp.Texture()
+    map.repeat.set(2, 3)
+    m._setMapCut(new tp.UnlitMaterial({map, alphaTest: 0.4, opacity: 0.8}))
+    expect(u.mapCut.value).toBe(map)
+    expect(u.mapCutTest.value).toBeCloseTo(0.5) // the alpha of the render is the map's times the opacity
+    expect(u.mapCutTransform.value.elements[0]).toBe(2)
+    const version = m.version
+    // the alpha of a map without alphaTest is not a cut-out, and a plain material after a cut one is whole again
+    for (const mat of [new tp.UnlitMaterial({map}), new tp.UnlitMaterial({alphaTest: 0.4}), undefined]) {
+        m._setMapCut(mat)
+        expect(u.mapCut.value).toBeNull()
+        expect(u.mapCutTest.value).toBe(0)
+    }
+    expect(m.version).toBe(version) // no new shader from object to object
+    // a texture on the second UV set
+    const map1 = new tp.Texture()
+    map1.channel = 1
+    m._setMapCut(new tp.UnlitMaterial({map: map1, alphaTest: 0.4}))
+    expect([m.defines.MAP_CUT_UV, m.defines.USE_UV1]).toEqual(['uv1', 1])
+    m._setMapCut(new tp.UnlitMaterial({map, alphaTest: 0.4}))
+    expect([m.defines.MAP_CUT_UV, m.defines.USE_UV1]).toEqual([undefined, undefined])
+})

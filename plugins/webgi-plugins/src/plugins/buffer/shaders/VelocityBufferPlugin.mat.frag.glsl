@@ -6,6 +6,11 @@ uniform float alphaTest;
 #endif
 #include <uv_pars_fragment>
 
+// the alpha of the colour map, cut by the material's alphaTest (0: not cut)
+uniform sampler2D mapCut;
+uniform float mapCutTest;
+varying vec2 vMapCutUv;
+
 varying vec3 vWorldPosition;
 varying vec3 vWorldPositionPrevious;
 uniform mat4 currentProjectionViewMatrix;
@@ -26,7 +31,7 @@ vec2 computeScreenSpaceVelocity2() {
     vec2 currentPositionNDC = currentPositionClip.xy / currentPositionClip.w;
     vec2 prevPositionNDC = prevPositionClip.xy / prevPositionClip.w;
 
-    if(prevPositionNDC.x >= 1.0 || prevPositionNDC.x <= -1.0 || prevPositionNDC.x >= 1.0 || prevPositionNDC.y <= -1.0) {
+    if(prevPositionNDC.x >= 1.0 || prevPositionNDC.x <= -1.0 || prevPositionNDC.y >= 1.0 || prevPositionNDC.y <= -1.0) {
         return vec2(0.0);
     }
     return 0.5 * (currentPositionNDC - prevPositionNDC);
@@ -34,6 +39,8 @@ vec2 computeScreenSpaceVelocity2() {
 
 void main() {
     // alpha test like the GBuffer material, so cut-out texels do not write the mesh's motion
+    float cutAlpha = mapCutTest > 0.0 ? texture2D( mapCut, vMapCutUv ).a : 1.0;
+    if ( cutAlpha < mapCutTest ) discard;
     #ifdef USE_ALPHAMAP
     float alphaMapValue =
     #ifdef ALPHA_I_RGBA_PACKING
@@ -41,7 +48,7 @@ void main() {
     #else
     texture2D( alphaMap, vAlphaMapUv ).g;
     #endif
-    if ( alphaMapValue < alphaTest ) discard;
+    if ( cutAlpha * alphaMapValue < alphaTest ) discard;
     #endif
 
     vec2 velocity = clamp(computeScreenSpaceVelocity2(), -1.0, 1.0);

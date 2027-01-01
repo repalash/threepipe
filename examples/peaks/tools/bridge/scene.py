@@ -35,7 +35,7 @@ land0 = land
 def land(x, y):
     """The land, kept under the line from the lens to the road, so the near bank never hides the wheels."""
     x, y = np.asarray(x,float), np.asarray(y,float); z = land0(x,y); h = land0(x,np.zeros_like(x)); u = np.maximum(-y,0)
-    return np.where(y<-.7, np.minimum(z, h+(7.65-h)*u/37.2-.12-.45*ss(.7,2.6,u)), z)
+    return np.where(y<-.55, np.minimum(z, h+(7.65-h)*u/37.2-.5*ss(.55,1.3,u)-.3*ss(1.3,4,u)), z)
 def nland(x, y, e=.12):
     n = np.stack([land(x-e,y)-land(x+e,y), land(x,y-e)-land(x,y+e), np.full(np.shape(x),2*e)],-1); return n/np.linalg.norm(n,axis=-1,keepdims=True)
 
@@ -96,16 +96,16 @@ class M:
             if hasattr(v, 'links'): s.link(v, i)
             else: i.default_value = (*v, 1) if isinstance(v, tuple) else v
         return s.m
-MOSS_A, MOSS_B = (.055,.085,.012), (.16,.2,.035)
+MOSS_A, MOSS_B = (.036,.052,.009), (.1,.12,.022)
 def moss_col(m): return m.mix(m.noise(2.2,5), MOSS_A, MOSS_B)
 
 def ground():
     m = M('ground'); up = m.up()
     wet = m.node('ShaderNodeAttribute', attribute_name='wet').outputs[2]
     patch = m.step(.42,.6,m.noise(.22,5)); litter = m.mix(patch, m.tint(m.tex('forest_leaves_04','diff',7),(.62,.52,.42)), m.tint(m.tex('brown_mud_leaves_01','diff',7),(.75,.62,.5)))
-    mud = m.tint(m.tex('mud_forest','diff',6),(.62,.5,.4)); steep = m.math('SUBTRACT',1,m.step(.62,.86,up))
+    mud = m.tint(m.tex('mud_forest','diff',6),(.5,.38,.25)); steep = m.math('SUBTRACT',1,m.step(.62,.86,up))
     c = m.mix(steep, litter, mud); mossw = m.math('MULTIPLY', m.step(.44,.56,m.math('ADD',m.noise(.35,5),m.math('MULTIPLY',up,.12))), m.step(.25,.6,up))
-    mossw = m.math('MULTIPLY', mossw, m.math('SUBTRACT',1,wet)); c = m.mix(mossw, c, moss_col(m)); c = m.mix(m.math('MULTIPLY',wet,.9), c, m.tint(m.tex('river_small_rocks','diff',5),(.3,.27,.2)))
+    mossw = m.math('MULTIPLY', mossw, m.math('SUBTRACT',1,wet)); c = m.mix(mossw, c, moss_col(m)); c = m.mix(m.math('MULTIPLY',wet,.9), c, m.tint(m.tex('river_small_rocks','diff',5),(.22,.19,.11)))
     h = m.mix(steep, m.tex('forest_leaves_04','disp',7), m.tex('mud_forest','disp',6)); m.bump(m.val(h),.22,.9)
     return m.set(c, m.mixf(wet, m.mixf(mossw,.62,.95), .16))
 def bark(name, id, size, k, tint, moss, uv=True, wet=.55):
@@ -214,8 +214,8 @@ mesh('land', np.stack([gx,gy,gz],-1).reshape(-1,3), grid(len(X),len(Y)), ground(
 
 # ---------------------------------------------------------------- the log, the old tree and its roots
 LOG = [(-18,.2,4.0),(-15.5,.2,4.05),(-12.5,0,3.55),(-10,0,2.95),(-7,0,2.35),(-4,0,1.72),(-1,0,1.18),(1.9,0,.86),(4.4,0,1.16),(6.8,0,2.5),(9.2,0,4.35),(11.2,.1,5.9),(13.4,.2,7.1),(16,.3,7.95),(19.5,.4,8.45),(24,.5,8.6),(28,.5,8.3)]   # its axis
-barkLog = bark('bark log','bark_willow_02',2.1,.34,(.95,.68,.5),.16,wet=.38)
-barkOld = bark('bark old','bark_willow',2.6,.34,(.8,.66,.52),.36,wet=.6); barkRoot = bark('bark root','bark_brown_02',1.8,.09,(.85,.66,.5),.3,wet=.4); barkFar = bark('bark far','tree_bark_03',3.2,.14,(.5,.44,.37),.42)
+barkLog = bark('bark log','bark_willow_02',1.7,.42,(.74,.55,.38),.2,wet=.42)
+barkOld = bark('bark old','bark_willow',2.6,.34,(.8,.66,.52),.36,wet=.6); barkRoot = bark('bark root','bark_brown_02',1.8,.12,(.55,.42,.3),.3,wet=.42); barkFar = bark('bark far','tree_bark_03',3.2,.14,(.5,.44,.37),.42)
 log, LC = tube('log', LOG, lambda t: .98-.1*t, barkLog, step=.026, lump=.1, tile=2.1)
 for i, (t, a, l) in enumerate(((.33,2.4,.7),(.47,-.6,.45),(.62,2.0,.9),(.55,3.4,.4))):   # stubs of branches
     c = LC[int(t*len(LC))]; d = np.array([.25,math.sin(a),math.cos(a)]); tube(f'stub{i}', [c+d*.7,c+d*(1+l*.5),c+d*(1+l)+[.12,0,0]], lambda u: .2*(1-.45*u), barkLog, step=.03, lump=.2, seed=i)
@@ -241,6 +241,7 @@ for i in range(6): root(rs.uniform(-17,-9),rs.uniform(-3.5,0),-1.4+rs.normal()*.
 
 # ---------------------------------------------------------------- trees behind, with their crowns
 trunks = [(4.6,21,1.35,(.17,.02),1),(-9,17,.95,(.03,0),0),(-15,23,1.1,(-.03,0),0),(-1.5,27,1.0,(.12,.0),0),(12,26,1.05,(-.05,0),0),(20,19,1.2,(.05,0),0),(-22,20,1.2,(.02,0),0),(9,36,1.25,(.07,0),0),(-7,38,1.3,(.06,0),0),(17,40,1.3,(-.06,0),0),(27,31,1.4,(0,0),0),(-30,26,1.2,(.05,0),0),(-38,34,1.3,(-.03,0),0),(35,22,1.25,(.04,0),0),(43,33,1.3,(-.04,0),0)]
+for _ in range(26): trunks.append((rs.uniform(-60,64), rs.uniform(24,42), rs.uniform(.38,.8), (rs.normal()*.08,rs.normal()*.03), 0))
 for _ in range(64): trunks.append((rs.uniform(-84,88), rs.uniform(42,88), rs.uniform(.7,1.5), (rs.normal()*.06,0), 0))
 for i, (x,y,r,(lx,ly),hero) in enumerate(trunks):
     z = float(land(x,y))-.4; H = 38; b = rs.normal(size=2)*.9
@@ -255,7 +256,7 @@ def no_trunk(objs):
     return objs
 canopy = no_trunk(leafy(append('tree_small_02', lambda n: n=='tree_small_02_LOD1'), (.9,1,.6), .55))
 p = []; 
-for _ in range(520):
+for _ in range(300):
     y = rs.uniform(15,80); vis = 33*(37+y)/37; p.append((rs.uniform(-.95,1.)*vis, y, float(land(0,y))*0+rs.uniform(-3,15)+.16*y, rs.uniform(2.2,4.0)))
 for x,y,z,s in ((-13,9,5.5,1.9),(-18,11,4,2.3),(-8,14,7.5,2.1),(-21,7,6,2.2),(23,10,7,2.2),(-3,16,9,2.)): p.append((x,y,z,s))
 p = np.array(p); scatter('canopy', canopy, p[:,:3], np.tile([0,0,1.],(len(p),1))+rs.normal(size=(len(p),3))*.25, p[:,3])
@@ -351,8 +352,9 @@ nt.links.new(tc.outputs['Generated'],mp.inputs[0]); nt.links.new(mp.outputs[0],e
 def area(name, loc, to, size, power, col):
     l = bpy.data.lights.new(name,'AREA'); l.size = size; l.energy = power; l.color = col; o = bpy.data.objects.new(name,l); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = (Vector(to)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); return o
 sun = bpy.data.lights.new('sun','SUN'); sun.energy = 13; sun.angle = .06; sun.color = (1,.86,.62); so = bpy.data.objects.new('sun',sun); sc.collection.objects.link(so); so.rotation_euler = (-Vector((.5,.62,.6))).to_track_quat('-Z','Y').to_euler()
-area('rim',(30,20,24),(1,1,3),7,42000,(1,.82,.5))
-area('sky',(0,-6,34),(0,2,0),64,40000,(.97,1,.92))
+area('rim',(30,24,24),(1,1,3),7,80000,(1,.84,.52))
+area('glade',(26,58,30),(4,20,6),16,160000,(1,.88,.6))
+area('sky',(0,-6,34),(0,2,0),64,32000,(1,.98,.86))
 cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam',cam); sc.collection.objects.link(co); sc.camera = co
 d = 37.2; co.location = (0,-d,3.75+d*math.tan(.1)); co.rotation_euler = (math.pi/2-.1,0,0); cam.sensor_fit = 'HORIZONTAL'; cam.angle = 2*math.atan(33/2/d); cam.clip_end = 400
 cam.dof.use_dof = True; cam.dof.focus_distance = d; cam.dof.aperture_fstop = .13
