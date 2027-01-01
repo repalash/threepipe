@@ -159,6 +159,7 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
         if (late.length) return c.json({message: `changed by somebody else since you read it: ${late.join(', ')}. Read it again`, nodes: late}, 409)
 
         const at = Date.now(), date = new Date(at).toISOString()
+        let moved = false // what is in what changes
         const events: unknown[] = [], nodes: unknown[] = [], lines: unknown[] = [], gone: string[] = [], out: Data[] = []
         for (const x of changes) {
             const old: Data = {...now.get(x.id)}
@@ -167,6 +168,7 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
             if (x.remove) {
                 if (!now.has(x.id)) throw new HTTPException(404, {message: `no node ${x.id}`})
                 if (x.id === p.slug) throw bad('the project itself is not taken out like a node')
+                moved = true
                 gone.push(x.id)
                 up.delete(x.id)
                 events.push({n: x.id, r: rev, d: {type: 'removed', by, ...more, node: old}})
@@ -180,6 +182,7 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
             const not = wrong(x.id, d)
             if (not) throw bad(not)
             stamp(old, d, by, date, x.whole)
+            moved ||= fields.includes('in')
             up.set(x.id, x.id === p.slug ? null : d.in as string ?? null)
             events.push({n: x.id, r: rev, d: {type: now.has(x.id) ? 'changed' : 'added', by, fields, ...!wasThere && d.now ? {version: d.now} : {}, ...more, node: d}})
             nodes.push({n: x.id, r: rev, d})
@@ -207,20 +210,26 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
                 ...packs(lines).map(j => db.prepare(`INSERT INTO graph_links (id, project_id, node, type, target)
                     SELECT lower(hex(randomblob(16))), ?1, value ->> 'n', value ->> 't', value ->> 'to' FROM json_each(?2)`).bind(p.id, j)),
                 ...gone.length ? [db.prepare('DELETE FROM graph_nodes WHERE project_id = ? AND node IN (SELECT value FROM json_each(?))').bind(p.id, JSON.stringify(gone))] : [],
+                // last: others moved nodes meanwhile, and the two together leave one that no longer leads to the project (in a loop, or in one that
+                // was taken out) → the row without an ID fails, and nothing of the batch stays
+                ...moved ? [db.prepare(`WITH RECURSIVE tree (at) AS (SELECT ?2 || '/' || ?2 UNION
+                        SELECT ?2 || '/' || l.node FROM tree JOIN graph_links l ON l.target = tree.at AND l.type = 'in' AND l.project_id = ?1)
+                    INSERT INTO graph_nodes (id, project_id, node, rev, data) SELECT NULL, ?1, '', 0, '{}'
+                    WHERE (SELECT COUNT(*) FROM tree) <> (SELECT COUNT(*) FROM graph_nodes WHERE project_id = ?1)`).bind(p.id, p.slug)] : [],
             ])
             return c.json({at, nodes: out})
         } catch (e) {
-            if (!/UNIQUE/.test(String(e))) throw e
+            if (!/UNIQUE|NOT NULL constraint failed: graph_nodes\.id/.test(String(e))) throw e // else: look at it again as it is now
             await new Promise(r => setTimeout(r, 20 + Math.random() * 80 * (go + 1)))
         }
     }
     throw new HTTPException(503, {message: 'others keep changing the same node: try again'})
 }
 
-/** The workflow for a node: the one it names, else the one for its kind */
-async function wayOf(c: Context<CloudEnv>, d: Data) {
-    const {results} = await c.env.PRIMARY_DB.prepare(`SELECT n.node, n.data FROM graph_nodes n JOIN projects p ON p.id = n.project_id AND p.graph IS NOT NULL
-            WHERE p.slug = ? AND n.data ->> '$.kind' = 'way'`).bind(WORKFLOWS).all<Row>()
+/** The workflow for a node, if the user may see the workflows: the one it names, else the one for its kind */
+async function wayOf(c: Context<CloudEnv>, user: CloudUser | undefined, d: Data) {
+    const {results} = await c.env.PRIMARY_DB.prepare(`SELECT n.node, n.data FROM graph_nodes n JOIN projects p ON p.id = n.project_id
+            WHERE p.slug = ?3 AND ${VISIBLE} AND n.data ->> '$.kind' = 'way'`).bind(user?.id ?? null, user && isStaff(user) ? 1 : 0, WORKFLOWS).all<Row>()
     const ways = results.map(r => ({id: r.node, ...JSON.parse(r.data) as Data}))
     return ways.find(w => d.way ? w.id === d.way : list((w as Data).for).includes(d.kind)) as Data & {id: string} | undefined
 }
@@ -282,7 +291,7 @@ async function event(c: Context<CloudEnv>) {
             const node = await db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node = ?').bind(p.id, id).first<Row>()
             if (!node) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
             // whoever works anywhere may add a lesson, without being in the project of the workflows: it is for all
-            const way = await wayOf(c, JSON.parse(node.data)), home = way && await db.prepare('SELECT id, slug FROM projects WHERE slug = ?').bind(WORKFLOWS).first<{id: string, slug: string}>()
+            const way = await wayOf(c, p.user, JSON.parse(node.data)), home = way && await db.prepare('SELECT id, slug FROM projects WHERE slug = ?').bind(WORKFLOWS).first<{id: string, slug: string}>()
             if (!way || !home) throw new HTTPException(404, {message: 'there is no workflow for this kind of node yet'})
             return save(c, home, by, [way.id], now => [{id: way.id, set: {learned: [...list(now.get(way.id)?.learned), {says, from: `${p.slug}/${id}`}]}}])
         }
@@ -329,7 +338,8 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
         if (type !== 'game' && type !== 'app') throw bad('type is game or app')
         if (graph !== 'public' && graph !== 'private') throw bad('graph is public or private')
         if (!text(b.name) || !text(b.says)) throw bad('needs a name, and says: one sentence, what it is')
-        if (!ID.test(b.slug ?? '') || BRANCHES[type].some(x => x.id === b.slug)) throw bad('slug: small letters, digits and dashes, and no name of a branch')
+        // `links` is a route (below)
+        if (!ID.test(b.slug ?? '') || b.slug === 'links' || BRANCHES[type].some(x => x.id === b.slug)) throw bad('slug: small letters, digits and dashes; not links, and no name of a branch')
         const made = await createProject(c, user, b, graph)
         try {
             const nodes = [{id: made.slug, set: {kind: type, name: made.name, says: text(b.says)}}, ...BRANCHES[type].map(({id, ...set}) => ({id, set: {...set, in: made.slug}}))]
@@ -418,7 +428,7 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
             db.prepare('SELECT node FROM graph_links WHERE target = ? AND type = \'uses\' AND project_id = ? ORDER BY node').bind(`${p.slug}/${id}`, p.id),
         ])
         if (!nodes.results.length) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
-        const node = nodeOf(nodes.results[0]), way = await wayOf(c, node)
+        const node = nodeOf(nodes.results[0]), way = await wayOf(c, p.user, node)
         return c.json({node, versions: versions.results.map(eventOf).map(e => ({...(e as Data).version as Data, by: ((e as Data).version as Data).by ?? (e as Data).by, at: e.at})),
             history: history.results.map(eventOf), used_in: used.results.map(r => r.node), way: way ?? null}, 200, fresh)
     })

@@ -48,6 +48,7 @@ await test('an agent starts a game: eight branches, and it says who did', async(
     assert.deepEqual(d.nodes[0].changed.by, {user: ann.name, agent: 'Codex', as: 'Codex, test'})
     is(await call(codex.key, 'POST', '/factory', {slug: G, name: 'x', says: 'x'}), 409)
     is(await call(codex.key, 'POST', '/factory', {slug: 'idea', name: 'x', says: 'x'}), 400)
+    is(await call(codex.key, 'POST', '/factory', {slug: 'links', name: 'x', says: 'x'}), 400)
     is(await call('', 'POST', '/factory', {slug: G + 'x', name: 'x', says: 'x'}), 401)
 })
 await test('roles: a visitor and a stranger only look, a reader too, a member works, and nobody else adds people', async() => {
@@ -130,6 +131,16 @@ await test('anything can be undone: an old state of a node, and one that was tak
     assert.equal((await get('', 'log')).node.notes[0].by.user, ann.name)
     is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'world', rev: 11, remove: true}]}), 400) // others are in it
 })
+await test('nodes that move at once never end up inside each other, and none is left without the one it is in', async() => {
+    const set = (id, x) => ({id, rev: 0, set: {kind: 'group', name: id, says: 'x', in: 'play', ...x}}), put = (k, nodes) => call(k, 'PUT', P + '/nodes', {nodes}), pairs = Array.from({length: 12}, (_, i) => i)
+    is(await put(annPage, pairs.flatMap(i => [set('a' + i), set('b' + i), set('c' + i)])), 200)
+    const r = await Promise.all(pairs.flatMap(i => [put(codex.key, [{id: 'a' + i, rev: 1, set: {in: 'b' + i}}]), put(bens.key, [{id: 'b' + i, rev: 1, set: {in: 'a' + i}}]),
+        put(claude.key, [{id: 'c' + i, rev: 1, remove: true}]), put(benPage, [set('d' + i, {in: 'c' + i})])]))
+    const {nodes} = is(await call('', 'GET', P), 200), at = new Map(nodes.map(n => [n.id, n]))
+    for (const n of nodes) { let x = n, steps = 0; while (x && x.id !== G && steps++ < 20) x = at.get(x.in); assert.equal(x?.id, G, `${n.id} does not lead to the project`) }
+    for (const i of pairs) assert.deepEqual([r.slice(i * 4, i * 4 + 2), r.slice(i * 4 + 2, i * 4 + 4)].map(l => l.filter(x => x.status === 200).length), [1, 1])
+    is(await ev(annPage, 'play', {type: 'note', says: 'Still works.'}), 200)
+})
 await test('fields nobody knows are kept; what is not a graph is refused', async() => {
     const put = nodes => call(annPage, 'PUT', P + '/nodes', {nodes})
     is(await put([{id: 'moon', rev: 0, set: {kind: 'galaxy', name: 'Moon', says: 'Far.', in: 'world', tides: {high: 2}}}]), 200)
@@ -189,6 +200,11 @@ await test('a lesson goes to the workflow of the node, from any project', async(
     const {way} = await get('', 'log'), l = way.learned.at(-1)
     assert.deepEqual([l.says, l.from, l.by.user], ['Strips, not a tube ' + R, G + '/log', ben.name])
     is(await ev(bens.key, 'hero', {type: 'lesson', says: 'x'}), 404) // no workflow for a branch
+    if (!mine) return
+    is(await call(annPage, 'PATCH', '/factory/workflows', {graph: 'private'}), 200)
+    assert.deepEqual([(await get('', 'log')).way, (await get(eve.key, 'log')).way, (await get(annPage, 'log')).way.id], [null, null, 'model'])
+    is(await ev(bens.key, 'log', {type: 'lesson', says: 'x'}), 404)
+    is(await call(annPage, 'PATCH', '/factory/workflows', {graph: 'public'}), 200)
 })
 await test('pictures: from a member, at an address nobody can guess', async() => {
     const r = is(await call(benPage, 'POST', P + '/files', PNG, {'content-type': 'image/png'}), 201)
