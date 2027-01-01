@@ -17,7 +17,7 @@ def pack(s):
     y = s['y']+(s['near']+d*(s['far']-s['near']))                                                               # metres from the road
     X = np.linspace(s['x0'],s['x1'],s['w'])[None]; V = np.linspace(s['v1'],s['v0'],s['h'])[:,None]
     m = 1-np.exp(-np.maximum(y-6,0)*.0125); g = np.exp(-(((X-17)/22)**2+((V-16)/13)**2))*np.clip(y/40,0,1)
-    rgb = rgb*(1-m[...,None])+(np.array([.24,.30,.17])+g[...,None]*np.array([.95,.82,.46]))*m[...,None]
+    rgb = rgb*(1-m[...,None])+(np.array([.12,.144,.092])+g[...,None]*np.array([.3,.28,.21]))*m[...,None]
     if s['name']=='f':                                       # out of the lens's focus: soft already in the picture
         b = .13*s['w']/(s['x1']-s['x0']); al = solid.astype(np.float32); ab = G(al,b); rgb = np.stack([G(rgb[...,i]*al,b) for i in range(3)],-1)/np.maximum(ab,1e-3)[...,None]; a = ab
     img = np.clip(enc(np.clip(rgb/RANGE,0,1)),0,1); Image.fromarray((np.dstack([img,a])*255+.5).astype(np.uint8)).save(f"{out}/{s['name']}.webp",quality=86,method=4,exact=True)
