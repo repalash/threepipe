@@ -1,3 +1,4 @@
+import {stepRecess} from '../forest/fit.js'
 import {Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, CircleGeometry, Euler, mergeGeometries, SRGBColorSpace, IObject3D, InstancedMesh, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, ThreeViewer, Vector3} from 'threepipe'
 import {pickTier} from './quality.js'
 import {loadTerrainLayers, terrainMaterial} from '../kit/terrain.js'
@@ -55,6 +56,7 @@ export class GroundBand {
     private readonly _n: Noise2
     private _templates = new Map<string, IObject3D[]>()
     building = false
+    stepCentres: number[] = []
     readonly waters: Waters
 
     constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly biome: Biome, readonly density = 1,
@@ -194,7 +196,7 @@ export class GroundBand {
             // two ruts where the wheels run (the car's track is +-0.78 m)
             const rut = -0.05 * Math.exp(-(((az - 0.78) / 0.22) ** 2))
             const crown = -0.05 * smoothstep(g.road - 0.3, g.road + 0.4, az)
-            return rut + crown
+            return rut + crown - (this.stepCentres.length ? stepRecess(this.stepCentres, x, z) : 0)
         }
         const d = z - g.road - 0.4
         return -0.05 - 0.07 * d + 0.05 * this._n.fbm(x * 0.5, z * 0.5 + 3, 2) + this._relief(x, z)
@@ -561,7 +563,7 @@ export class GroundBand {
                 if (!s.lip && !s.front && z > this.lipZ(x) - 0.15) continue
                 if (s.avoid && feats.some(f => s.avoid!.includes(f.kind) && x >= f.x0 - 3 && x <= f.x1 + 3)) continue
                 const wet = this.waters.any ? this.wetAt(x, z) : -99
-                if (s.water ? wet < s.water[0] || wet > s.water[1] : wet > -0.06) continue
+                if (s.water ? wet < s.water[0] || wet > s.water[1] || !this.waters.valley(x + this._warp(x, z), 3) : wet > -0.06) continue
                 if (s.density && rand() > s.density(x, z)) continue
                 if (this.padAt(x, z) > rand() * 0.9 + 0.1) continue
                 const sc = s.scale[0] + (s.scale[1] - s.scale[0]) * rand()
@@ -653,7 +655,8 @@ export class GroundBand {
      * screen. What casts a shadow is kept as far as its shadow reaches into the view (ScatterSpec.reach).
      */
     cull(x: number, w: number, d: number) {
-        if (Math.abs(x - this._seen.x) < 1.2 && Math.abs(w - this._seen.w) < 1) return
+        // (a margin of 3 m each side, so that it runs every 2.5 m of track)
+        if (Math.abs(x - this._seen.x) < 2.5 && Math.abs(w - this._seen.w) < 1.5) return
         this._seen.x = x
         this._seen.w = w
         for (const [key, pool] of this._pools) {
@@ -665,7 +668,7 @@ export class GroundBand {
                 const list = c.placements.get(key)
                 if (!list || (ci + 1) * CHUNK < x - 2.2 * w - size || ci * CHUNK > x + 2.2 * w + size + reach) continue
                 for (const M of list) {
-                    const e = M.elements, half = w / 2 * Math.max(0.15, 1 - e[14] / d) + size
+                    const e = M.elements, half = w / 2 * Math.max(0.15, 1 - e[14] / d) + size + 1.5
                     // the sun stands ahead (+x) and behind the track: shadows fall toward -x
                     if (e[12] < x - half || e[12] > x + half + reach || n >= cap) continue
                     for (const {im, local} of pool.meshes) im.setMatrixAt(n, this._m.multiplyMatrices(M, local))

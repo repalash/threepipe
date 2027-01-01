@@ -124,6 +124,7 @@ export async function plantForest(viewer: ThreeViewer, ground: GroundBand, mode:
     })())
     if (steps.length === 3) jobs.push(make(['log-steps', 0, 0]).then(o => {
         if (!o) return
+        ground.stepCentres = steps.map(r => r.x)
         replaced.add('step')
         add(steps[1].x, 10, o)
     }))
@@ -141,6 +142,7 @@ export async function plantForest(viewer: ThreeViewer, ground: GroundBand, mode:
             const house = new Object3D()
             for (const o of parts) if (o) house.add(o)
             const glow = new PointLight2('#ff973c', 15, 7, 1.6)
+            glow.userData.always = true
             glow.castShadow = false
             glow.position.set(x + 1.65, ground.groundAt(x + 1.65, z) + 2.3, z + 0.85)
             house.add(glow)

@@ -214,12 +214,13 @@ async function home(viewer: ThreeViewer, groundAt: (x: number, z: number) => num
     const step = new Mesh(slab, sm)
     step.position.set(0, -0.03, 0.62)
     o.add(step)
-    for (const [x, y, z, k] of [[1.35, 1.35, 0.9, 16], [0, 1.9, 0.9, 5]]) {
-        const l = new PointLight2('#ff9440', k, 9, 1.6)
-        l.castShadow = false
-        l.position.set(x, y, z)
-        o.add(l)
-    }
+    // the window's light on the bark, the step and the truck (Trail takes it out of the model: a light that comes and
+    // goes with what is in view would make every material compile again)
+    const l = new PointLight2('#ff9440', 20, 9, 1.6)
+    l.castShadow = false
+    l.position.set(0.95, 1.5, 0.95)
+    l.userData.always = true
+    o.add(l)
     o.traverse((c: any) => { if (c.isMesh) c.castShadow = c.receiveShadow = true })
     return o
 }

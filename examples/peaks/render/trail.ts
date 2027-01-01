@@ -13,6 +13,7 @@ const n = new Noise2(47)
 export class Trail {
     private _parts: {x: number, reach: number, o: Object3D}[] = []
     private _wind: ((t: number) => void)[] = []
+    private _lights: Object3D[] = []
     private _gone = false
 
     constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly ground: GroundBand) {}
@@ -47,13 +48,21 @@ export class Trail {
     }
 
     private _add(x: number, reach: number, o: Object3D) {
+        const lights: Object3D[] = []
         o.traverse((m: any) => {
+            if (m.userData.always) lights.push(m)
             if (m.isMesh) m.castShadow = m.receiveShadow = true
             if (m.userData.wind) this._wind.push(m.userData.wind)
         })
         const g = new Group()
         g.add(o)
         this.viewer.scene.addObject(g as any)
+        // Keep the light count stable as a visible group enters and leaves the camera range.
+        for (const l of lights) {
+            g.updateMatrixWorld(true)
+            this.viewer.scene.attach(l)
+            this._lights.push(l)
+        }
         fogify(this.viewer, g)
         this._parts.push({x, reach, o: g})
     }
@@ -93,7 +102,9 @@ export class Trail {
                 if (m.userData.groveMaterial) m.material.dispose()
             })
         }
+        for (const l of this._lights) l.removeFromParent()
         this._parts = []
+        this._lights = []
         this._wind = []
     }
 }

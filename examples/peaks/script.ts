@@ -202,6 +202,19 @@ async function init() {
     addEventListener('pointerdown', () => sound.wake())
     addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm') { sound.toggle(); hud.refreshSound() } })
     let smokeAcc = 0
+    /** While the loading screen is up: every mesh is drawn, wherever it is (see Loader.finish). */
+    let warming = false
+    const hidden: [any, boolean, boolean, number][] = []
+    viewer.addEventListener('postFrame', () => {
+        for (const [o, v, f, n] of hidden.splice(0)) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n }
+    })
+    const drawAll = () => viewer.scene.traverse((o: any) => {
+        if (!o.isMesh && !o.isGroup) return
+        hidden.push([o, o.visible, o.frustumCulled, o.count])
+        o.visible = true
+        o.frustumCulled = false
+        if (o.isInstancedMesh) o.count = Math.max(1, o.count)
+    })
     /** Per wheel: was it out of the water (a splash when it drops in). */
     const dry = [true, true]
 
@@ -285,7 +298,7 @@ async function init() {
         await w.ground.ensure(p.x - win[0], p.x + win[1])
         // shaders and a few frames with the camera in place under the loading screen, then the fade (the run starts
         // after it: the clock does not run while the screen is up)
-        await loader.finish(film.starting || study)
+        await loader.finish(film.starting || study, on => { warming = on })
         hud.resetPops()
         hud.hidePanel()
         dirt.clear()
@@ -391,7 +404,8 @@ async function init() {
         if (state === 'play' && run.ended) finish()
         // over the line the truck rolls out and stops by itself
         const home = state === 'play' && run.ending === 'finish'
-        const input = home ? {gas: false, brake: sim.vehicle.forwardSpeed() > 0.7} : state === 'play' ? controls.input : {gas: false, brake: false}
+        if (home) for (const b of sim.vehicle.bodies) b.setLinearDamping(1.5)
+        const input = home ? {gas: false, brake: false} : state === 'play' ? controls.input : {gas: false, brake: false}
         if (state !== 'pause') sim.advance(dt, input, () => run.hasFuel)
         // a puff of dirt on landings (read before the run consumes the events)
         const landed = sim.events.reduce((n, e) => n + (e.type === 'land' && e.airTime > 0.4 ? Math.min(24, Math.round(e.airTime * 10)) : 0), 0)
@@ -488,8 +502,9 @@ async function init() {
                 Object.assign(dof.pass, {depthRange: focus.range, nearBlurScale: focus.near, farBlurScale: view?.far ?? focus.far})
             }
         }
+        if (warming) { world.ground.waters.buildAll(); drawAll() }
         viewer.renderManager.resetShadows()
-        hud.set({coins: run.coinCount, distance: run.distance, time: run.time, fuel: run.fuel, best: save.get(bestKey(modeId)),
+        hud.set({coins: run.coinCount, distance: Math.min(run.distance, (world.profile.finishX ?? Infinity) - run.startX), time: run.time, fuel: run.fuel, best: save.get(bestKey(modeId)),
             progress: world.profile.finishX !== undefined ? (v.chassis.getPosition().x - world.profile.startX) / (world.profile.finishX - world.profile.startX) : undefined,
             gas: input.gas, brake: input.brake, wheelie: run.wheelie})
         hud.pops(run.bonuses)

@@ -1,5 +1,5 @@
 import {expect, test} from 'vitest'
-import {fitLog, fitStep} from '../../examples/peaks/forest/fit.js'
+import {fitLog, fitStep, stepRecess} from '../../examples/peaks/forest/fit.js'
 import {FixedProfile} from '../../examples/peaks/track/profile.js'
 import {WAY_HOME} from '../../examples/peaks/track/wayHome.js'
 
@@ -28,4 +28,14 @@ test('each of the three cut logs sits on its own rise', () => {
         expect(gx).toBeCloseTo(x, 6)
         expect(Math.abs(gy - profile.deck(x))).toBeLessThan(0.02)
     })
+})
+
+test('step beds expose the front cut faces and leave the road between them intact', () => {
+    const xs = profile.roots.filter(r => r.kind === 'step').map(r => r.x)
+    for (const x of xs) {
+        expect(stepRecess(xs, x, 1.4)).toBeGreaterThan(0.17)
+        expect(stepRecess(xs, x, 1.7)).toBe(0)
+        expect(stepRecess(xs, x + 0.5, 0)).toBe(0)
+        expect(stepRecess([], x, 0)).toBe(0)
+    }
 })

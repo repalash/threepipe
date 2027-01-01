@@ -5,7 +5,7 @@ const k = (x: number, y: number, sharp?: boolean): Knot => ({x, y, sharp})
 const roots = (...list: [number, number][]): RootSpec[] => list.map(([x, h]) => ({x, h}))
 
 /**
- * The Way Home: the forest stage's designed run, 563 m from a clearing to the door in the old tree. Each stretch is one
+ * The Way Home: the forest stage's designed run, 558 m from a clearing to the door in the old tree. Each stretch is one
  * picture of the concept art (peaks-concept-forest-*): a wet climb over roots, a fallen log over a stream with a small
  * waterfall, moss hills, a broken log to jump a second stream from, root hills with a red flag, and the dip before the door.
  */
@@ -15,7 +15,7 @@ export const WAY_HOME: LevelDef = {
     blurb: 'Through the forest to the door in the old tree',
     biome: 'forest',
     startX: 0,
-    finishX: 563,
+    finishX: 558,
     knots: [
         k(-70, 9), k(-50, 2.4), k(-36, 0.1), k(14, 0), k(26, 1.2), k(36, 0.4), k(46, 1.5), k(56, 0.5), k(61, 0.15), k(66, 0.2),
         // the wet climb over roots
@@ -54,7 +54,7 @@ export const WAY_HOME: LevelDef = {
     places: [
         {what: 'sign', x: 356, z: -2.7, yaw: -0.15, pad: 0.6},
         {what: 'flag', x: 503, z: -2.3, pad: 0.5},
-        {what: 'checkers', x: 560.4, z: -2.6},
+        {what: 'checkers', x: 557.6, z: -2.6},
         {what: 'home', x: 567, z: -3.2, scale: 1.25, pad: 3.4},
         {what: 'bonnets', x: 477.5, z: -2.1, scale: 2.1}, {what: 'bonnets', x: 199, z: 1.9, scale: 1.2}, {what: 'bonnets', x: 574.5, z: -2.4, scale: 1.4},
         {what: 'oak', x: 236, z: -9.5},

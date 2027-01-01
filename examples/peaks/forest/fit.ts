@@ -18,3 +18,15 @@ export function fitStep(steps: RootSpec[], height: (x: number) => number, x: num
     const at = steps[1 + k].x
     return [at + (x - k * 0.065) * 25, height(at) + (y - 0.017) * 25 + 0.015, z * 25]
 }
+
+/** Recess the dirt below the three timbers. Keep the physics profile and the mesh crests unchanged. */
+export function stepRecess(centres: number[], x: number, z: number) {
+    if (Math.abs(z) > 1.65) return 0
+    for (const centre of centres) {
+        const dx = (x - centre) / 0.44
+        if (Math.abs(dx) >= 1) continue
+        const t = Math.max(0, (Math.abs(z) - 1.36) / 0.29)
+        return 0.205 * (1 - dx * dx) ** 2 * (1 - t * t * (3 - 2 * t))
+    }
+    return 0
+}

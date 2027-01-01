@@ -97,8 +97,14 @@ export class Waters {
         return b.rows![i] + (b.rows![i + 1] - b.rows![i]) * (f - i)
     }
 
+    private _make?: (b: Body) => Mesh
+
+    /** All surfaces now, not when they come near. */
+    buildAll() { for (const b of this._list) b.mesh ??= this._make?.(b) }
+
     /** Makes the surfaces near x and hides the far ones. */
     update(x: number, time: number, ground: Ground, toWorld: (px: number, z: number) => number) {
+        this._make ??= b => this._build(b, ground, toWorld)
         Waters._time.value = time
         for (const b of this._list) {
             const near = b.spec.x1 > x - 60 && b.spec.x0 < x + 90
