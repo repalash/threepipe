@@ -329,18 +329,20 @@ function arrayAsObjects(
         // The copies land where the baked array's would: the per-copy matrix is in the object's own space, so a
         // copy's transform is source * m. With a non-uniform scale that product has shear, which a position,
         // rotation and scale cannot hold: then m goes into the copy's mesh and the copy keeps the source transform.
+        // That mesh is the source's evaluated one, so its modifier stack is baked in first: re-running a
+        // position-dependent modifier (a mirror about a centre) on the turned mesh would give another shape.
         const target = source.clone().multiply(m)
         const pos = new Vector3(), quat = new Quaternion(), scl = new Vector3()
         target.decompose(pos, quat, scl)
         const exact = new Matrix4().compose(pos, quat, scl).elements
             .every((v, k) => Math.abs(v - target.elements[k]) <= 1e-9 * Math.max(1, Math.abs(target.elements[k])))
-        const mesh = entry.mesh.clone()
+        const mesh = exact ? entry.mesh.clone() : entry.evaluated.clone()
         if (!exact) {
             transformMeshVerts(mesh, m, null)
             sheared = true
         }
         const copy = ctx.doc.add(mesh, {name: ctx.doc.uniqueName(base)})
-        if (entry.modifiers.length) {
+        if (exact && entry.modifiers.length) {
             copy.modifiers = entry.modifiers.map(mod => ({...mod}))
             ctx.doc.rebake(copy)
         }
@@ -359,8 +361,8 @@ function arrayAsObjects(
     }
     if (sheared) {
         ctx.warn(`"${entry.name}" has a non-uniform scale, so a turned copy cannot be a transform of it: each copy's turn `
-            + 'is in its mesh and the copies keep the source transform (applyTransform the source first for copies '
-            + 'that each carry their own rotation)')
+            + 'is in its mesh, with its modifier stack applied, and the copies keep the source transform '
+            + '(applyTransform the source first for copies that each carry their own rotation and live modifiers)')
     }
     return made
 }

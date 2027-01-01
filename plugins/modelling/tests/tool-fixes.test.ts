@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {Object3D, Vector3} from 'threepipe'
+import {Matrix4, Object3D, Vector3} from 'threepipe'
 import {measureMesh} from '@threepipe/mesh-kernel'
 import {ModellingPlugin} from '../src/ModellingPlugin'
 
@@ -158,5 +158,30 @@ describe('T155 a radial array turns about a pivot in the object\'s own space, in
         expect(names.length).toBe(8)
         expect(world(objects.m, names)).toEqual(world(baked.m, ['s']))
         expect(objects.r.warnings?.join(' ')).toContain('non-uniform scale')
+    })
+
+    it('a non-uniformly scaled source with a position-dependent modifier: each copy is the evaluated shape turned by its step', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 's', size: 0.2, scale: [2, 1, 1]})
+        await must(m, {op: 'modifier', object: 's', add: {type: 'mirror', axis: 'x', center: [0.5, 0, 0]}})
+        const src = m.document.find('s')!
+        src.object.updateMatrixWorld(true)
+        const O = src.object.matrixWorld.clone()
+        const ev = src.evaluated.clone()
+        const pivot = new Vector3(-0.3, 0, 0)
+        await must(m, {op: 'array', object: 's', count: 8, angle: Math.PI * 2, pivot: pivot.toArray(), into: 'objects', name: 'c'})
+        const key = (v: Vector3) => v.toArray().map(x => Math.round(x * 1e6) / 1e6 + 0).join(',')
+        const shape = (verts: ArrayLike<number>, n: number, M: Matrix4) =>
+            Array.from({length: n}, (_, k) => key(new Vector3(verts[k * 3], verts[k * 3 + 1], verts[k * 3 + 2]).applyMatrix4(M))).sort()
+        const copies = ['c', 'c.001', 'c.002', 'c.003', 'c.004', 'c.005', 'c.006']
+        copies.forEach((name, k) => {
+            const step = new Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+                .multiply(new Matrix4().makeRotationY(Math.PI * 2 / 8 * (k + 1)))
+                .multiply(new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z))
+            const expected = shape(ev.positions, ev.vertsNum, O.clone().multiply(step))
+            const e = m.document.find(name)!
+            e.object.updateMatrixWorld(true)
+            expect(shape(e.evaluated.positions, e.evaluated.vertsNum, e.object.matrixWorld), name).toEqual(expected)
+        })
     })
 })
