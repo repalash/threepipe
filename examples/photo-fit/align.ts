@@ -79,20 +79,27 @@ export function alignHousing(image: Pixels, mask: Uint8Array) {
         const m = directions.length / 2
         const f = (xy - (sx * dx + sy * dy) / m) / (xx - (sx * sx + sy * sy) / m) * scale
         const tx = (dx - sx * f) / m + offsetX, ty = (dy - sy * f) / m + offsetY
+        // The regression gives the image centre of the object at z=0. A physical
+        // camera translation has a different pixel displacement at each depth.
+        const cx = (width / 2 - tx) * distance / f, cy = (ty - height / 2) * distance / f
+        const pixel = (p: Vector3Tuple): Pixel => {
+            v.fromArray(p).applyQuaternion(inv)
+            const k = f / (distance - v.z)
+            return [width / 2 + (v.x - cx) * k, height / 2 - (v.y - cy) * k]
+        }
+        const projected = support(body.map(pixel))
         let loss = 0
         for (let i = 0; i < target.length; i++) {
-            const [x, y] = directions[i]
-            const e = Math.abs(outline[i] * f + tx * x + ty * y - target[i] - 0.35)
+            const e = Math.abs(projected[i] - target[i] - 0.35)
             loss += Math.min(e * e, 6 * e) / target.length
         }
         const markers: Pixel[] = guides.map(p => {
-            const [u, vertical] = project(p)
-            const x = u * f + tx, y = vertical * f + ty
+            const [x, y] = pixel(p)
             const d = x >= 0 && y >= 0 && x < width && y < height ? field[Math.floor(y) * width + Math.floor(x)] : 40
             loss += detail * Math.min(400, d * d) / guides.length
             return [x, y]
         })
-        const position = v.set((width / 2 - tx) * distance / f, (ty - height / 2) * distance / f, distance).applyQuaternion(inv.invert())
+        const position = v.set(cx, cy, distance).applyQuaternion(inv.invert())
         const pose: Pose = {rotation: [-pitch, yaw, roll], position: position.toArray(), fov: Math.atan(height / (2 * f)) * 360 / Math.PI}
         return {params, loss, pose, markers}
     }

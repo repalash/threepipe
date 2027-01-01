@@ -27,7 +27,7 @@ export async function fitParameters<K extends string>(
         loss = trial.loss
         return true
     }
-    for (let i = 0; i < rounds && loss > 0; i++) {
+    for (let i = 0; i < rounds; i++) {
         for (const key of keys) {
             const [lo, hi] = ranges[key]
             const start = best[key]
@@ -39,7 +39,7 @@ export async function fitParameters<K extends string>(
             // Continue downhill before halving the radius. The first radius crosses the
             // full range in four moves. Bound later work if other coordinates shift the optimum.
             const step = Math.sign(best[key] - start) * radius
-            for (let move = 0; move < 8 && step && loss > 0; move++) {
+            for (let move = 0; move < 8 && step; move++) {
                 const value = Math.max(lo, Math.min(hi, best[key] + step))
                 if (value === best[key] || !await probe(key, value)) break
             }

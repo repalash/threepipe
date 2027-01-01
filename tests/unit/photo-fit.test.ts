@@ -1,4 +1,6 @@
 import {expect, test} from 'vitest'
+import {project} from '../../examples/reference-fit/camera-fit'
+import {alignHousing} from '../../examples/photo-fit/align'
 import {chooseTolerance, distanceField, features, segment} from '../../examples/photo-fit/features'
 
 function square(transparent = false) {
@@ -56,4 +58,21 @@ test('automatic tolerance keeps a product close in colour to the background', ()
     const a = square()
     for (let i = 0; i < a.data.length; i += 4) if (a.data[i] === 220) a.data.set([23, 23, 23, 255], i)
     expect(segment(a, chooseTolerance(a)).area).toBe(64)
+})
+
+test('off-centre housing guides match the perspective projection of the returned pose', () => {
+    const width = 240, height = 150, data = new Uint8ClampedArray(width * height * 4)
+    const mask = new Uint8Array(width * height)
+    for (let y = 20; y < 95; y++) for (let x = 15; x < 135; x++) {
+        mask[y * width + x] = 1
+        data.fill(255, 4 * (y * width + x), 4 * (y * width + x + 1))
+    }
+    const image = {width, height, data}
+    const {pose, markers} = alignHousing(image, mask)
+    // First sample along each guide, at two different depths.
+    const rendered = project([[-0.94 - 0.289 * 4 / 5, 0.6 - 0.164, 0.48], [0.96 - 0.216 * 4 / 5, 0.61 - 0.136, 0.485]], pose, image)
+    rendered.forEach(([x, y], i) => {
+        expect(markers[28 * i][0]).toBeCloseTo(x, 6)
+        expect(markers[28 * i][1]).toBeCloseTo(y, 6)
+    })
 })
