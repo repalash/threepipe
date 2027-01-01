@@ -12,7 +12,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({renderScale: 'auto', canvas: document.getElementById('mcanvas') as HTMLCanvasElement, msaa: true})
 
 async function init() {
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Cardboard'}))
 
     // Note: see asset-exporter-plugin, glb-export examples as well
 

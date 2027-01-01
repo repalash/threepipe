@@ -13,7 +13,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Black glass'})],
 })
 
 async function init() {

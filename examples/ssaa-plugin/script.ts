@@ -22,7 +22,7 @@ async function init() {
                 importConfig: true,
             },
         },
-        plugins: [LoadingScreenPlugin, InteractionPromptPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'White paper'}), InteractionPromptPlugin],
     })
     viewer.addPluginSync(new SSAAPlugin())
 

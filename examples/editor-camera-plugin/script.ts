@@ -9,7 +9,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, UndoManagerPlugin, ContactShadowGroundPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), UndoManagerPlugin, ContactShadowGroundPlugin],
     })
 
     // The start view (the scene's default camera) has the controls a visitor gets: damping and orbit limits.

@@ -34,7 +34,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, EntityComponentPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ'}), EntityComponentPlugin],
     })
 
     const ecp = viewer.getPlugin(EntityComponentPlugin)!

@@ -13,7 +13,7 @@ async function init() {
                 autoSetEnvironment: true, // when hdr is dropped
             },
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Cardboard'})],
     })
 
     const gltfAnimation = viewer.addPluginSync(GLTFAnimationPlugin)

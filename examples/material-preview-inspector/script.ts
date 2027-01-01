@@ -29,7 +29,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     // a dropped model replaces the one in the scene, and its materials are listed
     dropzone: {addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
-    plugins: [LoadingScreenPlugin, MaterialPreviewPlugin, PickingPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), MaterialPreviewPlugin, PickingPlugin],
 })
 
 const previews = viewer.getPlugin(MaterialPreviewPlugin)!

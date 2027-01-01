@@ -15,7 +15,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Cardboard'})],
     })
 
     const customBump = viewer.addPluginSync(CustomBumpMapPlugin)

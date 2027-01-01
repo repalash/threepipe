@@ -12,7 +12,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
 const viewer = new ThreeViewer({renderScale: 'auto', canvas: document.getElementById('mcanvas') as HTMLCanvasElement, msaa: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#c0202a', '#2f9f98', '#d1a04a']})],
 })
 
 // Page's induction coil, scanned at the Smithsonian's National Museum of American History (CC0): an OBJ with its MTL and

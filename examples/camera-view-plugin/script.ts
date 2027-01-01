@@ -16,7 +16,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'})],
     })
     const cameraViewPlugin = viewer.addPluginSync(CameraViewPlugin)
     console.log(cameraViewPlugin)

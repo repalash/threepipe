@@ -14,7 +14,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Cardboard'})],
 })
 
 // Export to fbx is done by first exporting to glb and converting that to fbx using AssimpJsPlugin

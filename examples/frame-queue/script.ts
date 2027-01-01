@@ -26,7 +26,7 @@ async function init() {
         canvas: byId<HTMLCanvasElement>('mcanvas'),
         msaa: true,
         maxQueuedFrames: Infinity,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue'})],
     })
     const {renderManager, scene} = viewer
     const gl = renderManager.webglRenderer.getContext() as WebGL2RenderingContext

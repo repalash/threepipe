@@ -27,7 +27,7 @@ async function init() {
     const viewer = new ThreeViewer({
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
-        plugins: [LoadingScreenPlugin, GeometryGeneratorPlugin, PickingPlugin, BaseGroundPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), GeometryGeneratorPlugin, PickingPlugin, BaseGroundPlugin],
     })
 
     viewer.scene.backgroundColor = new Color(0x333333)
