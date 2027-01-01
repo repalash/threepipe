@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Generator fit](https://threepipe.org/examples/#generator-fit/) calibrates reference views and fits selected numeric RuntimeGeneratorPlugin controls to their silhouettes. The example compares a hall, a house and a mismatched villa.
 - [Photo fit](https://threepipe.org/examples/#photo-fit/) isolates a product on a plain background, extracts edges, and fits the example camera without reference landmarks. Export the mask and measurements or open a local image.
 - [Reference fit](https://threepipe.org/examples/#reference-fit/) aligns a perspective camera to landmarks, then searches for lens and shutter positions that reduce the pixel difference. The example exports the fitted view and search history.
 - [Visual validation](https://threepipe.org/examples/#visual-validation/) compares fixed views of a scene. `captureVisualFrame`, `compareVisualFrames` and `compareVisualViews` report silhouette, colour, depth, normal and material ID differences with heatmaps and changed regions. [Guide](https://threepipe.org/guide/render-pipeline.html#visual-validation)

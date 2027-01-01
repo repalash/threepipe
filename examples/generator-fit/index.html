@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generator Fit</title>
+<script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+<script type="module" src="./script.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111618;color:#eef2f3;color-scheme:dark;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1090px;margin:auto;padding:28px 26px}header,nav,footer,.row,summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1px;margin:0;font-weight:570}
+small,p,footer,details{color:#a0b4ba}small{font-size:13px}p{margin:4px 0 19px}button,select{font:inherit;background:#212a2e;border:1px solid #41525b;border-radius:8px;padding:9px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#d6f2ff}button:disabled,select:disabled{opacity:.5;cursor:default}#run{background:#c3f891;color:#142519;border-color:transparent;font-weight:650}
+input{accent-color:#b4f884;margin:0 7px 0 0}label,summary{cursor:pointer}#stage{position:fixed;left:-500px;top:0;width:320px;height:240px}#mcanvas{width:100%;height:100%}
+.layout{display:grid;grid-template-columns:1fr 275px;gap:22px;margin:20px 0}article,aside{background:#1c2529;border-radius:12px;overflow:hidden}
+article+article{margin-top:12px}article .row{padding:10px 15px;font-size:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+canvas{width:100%;display:block}aside{padding:17px}#params{margin:10px 0 22px}#params label{display:flex;align-items:center;border-top:1px solid #334248;padding:9px 0;font-size:14px}
+#params b{margin-left:auto;font-weight:550;font-variant-numeric:tabular-nums}.stats{display:grid;grid-template-columns:2fr 3fr;border-top:1px solid #41525b;padding-top:14px}
+strong{display:block;font-size:21px;font-weight:520;letter-spacing:-.6px}#status,article b{color:#c3f891}#status{margin:14px 0}#status[data-warning=true]{color:#ffae84}
+footer,details{font-size:14px}summary{color:#e4edf1;margin:12px 0 4px}#save{width:100%;margin-top:12px}#name{font-weight:600;font-size:17px}
+@media(max-width:800px){main{padding:15px}.layout{grid-template-columns:1fr;gap:12px}nav{gap:6px}select,button{font-size:14px;padding:8px}#params{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}#params label{font-size:12px}#params b{padding-left:4px}article .row{font-size:12px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+<header><h1>Generator fit</h1><select id="preset" aria-label="Experiment" disabled>
+<option value="hall">Parametric hall</option><option value="house">House · sketch</option><option value="villa">Villa reference · hall generator</option>
+</select></header>
+<p>Fit a single recipe to multiple silhouettes. Each view uses an independently calibrated camera.</p>
+<nav>
+<button id="run" disabled>Fit generator</button><button id="reset" disabled>Reset</button>
+<select id="views" aria-label="Views" disabled><option value="2">Two views</option><option value="1">One view</option></select>
+<label><input id="diff" type="checkbox" checked disabled>Show differences</label>
+</nav>
+<div class="layout">
+<section>
+<article><div class="row"><span>01　Reference</span><b id="score0">—</b><span>Candidate</span></div>
+<div class="pair"><canvas id="ref0"></canvas><canvas id="model0"></canvas></div></article>
+<article id="second"><div class="row"><span>02　Reference</span><b id="score1">—</b><span>Candidate</span></div>
+<div class="pair"><canvas id="ref1"></canvas><canvas id="model1"></canvas></div></article>
+</section>
+<aside>
+<small>Generator</small><div id="name">Loading…</div>
+<div id="params"></div>
+<div class="stats"><div><small>Trials</small><strong id="trials">0</strong></div><div><small>Time per trial</small><strong id="time">—</strong></div></div>
+<div id="status" role="status">Loading generators…</div>
+<footer><span style="color:#ff905f">● Missing</span><span style="color:#4bdef0">● Extra</span></footer>
+<button id="save" disabled>Save JSON</button>
+</aside>
+</div>
+<details><summary>How to read the results</summary>
+Each trial rebuilds the chosen model and measures silhouette intersection over union in each view. The highest mean wins.
+A view below 85% flags a mismatch with the current controls. A poor local optimum or camera error can also explain a low score.
+The synthetic references use eight known calibration points in world space and a fixed seed. The house uses its own sketch mode.
+Colour, materials and hidden details are outside the score. Hover over a control to see its declared bounds and step.
+</details>
+</main>
+</body></html>
