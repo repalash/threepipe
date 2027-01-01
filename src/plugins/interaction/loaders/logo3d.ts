@@ -24,7 +24,7 @@ import {
     Vector4,
     WebGLRenderer,
 } from 'three'
-import {logoBack, logoBands, logoBox, logoOutline, LogoPreset} from './logo'
+import {logoBack, logoBands, logoBox, logoOutline, LogoPreset, logoPresets} from './logo'
 
 // The scene has the size and the place of the logo: `scale` units of its paths are 1, and `center` is at the origin
 const scale = 177.2, center = [935.1, 356.5]
@@ -448,5 +448,49 @@ export class Logo3D {
         // (three.js looks at the shaders that it compiles until they are ready: it fails when they are gone)
         if (this._compiling) this._compiling.then(free, free)
         else free()
+    }
+}
+
+// One 3D logo at a time on a page. A browser has only a few WebGL contexts (16 in Chrome) and drops the oldest one for a
+// new one, which can be a viewer: a page with many viewers that load together has the svg in the others
+let current: Logo3D | undefined
+
+/**
+ * Shows the logo in 3D in an element while something loads, as the `LoadingScreenPlugin` does. For a page with its own
+ * loading state: it adds only a canvas to the element, as large as the element is wide, and no css.
+ *
+ * It takes some time to start, so it does that only when the load still goes on after the delay, and while the page has
+ * nothing else to do. A page has one at a time. Without WebGL, or while another one shows, nothing is added. Keep
+ * something else there, like the logo as an svg.
+ *
+ * ```typescript
+ * const stop = showLogo3D(element, () => loaded / total)
+ * await load()
+ * stop()
+ * ```
+ *
+ * @param element - an empty element with a width, `position: relative`
+ * @param progress - the progress now, 0 to 1. It is asked for on each frame. At 1 the logo settles
+ * @param look - one of {@link logoPresets}, or your own
+ * @param delay - in ms
+ * @returns removes it
+ */
+export function showLogo3D(element: HTMLElement, progress: () => number, look: LogoPreset = logoPresets['Car paint'], delay = 400) {
+    let logo: Logo3D | undefined, stopped = false
+    const failed = (e: unknown) => console.warn('No 3D logo', e)
+    const idle = globalThis.requestIdleCallback ?? setTimeout
+    const timer = setTimeout(() => idle(() => {
+        if (stopped || progress() >= 1 || current && !current.disposed) return
+        try {
+            logo = current = new Logo3D(element, progress, look)
+            logo.start().catch(failed)
+        } catch (e) {
+            failed(e) // no WebGL
+        }
+    }), delay)
+    return () => {
+        stopped = true
+        clearTimeout(timer)
+        logo?.dispose()
     }
 }

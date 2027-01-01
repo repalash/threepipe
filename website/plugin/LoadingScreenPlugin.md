@@ -61,6 +61,17 @@ new ThreeViewer({
 
 For your own logo, set `logoImage` to its url, or to `''` for none. The loader is then the progress bar, with the `background` and `textColor` that are set, and presets are not used.
 
+On a page with its own loading state, `showLogo3D` puts the 3D logo alone in an element, while threepipe loads something or before there is a viewer. It adds a canvas and no css:
+
+```typescript
+import {logoPresets, showLogo3D} from 'threepipe'
+
+// the element is empty, has a width, and `position: relative`
+const stop = showLogo3D(element, () => loaded / total, logoPresets.Gold)
+await load()
+stop()
+```
+
 ## Over a scene, and in a small viewer
 
 The first load covers the viewer. When the scene was seen once, more files show in a small box in the corner, and the scene stays visible. Set `minimizeOnSceneObjectLoad` to `false` to cover it each time, or call `minimize()` and `maximize()`.
