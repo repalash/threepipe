@@ -23,6 +23,7 @@ Play: https://files.threepipe.org/p/gablecrown/items/?page=play
 ## How it is made
 | | |
 |---|---|
+| [BETWEEN.md](BETWEEN.md) | gardens, yards and verges by rules: what stands between the houses, for whom, in which season |
 | [VARIETY.md](VARIETY.md) | **many things from few pieces**: ruins, towns that follow the land, what our grammars still lack |
 | [together/README.md](together/README.md) | playing together with an AI through Agent Socket; knows nothing of the game |
 | [FLUID.md](FLUID.md) | a sandbox that flows: what was asked for, how the example does it, the steps |

@@ -16,6 +16,7 @@ import {PLOT} from './own-home.js'
 import {speciesLook, speciesOf} from './species.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
 import {appleTree, BARN, haystack, kitchenBed} from './farm.js'
+import {gathered, type Laid as Laid_} from './afar.js'
 import type {GardenKind} from './between.js'
 import {grammarEngine, type Piece, planned, type PlotLike} from './plot.js'
 import {GARDEN, gardenThing} from '../things/garden.js'
@@ -112,7 +113,7 @@ export function plotLike(t: Table, id: string): PlotLike {
     const house = t.choice(id, 'house'), yes = (k: string) => t.choice(id, k) === 'yes' ? 1 : 0
     // (no plot is smaller than what stands on it)
     return {wide: Math.max(t.number(id, 'wide'), t.number(house, 'width') + 1.6), deep: Math.max(t.number(id, 'deep'), t.number(house, 'depth') + 1.6 + t.number(id, 'square')), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: t.choice(id, 'fence') === 'no' ? 0 : 1, Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm'), Square: t.number(id, 'square')},
-        garden: {full: t.number(id, 'full'), kind: t.choice(id, 'garden') as GardenKind, wealth: t.number(house, 'wealth'), age: t.number(house, 'age'), house: [t.number(house, 'width'), t.number(house, 'depth'), 0.55 + t.number(house, 'height') * t.number(house, 'floors') + t.number(house, 'rise')], ...t.choice(id, 'fence') === 'hedge' ? {hedge: true} : {}, ...t.not?.length ? {not: t.not} : {}}}
+        garden: {full: t.number(id, 'full'), kind: t.choice(id, 'garden') as GardenKind, wealth: t.number(house, 'wealth'), age: t.number(house, 'age'), house: [t.number(house, 'width'), t.number(house, 'depth'), 0.55 + t.number(house, 'height') * t.number(house, 'floors') + t.number(house, 'rise')], ...t.choice(house, 'plan') === 'hall' ? {hall: true} : {}, ...t.choice(id, 'fence') === 'hedge' ? {hedge: true} : {}, ...t.not?.length ? {not: t.not} : {}}}
 }
 export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return planned(await grammarEngine(), l) }
 /** what stands in all gardens alike, made once (and again when its numbers are others): ninety homes had ninety times the same leaves */
@@ -164,7 +165,7 @@ const BUSHES = ['round-bush', 'flowering-bush', 'tall-bush']
 export const barnOf = (t: Table, seed = 9) => newHouse(but(t, {...BARN, seed}), 'timber-building')
 /** plot: its pieces, as its grammar lays them out, each an item of its own */
 async function plotOf(t: Table, id: string, /** its house is nobody else's: it is in it at once */ alone = false): Promise<Object3D> {
-    const o = new Object3D(), make = await plotMaker(t), houses: Promise<unknown>[] = []
+    const o = new Object3D(), make = await plotMaker(t), houses: Promise<unknown>[] = [], garden: Laid_[] = []
     // (its house takes longest, for its photos: the plot is there before it, and says when it has come)
     const coming = () => { const h = new Object3D(); houses.push(alone ? newHouse(t, t.choice(id, 'house') as House).then(it => { h.add(it) }) : timberBuilding(t, t.choice(id, 'house') as House, id).then(it => { h.userData.shares = {it, whole: true}; hold(h) })); return h }
     let k = 0
@@ -180,8 +181,11 @@ async function plotOf(t: Table, id: string, /** its house is nobody else's: it i
         }
         // (of one that stands on the land it is the land's own: field/field.ts)
         if (p.name === 'Square' && !alone) { const l = new Laid('Square', slabs(), 0); for (const s of square(p.x, p.z, p.wide, p.deep, () => 0)) l.add(s.faces, -9); one = new Object3D(); one.name = p.name; one.userData.item = 'paving'; one.add(l.mesh) }
+        // (of one that stands there from the start all of its garden is drawn at once: nothing else joins its pieces)
+        if (one && !alone && p.look !== undefined && p.name !== 'fruit') { one.updateMatrixWorld(true); one.traverse(c => { const m = c as Mesh; if (m.isMesh) garden.push({geometry: m.geometry, material: m.material as PhysicalMaterial, matrix: m.matrixWorld.clone()}) }); continue }
         if (one) o.add(one)
     }
+    for (const q of gathered(garden)) { const m = new Mesh(q.geometry, q.material as PhysicalMaterial), shadow = shadowOf(q.material); m.name = 'Garden'; m.castShadow = m.receiveShadow = true; m.userData.__keepShadowDef = true; m.userData.item = 'garden-rule'; if (shadow) m.customDepthMaterial = shadow; o.add(m) }
     whole.set(o, Promise.all(houses))
     return o
 }

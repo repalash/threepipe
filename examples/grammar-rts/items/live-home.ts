@@ -1,4 +1,4 @@
-import {type Mesh, Object3D} from 'threepipe'
+import {Matrix4, type Mesh, Object3D} from 'threepipe'
 import {Bunch, type BunchPart} from './bunch.js'
 import {GARDEN, gardenThing} from '../things/garden.js'
 import {HOUSE, PLOT} from './own-home.js'
@@ -37,6 +37,16 @@ export class LiveHome {
     sprung?: (name: string) => void
 
     constructor(private _t: Table) { this.root.name = 'Home'; this.root.add(this._bunch.root) }
+    private _warm = 0
+    /** Its garden is drawn so, too small to be seen, for a few pictures, before anybody pulls a home: the first of it had its shaders made, and that
+     * held the hand up for a tenth of a second. True: it is done */
+    warms(into: Object3D, x: number, y: number, z: number): boolean {
+        if (this._warm > 3) return true
+        const at = new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(x, y, z), r = this._bunch.root
+        if (!this._warm++) { this._bunch.set('warm', gardenThing('pots', 0), at); into.add(r) }
+        if (this._warm > 3) { this._bunch.take('warm'); this.root.add(r) }
+        return false
+    }
     /** all that takes time the first time */
     async warm(own: Table) { this._make ??= await plotMaker(this._t); this._barn ??= await barnOf(this._t); await this._build(own) }
     /** another home from now on: what it was made of for the last one is let go */

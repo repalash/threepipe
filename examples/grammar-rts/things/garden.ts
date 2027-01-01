@@ -194,7 +194,7 @@ export const GARDEN: Record<string, {/** how wide (along its front) and deep it 
     'hedge': {size: [1.5, 0.7, 1.2], draw(kit, r) {
         // (clipped, and green all year: none of it sinks)
         kit.lives({foot: 1.1}, () => kit.add('box', 'life', [0, 0.52, 0], [1.5, 1.04, 0.5], '#2f6b3c')); const n = some(kit, 170, 0.3), k = big(kit, 0.3)
-        for (let i = 0; i < n; i++) { const a = r.next(), x = r.around(0.74), top = a < 0.42, s = a < 0.7 ? -1 : 1, y = top ? 1.06 + r.around(0.03) : 0.05 + r.next(), z = top ? r.around(0.28) : s * 0.27, q = 0.17 * r.range(0.8, 1.25) * k; kit.lives({foot: y + 1}, () => kit.add('leaf', 'life', [x, y, z], [q, q, q], vary(r, top ? '#5fa84a' : '#43904a', 0.2), top ? [r.range(0.2, 1.2), r.range(0, TAU), 0] : [r.range(0.5, 1.3), s > 0 ? r.around(0.8) : Math.PI + r.around(0.8), 0])) }
+        for (let i = 0; i < n; i++) { const a = r.next(), x = r.around(0.74), top = a < 0.42, s = a < 0.7 ? -1 : 1, y = top ? 1.06 + r.around(0.03) : 0.05 + r.next(), z = top ? r.around(0.28) : s * 0.27, q = 0.17 * r.range(0.8, 1.25) * k; kit.lives({foot: y + 1}, () => kit.add('leaf', 'life', [x, y, z], [q, q, q], vary(r, top ? '#5fa84a' : '#43904a', 0.2), top ? [r.range(1, 1.5), r.range(0, TAU), 0] : [r.range(0.5, 1.3), s > 0 ? r.around(0.8) : Math.PI + r.around(0.8), 0])) }
     }},
     'nest': {size: [1.1, 1.1, 1], draw(kit, r) {
         // (sticks laid round; who lives there is away in winter)
