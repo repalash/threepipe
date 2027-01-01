@@ -21,6 +21,8 @@ export interface GardenLike {
     age: number
     /** the house itself, without what stands about it: how wide and deep it is, how high its ridge is */
     house: [wide: number, deep: number, high: number]
+    /** it is a hall, with wings: what leans on a wall finds none where a house has one */
+    hall?: boolean
     /** the fence is a hedge */
     hedge?: boolean
     /** what was taken away by hand, or has no room for something else that stands there */
@@ -116,15 +118,17 @@ export function between(pieces: readonly Piece[], wide: number, deep: number, se
 
     // ── the yard by the door
     for (const s of [-1, 1]) put('pots', 'pots ' + s, 0.16, [[hx + s * 1.3, wf - 0.62, FRONT]])
-    put('butt', 'butt', 0.3, [-1, 1].map(s => [hx + sx(s) * (W / 2 - 0.1), wf - 0.72, FRONT]))
-    put('climber', 'climber', 0.55, [-1, 1].map(s => [hx - sx(s) * (W / 2 - 0.85), wf - 0.46, FRONT]), {gap: 0})
+    if (!like.hall) put('butt', 'butt', 0.3, [-1, 1].map(s => [hx + sx(s) * (W / 2 - 0.1), wf - 0.72, FRONT]))
+    if (!like.hall) put('climber', 'climber', 0.55, [-1, 1].map(s => [hx - sx(s) * (W / 2 - 0.85), wf - 0.46, FRONT]), {gap: 0})
     for (const s of [-1, 1]) for (let k = 0; 1.9 + k * 1.5 < W / 2; k++) put('border', `border ${s} ${k}`, 0.34, [[hx + s * (2.55 + k * 1.5), wf - 0.72, FRONT]], {gap: 0})
     // at its sides: wood by the chimney (at the right end of its roof), what one works with against the walls
     const walls = (sort: string): [number, number, number][] => { const o = SIZES[sort][1] / 2 + 0.34, l = SIZES[sort][0] / 2; return [[wr + o, hz - D / 2 + l + 0.3, RIGHT], [wl - o, hz - D / 2 + l + 0.3, LEFT], [wr + o, hz + D / 2 - l, RIGHT], [wl - o, hz + D / 2 - l, LEFT], [wr - l - 0.2, wb + o, BACK], [wl + l + 0.2, wb + o, BACK]] }
-    put('logs', 'logs', 0.42, walls('logs'))
-    put('tools', 'tools', 0.36, side > 0 ? walls('tools').slice(1) : walls('tools').slice(3))
-    put('ladder', 'ladder', 0.8, walls('ladder').slice(side > 0 ? 2 : 3))
-    if (own('nest').next() < 0.16 && comes('nest', 'nest', 0.3)) lay('nest', 'nest', hx - W * 0.28, hz, 0, {y: high + 0.34}, false)
+    if (!like.hall) {
+        put('logs', 'logs', 0.42, walls('logs'))
+        put('tools', 'tools', 0.36, side > 0 ? walls('tools').slice(1) : walls('tools').slice(3))
+        put('ladder', 'ladder', 0.8, walls('ladder').slice(side > 0 ? 2 : 3))
+    }
+    if (!like.hall && own('nest').next() < 0.16 && comes('nest', 'nest', 0.3)) lay('nest', 'nest', hx - W * 0.28, hz, 0, {y: high + 0.34}, false)
 
     // ── behind the house and beside it, from the corners in
     const bl: [number, number] = [-fx + 0.3, fb - 0.3], yard = Math.max(0, fb - wb), corner = (s: number, sort: string, turn: number, n?: [number, number]) => { const [w, d] = SIZES[sort], q = across(turn), [a, b] = q ? [d, w] : [w, d]; return from(s < 0 ? bl[0] + a / 2 : -bl[0] - a / 2, bl[1] - b / 2, [-s, -1], turn, n) }

@@ -78,7 +78,7 @@ The war, the brown and grey of R1 and R2, panels over a third of the picture (R2
 1. **Draw calls down**: a view of the whole land under 300 and 2 million triangles, near under 500, with nothing visibly lost. All else needs it.
 2. **No edge**: horizon, haze, clouds and their shadows.
 3. **The ground remembers**: worn paths, ruts, mud, prints.
-4. **Between the houses**: gardens and yards by rules.
+4. **Between the houses**: gardens and yards by rules. Done: [BETWEEN.md](BETWEEN.md).
 5. **Ride along**: follow anything that moves.
 6. **Weather that arrives**, smoke and mist.
 The next film can then start in one garden and pull back over a land with many towns.

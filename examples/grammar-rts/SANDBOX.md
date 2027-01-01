@@ -49,6 +49,10 @@
 Under Ground: *Tread* does as many feet do, a little each time it goes over; *Ruts* as a cart; *Wipe* takes both away, and what people wore, but no road. Under Time: *Rain*.
 How it works: [GROUND.md](GROUND.md), "It remembers".
 
+## Between the houses (2027-01-01)
+A home's flower grip: how full its garden is, and what it is for. A tap on a chosen home takes one thing of its garden, to take it away. Ten garden things under Things. Somebody put into a garden works there.
+How it works: [BETWEEN.md](BETWEEN.md).
+
 ## Fingers and the mouse
 
 - **A finger** (or a pen): a drag moves the land, whatever it came down on. A tap chooses a thing; only the chosen thing goes along with a drag, its knob turns it. Two fingers always move the view, and are never a tap. Tapped twice, the view flies down to it.

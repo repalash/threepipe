@@ -676,6 +676,8 @@ export class Sandbox {
     }
     private _ringed = 0
     private _stepped = 0
+    private _warmed = false
+    private _began = performance.now()
     private _pick(id: number | null) { this._picked = id; this._inner = null; this._draw() }
     // ── one thing in the garden of the home that is picked: by a tap on it
     private _inner: string | null = null
@@ -719,6 +721,8 @@ export class Sandbox {
         this._shaper.step(dt)
         if (this._brush.step(dt)) this._d.viewer.setDirty()
         const at = this._picked === null || this._adds || this._tool ? null : this._place(this._picked)
+        // (while nobody does anything)
+        if (!p && !this._gripped && now - this._began > 2500 && !this._warmed) { const {x, z} = this._d.camera.target; this._warmed = this._live.warms(this._d.game.root, x, this._high(x, z) - 1, z); this._stirred() }
         this._grip(at, dt)
         if (!this._goes && !this._adds) { const q = this._piece(this._inner); if (at && q) { const [x, z] = onLand({x: at.x, z: at.z, rot: at.t.sort === 'building' ? at.t.it.rot : 0}, q.x, q.z); this._ring(x, z, Math.max(...this._reach(q)) / 2 + 0.35, null) } else if (at && !this._gripped) this._ring(at.x, at.z, at.wide, at.turn); else this._marks.visible = false }
         this._tips.hidden = !at || !!this._goes
