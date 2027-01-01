@@ -7,6 +7,7 @@ import {
     SRGBColorSpace,
     ThreeViewer,
     TonemapPlugin,
+    Vector2,
     Vector3,
     VignettePlugin,
 } from 'threepipe'
@@ -44,6 +45,9 @@ export function kelvinToColor(kelvin: number, target = new Color()) {
 }
 
 
+/** How far before the middle of the shadow box the light stands, metres: tall trunks shade from over 100 m away. */
+const DISTANCE = 190
+
 /** The sun, with a shadow box that the game moves along with the camera. */
 export class Sun {
     readonly light = new DirectionalLight2()
@@ -64,19 +68,29 @@ export class Sun {
         this.dir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az))
         kelvinToColor(s.kelvin, l.color)
         l.intensity = s.intensity
-        l.shadowMapSize.setScalar(shadowMapSize)
+        // a new vector, not setScalar: the light makes its map again only when the property is set. Resized in place, the
+        // old map keeps its size and holds a corner of the shadows
+        l.shadowMapSize = new Vector2(shadowMapSize, shadowMapSize)
         l.shadowFrustum = radius * 2.2
         l.shadowNear = 0.01 * radius
-        l.shadowFar = radius * 4.5
+        l.shadowFar = DISTANCE + radius * 2.2
         // about two texels: enough against acne, small enough to keep contact shadows attached
         l.shadowNormalBias = 2 * l.shadowFrustum / shadowMapSize
     }
 
-    /** Centres the shadow box. */
+    private _right = new Vector3()
+    private _up = new Vector3()
+
+    /** Centres the shadow box, in whole texels of its map as the light sees them: the edges of resting shadows do not crawl. */
     follow(x: number, y: number, z: number) {
-        const l = this.light
-        l.target.position.set(x, y, z)
-        l.position.set(x, y, z).addScaledVector(this.dir, 80)
+        const l = this.light, p = l.target.position.set(x, y, z), texel = l.shadowFrustum / l.shadowMapSize.x
+        this._right.set(0, 1, 0).cross(this.dir).normalize()
+        this._up.crossVectors(this.dir, this._right)
+        for (const axis of [this._right, this._up]) {
+            const a = p.dot(axis)
+            p.addScaledVector(axis, Math.round(a / texel) * texel - a)
+        }
+        l.position.copy(p).addScaledVector(this.dir, DISTANCE)
         l.target.updateMatrixWorld()
         l.updateMatrixWorld()
     }

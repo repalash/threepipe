@@ -33,6 +33,14 @@ const leaf = (strength: number, tint?: [number, number, number]) => (m: any) => 
 const mossAt = (x: number, z: number) => smoothstep(-0.12, 0.3, n.fbm(x * 0.16, z * 0.2 + 9, 4)) * smoothstep(1.5, 2.6, Math.abs(z + 0.2 * n.noise(x * 0.5, 3)))
 
 /**
+ * Where trees shade the road, 0..1: groves with sunny clearings between them. A trunk at (x, z) throws its shade on the
+ * road at x + 0.78 z (the sun stands at azimuth -52).
+ */
+const grove = (x: number, z: number) => smoothstep(0.02, 0.2, n.fbm((x + 0.78 * z) * 0.034 + 40, 1.7, 2))
+/** Trunks for the eye only, where a shade would fill a clearing. */
+const glade = (x: number, z: number) => 1 - grove(x, z)
+
+/**
  * Forest Floor: the world at a toy's height, after the concept art peaks-concept-forest-* of the asset catalog. One
  * metre of the game is about 4 cm: bonnet mushrooms stand as high as the truck, ferns arch over it, and the trees are
  * walls of bark in the mist. Scanned ground, moss of scanned tufts, leaves the sun shines through, a macro lens.
@@ -135,8 +143,10 @@ export const forest: Biome = {
         {asset: 'root a', make: root(1), perMeter: 0.1, z: [0.6, 7], scale: [0.9, 1.7], align: 1, seed: 37, front: true},
         {asset: 'root b', make: root(4), perMeter: 0.08, z: [-8, -2.6], scale: [1, 1.8], align: 1, seed: 38},
         {asset: 'bracken', url: M.bracken, unit: 'height', perMeter: 1.5, z: [-58, -30], scale: [4, 8], sink: 0.03, seed: 44, castShadow: false, material: leaf(1.1)},
-        {asset: 'trunk a', make: trunk(1), perMeter: 0.045, z: [-34, -14], scale: [1.3, 2.4], reach: 80, seed: 39},
-        {asset: 'trunk b', make: trunk(2), perMeter: 0.14, z: [-61, -26], scale: [1.2, 2.2], reach: 80, seed: 40},
+        {asset: 'trunk a', make: trunk(1), perMeter: 0.045, z: [-34, -14], scale: [1.3, 2.4], reach: 80, seed: 39, density: grove},
+        {asset: 'trunk b', make: trunk(2), perMeter: 0.07, z: [-61, -26], scale: [1.2, 2.2], reach: 80, seed: 40, density: grove},
+        {asset: 'trunk a', make: trunk(1), perMeter: 0.03, z: [-38, -20], scale: [1.2, 2], castShadow: false, seed: 46, density: glade},
+        {asset: 'trunk b', make: trunk(2), perMeter: 0.1, z: [-61, -30], scale: [1.2, 2.2], castShadow: false, seed: 47, density: glade},
     ],
     credits: 'Grove 07 and trail models generated with Python. Fallback pickup: "1950s pickup truck" by Scenario (CC BY 4.0), made with GPT-6 Astra. Plants: TreeGen Studio by SamG-Coder (MIT). Moss, rocks, ground, bark, sky: Poly Haven (CC0). Track, trunks, roots, mushrooms and acorn generated at runtime.',
 }

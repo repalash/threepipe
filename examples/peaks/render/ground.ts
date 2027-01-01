@@ -59,7 +59,7 @@ export class GroundBand {
     stepCentres: number[] = []
     readonly waters: Waters
 
-    constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly biome: Biome, readonly density = 1,
+    constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly biome: Biome, readonly density = 1, readonly moss = 1,
         /** The stage's surface patches (ice, oil, mud): the road is tinted where one lies. */
         readonly surface?: Surface) {
         this._rows = rowParams(biome.ground.detail)
@@ -101,7 +101,7 @@ export class GroundBand {
                 })
             }
             t.updateMatrixWorld(true)
-            this._templates.set(s.asset + (s.material || s.tint ? ':' + s.seed : ''), s.patch ? patches((s.variants ? variants(t as any).slice(0, s.maxVariants ?? 2) : [t as any]).map(v => s.unit ? unitSize(v, s.unit) : v), s.patch, s.seed)
+            this._templates.set(s.asset + (s.material || s.tint ? ':' + s.seed : ''), s.patch ? patches((s.variants ? variants(t as any).slice(0, s.maxVariants ?? 2) : [t as any]).map(v => s.unit ? unitSize(v, s.unit) : v), {...s.patch, count: Math.ceil(s.patch.count * this.moss)}, s.seed)
                 : (s.variants ? variants(t as any).slice(0, s.maxVariants ?? 2) : [t as any]).map(v => s.unit ? unitSize(v, s.unit) : v))
         }))
         this._makePools()

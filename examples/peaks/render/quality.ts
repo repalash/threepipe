@@ -1,5 +1,5 @@
 import {getUrlQueryParam, SSAOPlugin, ThreeViewer} from 'threepipe'
-import {BloomPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
+import {BloomPlugin, SSGIPlugin, SSReflectionPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
 import type {GpuTimer} from './perf.js'
 
 export type Tier = 'low' | 'mid' | 'high' | 'ultra'
@@ -12,6 +12,10 @@ export interface TierSettings {
     giRays: number
     giSteps: number
     ssao: boolean
+    /** The motion of each object, for TAA (off: the camera's only). */
+    velocity: boolean
+    /** Share of the tufts in each patch of moss. */
+    moss: number
     shadowMap: number
     /** Scatter density multiplier (grass, shrubs, trees). */
     scatter: number
@@ -29,14 +33,16 @@ export interface TierSettings {
 }
 
 export const TIERS: Record<Tier, TierSettings> = {
-    low: {pixels: 0.9e6, maxDpr: 2, giRays: 0, giSteps: 0, ssao: true, shadowMap: 1024, scatter: 0.75, bloom: false, lens: 40, fill: 0.5, ssr: false, minScale: 0.7, giScale: 0.5},
-    mid: {pixels: 1.8e6, maxDpr: 2, giRays: 1, giSteps: 8, ssao: false, shadowMap: 2048, scatter: 0.9, bloom: true, lens: 56, fill: 1, ssr: false, minScale: 0.75, giScale: 0.5},
+    // phones and tablets: where the milliseconds go was measured on an iPad. No SSAO and no velocity pass (TAA follows the
+    // camera alone, which follows the truck): both cost more there than the pixels they are traded for
+    low: {pixels: 1.5e6, maxDpr: 2, giRays: 0, giSteps: 0, ssao: false, velocity: false, shadowMap: 2048, scatter: 0.75, moss: 0.55, bloom: false, lens: 40, fill: 0.78, ssr: false, minScale: 0.6, giScale: 0.5},
+    mid: {pixels: 1.8e6, maxDpr: 2, giRays: 1, giSteps: 8, ssao: false, velocity: true, moss: 1, shadowMap: 2048, scatter: 0.9, bloom: true, lens: 56, fill: 1, ssr: false, minScale: 0.75, giScale: 0.5},
     // a desktop: ~4 MP (a 1440p window at DPR 2 renders near native), half-resolution GI with the bilateral upsample
     // (full resolution costs ~50 % more frame time at 4 MP on an M4 Pro), the floor close to 1
-    high: {pixels: 4e6, maxDpr: 2, giRays: 2, giSteps: 10, ssao: false, shadowMap: 2048, scatter: 1, bloom: true, lens: 80, fill: 1, ssr: true, minScale: 0.8, giScale: 0.5},
+    high: {pixels: 4e6, maxDpr: 2, giRays: 2, giSteps: 10, ssao: false, velocity: true, moss: 1, shadowMap: 2048, scatter: 1, bloom: true, lens: 80, fill: 1, ssr: true, minScale: 0.8, giScale: 0.5},
     // up to 4K UHD (8.3 MP; a 1080p window at DPR 2 renders native), full-resolution GI, no dynamic resolution
     // (captures, fast GPUs)
-    ultra: {pixels: 8.3e6, maxDpr: 2, giRays: 2, giSteps: 12, ssao: false, shadowMap: 4096, scatter: 1, bloom: true, lens: 80, fill: 1, ssr: true, minScale: 1, giScale: 1},
+    ultra: {pixels: 8.3e6, maxDpr: 2, giRays: 2, giSteps: 12, ssao: false, velocity: true, moss: 1, shadowMap: 4096, scatter: 1, bloom: true, lens: 80, fill: 1, ssr: true, minScale: 1, giScale: 1},
 }
 
 /** The tier for this device: ?q=low|mid|high, else phones and tablets low, integrated GPUs mid, the rest high. */
@@ -116,6 +122,8 @@ export class Quality {
                 ssgi.pass.setDirty()
             }
         }
+        const velocity = viewer.getPlugin(VelocityBufferPlugin)
+        if (velocity) velocity.enabled = this.s.velocity
         const ssao = viewer.getPlugin(SSAOPlugin)
         if (ssao) {
             ssao.enabled = this.s.ssao
@@ -158,6 +166,7 @@ export class Quality {
             this._el.textContent = `${(1000 / med).toFixed(0)} fps | GPU ${st.gpu.median} ms | CPU ${st.cpu.median} ms | ${this.tier} x${this.k.toFixed(2)} ${this.viewer.canvas.width}x${this.viewer.canvas.height}`
         }
         if (!this.enabled || now - this._lastChange < 500) return
+        if (!this.perf.gpu.length && this._frames2++ > 200) { this._byInterval(now); return }
         // GPU time only; the 30 frames since the last change (a change resets the history)
         const g = this.perf.gpu.slice(-30)
         if (g.length < 30 || this.perf.gpu.length - this._gpuAtChange < 30) return
@@ -171,6 +180,32 @@ export class Quality {
             this._gpuAtChange = this.perf.gpu.length
             this.fit()
         }
+    }
+
+    private _frames2 = 0
+    private _wait = 3000
+    private _tried = 0
+
+    /**
+     * Without GPU timer queries (Safari): the scale from the frame interval. It goes down when frames come late, and now
+     * and then tries one step up; a step that makes frames late goes back, and the next try waits twice as long.
+     */
+    private _byInterval(now: number) {
+        if (this._fps.length < 60 || now - this._lastChange < 1200) return
+        const late = this._fps.filter(t => t > 21).length / this._fps.length
+        let k = this.k
+        if (late > 0.25) {
+            k = Math.max(this.s.minScale, k * 0.9)
+            if (now - this._tried < 6000) this._wait = Math.min(120000, this._wait * 2)
+        } else if (late < 0.06 && k < 1 && now - this._lastChange > this._wait) {
+            k = Math.min(1, k * 1.1)
+            this._tried = now
+        }
+        if (k === this.k) return
+        this.k = k
+        this._lastChange = now
+        this._fps.length = 0
+        this.fit()
     }
 
     private _overlay() {

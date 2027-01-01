@@ -38,6 +38,7 @@ import {CustomDef, customCar, customCharacter, customRules, decodeDef, defKey, e
 import {Hud} from './ui/hud.js'
 import {GpuTimer} from './render/perf.js'
 import {Dirt, Dust} from './render/effects.js'
+import {maxTexture} from './kit/models.js'
 import {BridgeView} from './render/bridge.js'
 import {giScale, pickTier, Quality} from './render/quality.js'
 import {Shafts} from './forest/air.js'
@@ -117,14 +118,17 @@ const bestKey = (id: string) => {
 async function init() {
     const giMode = getUrlQueryParam('gi') ?? 'half'
     const gi = giScale()
+    const small = pickTier() === 'low'
+    maxTexture.size = small ? 1024 : 0
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false,
         rgbm: true,
         maxHDRIntensity: 8,
         zPrepass: getUrlQueryParam('zp') !== '0',
-        plugins: [GBufferPlugin, SSAAPlugin, new SSAOPlugin(undefined, 1, false), BloomPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin,
-            new SSGIPlugin(HalfFloatType, gi, giMode !== 'off'), new VignettePlugin(false), ColorGradePlugin, new DepthOfFieldPlugin(false)],
+        // a phone gets only the effects of its level: the others hold their buffers even while they are off
+        plugins: [GBufferPlugin, SSAAPlugin, TemporalAAPlugin, new VignettePlugin(false), ColorGradePlugin, new DepthOfFieldPlugin(false),
+            ...small ? [] : [new SSAOPlugin(undefined, 1, false), BloomPlugin, SSReflectionPlugin, VelocityBufferPlugin, new SSGIPlugin(HalfFloatType, gi, giMode !== 'off')]],
     })
     // A camera study is driven by film.advance from its first frame. A hard cut has no temporal history.
     const study = getUrlQueryParam('groveStudy') === '1'
@@ -226,9 +230,6 @@ async function init() {
     let run!: Run
     let itemsView: ItemsView | null = null
     let state: 'menu' | 'play' | 'over' | 'pause' = 'menu'
-    /** The stage's sun, which a big jump lowers a little. */
-    const sunBase = {azimuth: 0, elevation: 0}
-    let sunDip = 0
 
     async function setBiome(id: string) {
         if (biomeId === id) return
@@ -237,7 +238,6 @@ async function init() {
         await applyLook(viewer, sun, {...b.look, fill: b.look.fill * quality.s.fill}, quality.s.shadowMap)
         quality.reflective = !!b.ground.puddles
         quality.apply()
-        Object.assign(sunBase, b.look.sun)
     }
 
     async function loadMode(id: string) {
@@ -264,7 +264,7 @@ async function init() {
         const surface = new Surface(rules, seed + 1, made.profile.startX)
         const wcfg: WorldConfig = {...WORLD, gravity: rules?.gravity ?? WORLD.gravity, groundFriction: rules?.friction ?? WORLD.groundFriction,
             groundRestitution: rules?.restitution ?? WORLD.groundRestitution, drag: rules?.drag, surface}
-        const ground = new GroundBand(viewer, made.profile, BIOMES[made.biome], quality.s.scatter, surface)
+        const ground = new GroundBand(viewer, made.profile, BIOMES[made.biome], quality.s.scatter, quality.s.moss, surface)
         await ground.init()
         const real = BIOMES[made.biome].real
         const trail = new Trail(viewer, made.profile, ground)
@@ -483,15 +483,7 @@ async function init() {
         itemsView?.update(cam.x, sim.time)
         bridges.update(sim, cam.x)
         if (state === 'play') itemsView?.passed(run.lastCheckpoint)
-        // a lighting moment on big air: the sun dips and swings a little (the shadows slide), and comes back on landing
-        const dipTo = !v.crashed && v.airTime > 0.45 ? Math.min(1, (v.airTime - 0.45) / 0.9) : 0
-        sunDip += (dipTo - sunDip) * Math.min(1, dt * (dipTo > sunDip ? 1.5 : 2.5))
-        {
-            const az = (sunBase.azimuth + 7 * sunDip) * Math.PI / 180, el = (sunBase.elevation - 9 * sunDip) * Math.PI / 180
-            sun.dir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az))
-        }
-        // the sun's shadow box follows the camera (snapped, so the shadow texels do not crawl)
-        sun.follow(Math.round(cam.x * 2) / 2, Math.round(fp.y * 2) / 2, -4)
+        sun.follow(cam.x, fp.y, -4)
         world.shafts?.update(cam.x, fp.y, sim.time)
         const focus = BIOMES[biomeId]?.real.focus
         if (dof) {
