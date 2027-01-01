@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Peaks Racing Game</title>
+    <meta name="description" content="Drive a toy truck over mossy hills on a forest floor. A browser game rendered in real time with threepipe.">
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta property="og:image" content="https://files.threepipe.org/a/4f217c2832c50b5a/og.jpg">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2c3a2a">
+    <link rel="apple-touch-icon" href="https://files.threepipe.org/a/4f217c2832c50b5a/icon-180.png">
+    <link rel="icon" href="https://files.threepipe.org/a/4f217c2832c50b5a/icon-192.png">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "three": "./../../dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "planck": "https://cdn.jsdelivr.net/npm/planck@1.5.0/dist/planck.mjs"
+        }
+    }
+    </script>
+    <style id="example-style">
+        html, body {position: fixed; inset: 0; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #9fb8c4;
+            -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%}
+        #canvas-container {position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; overflow: hidden}
+        #mcanvas {display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent; outline: none}
+        #canvas-container, #pk-loader {-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none}
+        /* the loader (ui/loader.ts): painted from the first frame, before the game's script runs */
+        #pk-loader {position: fixed; inset: 0; z-index: 50; overflow: hidden; display: flex; align-items: center; justify-content: center;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #fff; transition: opacity .7s ease;
+            --sky: #2f3a22; --hor: #a9b27a; --l3: #5f6f3c; --l2: #43552b; --l1: #2c3c1d; --ground: #3b2a1c; --deep: #1b130c; --accent: #f2b33d;
+            background: linear-gradient(180deg, var(--sky) 0%, var(--hor) 58%, var(--hor) 100%)}
+        #pk-loader, #pk-loader * {transition-property: opacity, background, fill, color, width; transition-duration: .6s}
+        #pk-loader.gone {opacity: 0; pointer-events: none}
+        #pk-loader > svg {position: absolute; left: 0; width: 100%; bottom: 22%; height: 46%}
+        #pk-loader .pk-ground {position: absolute; left: 0; right: 0; bottom: 0; height: 23%; background: linear-gradient(180deg, var(--l1) 0, var(--l1) 9%, var(--ground) 9%, var(--deep) 100%)}
+        #pk-loader .pk-card {position: relative; text-align: center; padding: 0 16px; width: min(560px, 88vw); transform: translateY(-6vh)}
+        #pk-loader .pk-title {font-weight: 900; font-size: clamp(44px, 11vmin, 104px); letter-spacing: .06em; line-height: 1;
+            text-shadow: 0 .05em 0 rgba(0,0,0,.25), 0 .12em .3em rgba(0,0,0,.25)}
+        #pk-loader .pk-biome {display: inline-block; font-weight: 700; font-size: clamp(15px, 3.2vmin, 24px); margin-top: .6em; min-height: 1.3em; color: var(--accent);
+            letter-spacing: .04em; padding: .15em .8em; border-radius: 1em; background: rgba(0,0,0,.34)}
+        #pk-loader .pk-biome:empty {visibility: hidden}
+        #pk-loader .pk-rule {font-size: clamp(12px, 2.3vmin, 16px); margin-top: .55em; min-height: 1.2em; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.4)}
+        #pk-loader .pk-bar {position: relative; height: 14px; margin: 28px auto 0; width: min(420px, 78vw); border-radius: 8px;
+            background: rgba(0,0,0,.28); box-shadow: inset 0 1px 3px rgba(0,0,0,.35)}
+        #pk-loader .pk-bar i {position: absolute; left: 0; top: 0; bottom: 0; width: 2%; border-radius: 8px; background: var(--accent);
+            box-shadow: 0 0 10px var(--accent); transition: width .35s ease, background .6s}
+        #pk-loader .pk-bar b {position: absolute; top: -21px; left: 2%; width: 30px; height: 18px; margin-left: -18px; transition: left .35s ease}
+        #pk-loader .pk-status {font-size: clamp(12px, 2.2vmin, 15px); margin-top: 12px; opacity: .85; min-height: 1.2em}
+        #pk-loader .pk-tip {font-size: clamp(12px, 2.1vmin, 15px); margin-top: 26px; opacity: .9; line-height: 1.5}
+        #pk-loader .pk-tip kbd {font: inherit; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: rgba(0,0,0,.25)}
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container"><canvas id="mcanvas"></canvas></div>
+<div id="pk-loader">
+    <svg viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+        <path style="fill: var(--l3)" d="M0 170 C120 90 210 120 300 80 C400 30 470 110 560 70 C660 20 760 100 860 60 C960 20 1060 90 1200 50 V400 H0Z"/>
+        <path style="fill: var(--l2)" d="M0 250 C90 200 180 220 270 190 C380 150 450 230 560 200 C680 165 760 220 880 185 C980 160 1090 210 1200 180 V400 H0Z"/>
+        <path style="fill: var(--l1)" d="M0 330 C140 290 230 310 360 285 C500 260 600 320 740 300 C860 280 980 315 1200 290 V400 H0Z"/>
+    </svg>
+    <div class="pk-ground"></div>
+    <div class="pk-card">
+        <div class="pk-title">PEAKS</div>
+        <div class="pk-biome"></div>
+        <div class="pk-rule"></div>
+        <div class="pk-bar"><i></i><b><svg viewBox="0 0 30 18" width="30" height="18"><rect x="2" y="4" width="22" height="7" rx="2" fill="#c8321c"/><rect x="11" y="1" width="8" height="5" rx="1" fill="#c8321c"/><circle cx="8" cy="13" r="3.6" fill="#1c1c1c"/><circle cx="20" cy="13" r="3.6" fill="#1c1c1c"/></svg></b></div>
+        <div class="pk-status">Loading</div>
+        <div class="pk-tip"></div>
+    </div>
+</div>
+</body>
+</html>

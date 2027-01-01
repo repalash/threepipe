@@ -89,6 +89,7 @@ test('entity-component-custom', async({page}) => expect(page).toHaveTitle('Entit
 test('entity-component-plugin', async({page}) => expect(page).toHaveTitle('Entity Component Plugin'))
 test('rapier-physics-plugin', async({page}) => expect(page).toHaveTitle('Physics Playground'))
 test('physics-demolition', async({page}) => expect(page).toHaveTitle('Physics Demolition'))
+test('peaks', async({page}) => expect(page).toHaveTitle('Peaks Racing Game'))
 test('physics-marble-run', async({page}) => expect(page).toHaveTitle('Physics Marble Run'))
 test('physics-ragdolls', async({page}) => expect(page).toHaveTitle('Physics Ragdolls'))
 test('physics-character', async({page}) => expect(page).toHaveTitle('Physics Character'))

@@ -1,0 +1,128 @@
+import {blendLayer} from '../kit/terrain.js'
+import {Noise2, smoothstep} from '../kit/noise.js'
+import {RULES} from '../track/rules.js'
+import type {Biome} from '../biomes/types.js'
+import {leafLight} from './leafLight.js'
+import {bonnets, root, trunk} from './models.js'
+
+const n = new Noise2(61)
+const A = 'https://files.threepipe.org/a/', V1 = 'https://files.threepipe.org/p/ssgi-worlds/v1/'
+/** The two scans with -alpha are the catalog's with their alpha maps put back (tools/alpha_glb.py). */
+/** Models of the asset catalog (cloud.threepipe.org/catalog): treegen (MIT), Poly Haven (CC0). */
+const M = {
+    bracken: A + 'aabc72928adc2414/bracken-lod1.glb',
+    brackenNear: A + 'aabc72928adc2414/bracken.glb',
+    pinkSorrel: A + '5045a6455270cab4/pink-wood-sorrel-lod1.glb',
+    sorrel: A + '0332ed1c6ef77f30/wood-sorrel.glb',
+    sorrelScan: A + 'a8897aa0/shrub_sorrel_01-alpha-a8897aa0a5f0.glb',
+    moss: A + '432da62f/moss_01-alpha-432da62f0542.glb',
+    oakLeaves: A + '0388ba06f58e420d/oak-leaf-litter-lod1.glb',
+    twigs: A + '5b3339a175a36aec/scattered-twigs-lod1.glb',
+    mossRocks: V1 + 'rock_moss_set_01.glb',
+}
+
+/** Leaves: two-sided, lit through by the sun behind them. */
+const leaf = (strength: number, tint?: [number, number, number]) => (m: any) => {
+    m.side = 2
+    if (tint) m.color.setRGB(...tint)
+    m.roughness = Math.min(m.roughness ?? 1, 0.62)
+    m.registerMaterialExtensions([leafLight(strength)])
+}
+
+/** Where moss grows, 0..1: cushions on both sides of the track, off the wheel ruts. The paint and the moss models share it. */
+const mossAt = (x: number, z: number) => smoothstep(-0.12, 0.3, n.fbm(x * 0.16, z * 0.2 + 9, 4)) * smoothstep(1.5, 2.6, Math.abs(z + 0.2 * n.noise(x * 0.5, 3)))
+
+/**
+ * Forest Floor: the world at a toy's height, after the concept art peaks-concept-forest-* of the asset catalog. One
+ * metre of the game is about 4 cm: bonnet mushrooms stand as high as the truck, ferns arch over it, and the trees are
+ * walls of bark in the mist. Scanned ground, moss of scanned tufts, leaves the sun shines through, a macro lens.
+ */
+export const forest: Biome = {
+    id: 'forest',
+    name: 'Forest Floor',
+    blurb: 'A toy truck, a mossy trail, a long way home',
+    rules: RULES.countryside,
+    character: {slope: 1.05, amp: 0.75, rough: 0.8},
+    look: {
+        sky: 'mossy_forest',
+        skyLight: {ground: 0.25, tint: [0.95, 1, 0.8], saturation: 0.7},
+        fill: 1.5,
+        backgroundIntensity: 1.6,
+        sun: {azimuth: -52, elevation: 34, intensity: 13, kelvin: 4300},
+        exposure: 1.3,
+        fog: {color: '#b4b98a', density: 0.018},
+        grade: {shadows: [0.95, 1.0, 0.98], highlights: [1.07, 1.02, 0.9], saturation: 1.02},
+        vignette: 0.1,
+        plugins: {
+            ssgi: {intensity: 1.1, rayCount: 2, stepCount: 10, autoRadius: false, objectRadius: 2.2, maxScreenRadius: 0.5, falloff: 0, tolerance: 1.2},
+            ssr: {intensity: 1, rayCount: 1, stepCount: 8},
+            bloom: {threshold: 1.4, intensity: 0.1},
+        },
+    },
+    real: {
+        car: 'pickup',
+        camera: {fov: 28, pitch: 5, width: 21, carAt: 0.3, lookUp: 0.035, zoomOut: 0.25},
+        focus: {sharp: 3.2, range: 20, near: 1, far: 0.9},
+        window: [22, 38],
+        shafts: {color: '#ffe2a8', strength: 0.3},
+    },
+    ground: {
+        layers: [
+            {id: 'forrest_ground_01', tile: 9, tint: [0.5, 0.56, 0.3], normal: 1.4},
+            {id: 'mud_forest', tile: 8, tint: [1.1, 0.95, 0.8], normal: 1.5, roughness: 0.85},
+            {id: 'brown_mud_leaves_01', tile: 9, tint: [0.62, 0.5, 0.4], normal: 1.4},
+            {id: 'brown_mud_02', tile: 7, tint: [0.6, 0.5, 0.42], normal: 1.6, roughness: 0.6},
+        ],
+        textureRes: '2k',
+        road: 1.25,
+        lip: 2.3,
+        lipWobble: 0.4,
+        lipRadius: 0.4,
+        faceDepth: 30, faceLean: 0.1, faceRelief: 0,
+        back: 62,
+        backMounds: 2.4,
+        shoulder: 5,
+        backFall: 4,
+        detail: 2.6,
+        front: {depth: 24, drop: 4.6, roll: 1.6},
+        relief: (x, z) => 0.5 * mossAt(x, z) * (0.6 + 0.4 * n.fbm(x * 0.7, z * 0.7, 2)) + 0.16 * n.fbm(x * 0.55, z * 0.6 + 2, 3),
+        puddles: {perMeter: 0.03, water: '#2c2418', mud: '#33261a'},
+        paint: (s, w, tint) => {
+            const az = Math.abs(s.z), moss = mossAt(s.x, s.z), patch = 0.5 + 0.5 * n.fbm(s.x * 0.11, s.z * 0.13 + 4, 3)
+            w[2] = 1
+            blendLayer(w, 0, moss)
+            blendLayer(w, 1, Math.max(1 - smoothstep(1.0, 2.1, az + 0.4 * n.noise(s.x * 0.8, s.z)), smoothstep(0.62, 0.8, patch) * 0.8 * (1 - moss)))
+            // wet, pressed mud in the ruts
+            blendLayer(w, 3, 0.8 * Math.exp(-(((az - 0.7) / 0.26) ** 2)) * smoothstep(0.3, 0.6, patch))
+            const k = 0.8 + 0.4 * patch
+            tint[0] = k; tint[1] = k; tint[2] = k
+        },
+    },
+    scatter: [
+        // moss: scanned tufts, packed where the paint is mossy
+        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 260, z: [-9, -1.4], scale: [0.22, 0.5], sink: 0.1, align: 0.9, seed: 21, castShadow: false, density: mossAt, material: leaf(0.9, [1.5, 1.55, 0.8])},
+        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 420, z: [-0.8, 9], scale: [0.22, 0.52], sink: 0.1, align: 0.9, seed: 22, front: true, castShadow: false, density: mossAt, material: leaf(0.9, [1.5, 1.55, 0.8])},
+        // ferns arching behind the track, thinning into the mist
+        {asset: 'bracken near', url: M.brackenNear, unit: 'height', perMeter: 0.1, z: [-9, -3.6], scale: [2.6, 4.6], sink: 0.03, seed: 23, material: leaf(1.1)},
+        {asset: 'bracken', url: M.bracken, unit: 'height', perMeter: 1.3, z: [-34, -8], scale: [3, 6], sink: 0.03, seed: 24, material: leaf(1.1)},
+        // clover-leaved sorrel with its flowers
+        {asset: 'sorrel scan', url: M.sorrelScan, variants: true, maxVariants: 5, unit: 'height', perMeter: 1.1, z: [0, 8], scale: [0.9, 1.9], sink: 0.02, seed: 25, front: true, material: leaf(1)},
+        {asset: 'pink sorrel', url: M.pinkSorrel, unit: 'height', perMeter: 0.05, z: [0.4, 8], scale: [1.4, 2], sink: 0.02, seed: 26, front: true, material: leaf(1)},
+        {asset: 'sorrel', url: M.sorrel, unit: 'height', perMeter: 0.35, z: [-14, -2.4], scale: [1.0, 1.9], sink: 0.02, seed: 27, material: leaf(1)},
+        // out of focus, close to the lens
+        {asset: 'pink sorrel', url: M.pinkSorrel, unit: 'height', perMeter: 0.05, z: [9, 12.5], scale: [2.2, 3.2], seed: 28, front: true, castShadow: false, material: leaf(1)},
+        {asset: 'bonnets', make: bonnets, perMeter: 0.06, z: [-4.5, -1.9], scale: [1.3, 2.3], sink: 0.03, seed: 29},
+        {asset: 'bonnets', make: bonnets, perMeter: 0.05, z: [0.3, 5], scale: [0.8, 1.3], sink: 0.03, seed: 30, front: true},
+        {asset: 'oak leaves', url: M.oakLeaves, unit: 'width', perMeter: 0.5, z: [-9, 2], scale: [3, 5], sink: -0.004, align: 1, seed: 31, offRoad: true, castShadow: false},
+        {asset: 'oak leaves', url: M.oakLeaves, unit: 'width', perMeter: 0.3, z: [0, 8], scale: [3, 5], sink: -0.004, align: 1, seed: 32, front: true, castShadow: false},
+        {asset: 'twigs', url: M.twigs, unit: 'width', perMeter: 0.5, z: [-0.6, 8], scale: [3, 5.5], align: 1, seed: 33, front: true},
+        {asset: 'twigs', url: M.twigs, unit: 'width', perMeter: 0.3, z: [-9, -2], scale: [3, 5], align: 1, seed: 34},
+        {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 0.16, z: [0.6, 9], scale: [0.7, 2.2], sink: 0.16, align: 0.6, seed: 35, front: true},
+        {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 0.14, z: [-14, -2.8], scale: [0.8, 2.6], sink: 0.16, align: 0.6, seed: 36},
+        {asset: 'root a', make: root(1), perMeter: 0.1, z: [0.6, 7], scale: [0.9, 1.7], align: 1, seed: 37, front: true},
+        {asset: 'root b', make: root(4), perMeter: 0.08, z: [-8, -2.6], scale: [1, 1.8], align: 1, seed: 38},
+        {asset: 'trunk a', make: trunk(1), perMeter: 0.035, z: [-34, -13], scale: [1.3, 2.4], seed: 39},
+        {asset: 'trunk b', make: trunk(2), perMeter: 0.07, z: [-60, -24], scale: [1.2, 2.2], seed: 40},
+    ],
+    credits: 'Pickup: "1950s pickup truck" by Scenario (CC BY 4.0), made with GPT-6 Astra. Plants: TreeGen Studio by SamG-Coder (MIT). Moss, rocks, ground, bark, sky: Poly Haven (CC0). Track, trunks, roots, mushrooms and acorn generated at runtime.',
+}
