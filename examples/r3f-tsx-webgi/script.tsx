@@ -30,7 +30,7 @@ function Watch() {
             }
             const bloom = viewer.getPlugin(BloomPlugin)
             if (bloom) {
-                bloom.pass.threshold = 2
+                bloom.pass!.threshold = 2
             }
             viewer.scene.environmentIntensity = 0.5 // Set the environment map intensity
 
