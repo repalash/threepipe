@@ -370,15 +370,16 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
             db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ?1 AND (?2 = 0 OR data ->> \'$.changed.at\' > ?2) ORDER BY created, rowid').bind(p.id, from),
             db.prepare(`SELECT DISTINCT e.node FROM graph_events e WHERE e.project_id = ?1 AND ?2 > 0 AND e.at > ?2 AND e.data ->> '$.type' = 'removed'
                 AND NOT EXISTS (SELECT 1 FROM graph_nodes n WHERE n.project_id = ?1 AND n.node = e.node)`).bind(p.id, from),
-            // who looked is for the people of the project
+            // who looked is for the people of the project. All of a node, when anyone looked at it since
             db.prepare(`SELECT l.node, l.viewer, u.username, l.count, l.last FROM graph_looks l LEFT JOIN users u ON u.id = l.viewer
-                WHERE l.project_id = ?1 AND ?3 AND l.last > ?2`).bind(p.id, from, p.role ? 1 : 0),
+                WHERE l.project_id = ?1 AND ?3 AND l.node IN (SELECT node FROM graph_looks WHERE project_id = ?1 AND last > ?2)`).bind(p.id, from, p.role ? 1 : 0),
             // when this person came first: what changed before is not news to them
             db.prepare('SELECT unixepoch(MIN(created)) * 1000 AS first FROM graph_looks WHERE project_id = ? AND viewer = ?').bind(p.id, p.user?.id ?? ''),
         ])
-        const seen: Record<string, {people: Record<string, {count: number, last: number}>, agents: number}> = {}
+        // no prototype: a node may be called constructor
+        const dict = <T>(): Record<string, T> => Object.create(null), seen = dict<{people: Record<string, {count: number, last: number}>, agents: number}>()
         for (const l of looks.results) {
-            const s = seen[l.node] ??= {people: {}, agents: 0}
+            const s = seen[l.node] ??= {people: dict(), agents: 0}
             if (l.viewer.endsWith('/agent')) s.agents += l.count
             else if (l.username) s.people[l.username] = {count: l.count, last: l.last}
         }
@@ -445,7 +446,7 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
 
     app.post('/api/v1/factory/:project/files', async(c) => {
         const p = await open(c, 'member'), type = (c.req.header('content-type') || '').split(';')[0].trim().toLowerCase()
-        if (!PICTURES[type]) throw bad(`a picture: ${Object.values(PICTURES).join(', ')}. Anything else goes to /api/v1/uploads or the drive`)
+        if (!Object.hasOwn(PICTURES, type)) throw bad(`a picture: ${Object.values(PICTURES).join(', ')}. Anything else goes to /api/v1/uploads or the drive`)
         if (Number(c.req.header('content-length') || 0) > FACTORY_PICTURE_BYTES) throw new HTTPException(413, {message: `at most ${sizeText(FACTORY_PICTURE_BYTES)}`})
         const bytes = await c.req.arrayBuffer()
         if (!bytes.byteLength || bytes.byteLength > FACTORY_PICTURE_BYTES) throw new HTTPException(413, {message: `a picture up to ${sizeText(FACTORY_PICTURE_BYTES)}`})

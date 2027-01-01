@@ -29,7 +29,7 @@ const as = (l: Line) => l.as ?? 'decided'
 export function decisions(only: string | null) {
     const lines = [...N.values()].flatMap(n => (n.decided ?? []).map((l: Line) => ({n, l}))) as {n: Node, l: Line}[], asks = [...N.values()].filter(n => n.ask)
     const fits: Record<string, [string, (l: Line) => boolean]> = {decided: ['Decided', l => as(l) === 'decided'], agent: ['Filled in by an agent', l => l.who === 'agent' && as(l) === 'decided'], later: ['For later', l => as(l) === 'later'], dropped: ['Dropped', l => as(l) === 'dropped']}
-    const now = only === 'open' || only && fits[only] ? only : 'decided', by = new Map<Node, Map<Node, Line[]>>()
+    const now = only === 'open' || only && Object.hasOwn(fits, only) ? only : 'decided', by = new Map<Node, Map<Node, Line[]>>()
     for (const {n, l} of lines) if (fits[now]?.[1](l)) {
         const branch = path(n)[1] ?? n, ns = by.get(branch) ?? by.set(branch, new Map()).get(branch)!
         ns.set(n, [...ns.get(n) ?? [], l])
@@ -99,7 +99,7 @@ ${same.size ? `<section class="panel"><h2>What they share</h2><p>The same kind o
 export async function ways(id: string | null) {
     const nodes = await api<{nodes: Node[]}>('/factory/workflows').then(d => d.nodes, () => []), list = nodes.filter(w => w.kind === 'way')
     const from = (f: string) => { const [p, n = ''] = f.split('/'); return `<a href="${E(away(p, n))}">${E(p.replaceAll('-', ' '))}, ${E(n.replaceAll('-', ' '))}</a>` }
-    $('ways').innerHTML = `<section class="panel"><h2>Workflows</h2><p>An agent gets the right one by itself, with the node. When it learns something, it writes it here, and every agent after it knows it, in every project.</p><div class="row">${list.map(w => `<a class="chip" href="#way=${E(w.id)}">${E(w.name)}</a>`).join('')}</div></section>${list.map(w => `<section class="panel" id="way-${E(w.id)}"><h2>${E(w.name)}</h2><p>${E(w.says)}${w.for?.length ? ` For: ${w.for.map((k: string) => E((KIND[k] ?? k).replace(/^An? /, '').toLowerCase())).join(', ')}.` : ''}</p><ol class="steps">${(w.steps ?? []).map((t: string) => `<li>${E(t)}</li>`).join('')}</ol>${w.learned?.length ? `<h3 class="sub">Learned</h3><ul class="steps">${w.learned.map((l: any) => `<li>${E(l.says)}${l.from ? ` <span class="muted">${from(String(l.from))}</span>` : ''}</li>`).join('')}</ul>` : ''}</section>`).join('')}`
+    $('ways').innerHTML = `<section class="panel"><h2>Workflows</h2><p>An agent gets the right one by itself, with the node. When it learns something, it writes it here, and every agent after it knows it, in every project.</p><div class="row">${list.map(w => `<a class="chip" href="#way=${E(w.id)}">${E(w.name)}</a>`).join('')}</div></section>${list.map(w => `<section class="panel" id="way-${E(w.id)}"><h2>${E(w.name)}</h2><p>${E(w.says)}${w.for?.length ? ` For: ${w.for.map((k: string) => E((Object.hasOwn(KIND, k) ? KIND[k] : k).replace(/^An? /, '').toLowerCase())).join(', ')}.` : ''}</p><ol class="steps">${(w.steps ?? []).map((t: string) => `<li>${E(t)}</li>`).join('')}</ol>${w.learned?.length ? `<h3 class="sub">Learned</h3><ul class="steps">${w.learned.map((l: any) => `<li>${E(l.says)}${l.from ? ` <span class="muted">${from(String(l.from))}</span>` : ''}</li>`).join('')}</ul>` : ''}</section>`).join('')}`
     if (id) document.getElementById('way-' + id)?.scrollIntoView()
 }
 

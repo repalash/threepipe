@@ -13,11 +13,13 @@ const call = async(key, method, p, body, type) => {
     try { return JSON.parse(t) } catch { return t.trim() }
 }
 const person = async n => ({name: n + R, key: (await call('', 'POST', '/table/users/auth/sign-up', {username: n + R, name: n, email: n + R + '@x.test', password: 'pass12345', passwordConfirm: 'pass12345'})).token})
+/** Names that every object has already */
+const ODD = {id: 'constructor', rev: 0, set: {kind: 'constructor', name: 'Constructor', says: 'x', in: 'bridge'}}
 const maya = await person('maya'), tom = await person('tom')
 const agent = await call('', 'POST', '/access/key', (await call(maya.key, 'POST', '/access-links', {name: 'Codex'})).url.split('#')[1], 'text/plain')
 
 await call(agent, 'POST', '/factory', {slug: G, name: 'Peaks', says: 'A toy truck carries acorns home.', as: 'Codex, Peaks'})
-await call(agent, 'PUT', `/factory/${G}/nodes`, {as: 'Codex, Peaks', nodes: [
+await call(agent, 'PUT', `/factory/${G}/nodes`, {as: 'Codex, Peaks', nodes: [ODD,
     {id: 'bridge', rev: 0, set: {kind: 'scene', name: 'The log bridge', says: 'A fallen log over mud.', in: 'world', uses: ['log'], when: 1, want: ['One looks twice.']}},
     {id: 'log', rev: 0, set: {kind: 'thing', name: 'Log', says: 'A log as long as five trucks.', in: 'bridge', uses: ['bark'], ask: 'How long is it?', now: {says: 'A round tube'}, family: 'log-' + R,
         decided: [{says: 'Two metres long.', who: 'agent'}, {says: 'It is oak.', who: 'person', name: 'Maya'}], refs: [{url: 'javascript:window.hacked=1', says: '<img src=x onerror="window.hacked=1">'}]}},
@@ -115,7 +117,10 @@ await test('a picture, as a reference and then the goal; the copied line names t
     const t = await p.evaluate(() => navigator.clipboard.readText())
     assert.ok(t.includes(`The node is "log" in the project "${G}"`) && t.includes(`First read ${PAGE}agents.md`) && t.endsWith('What the person wants: More moss'), t)
     assert.match(await p.evaluate(() => fetch('agents.md').then(r => r.text())), /^# Threepipe factory/)
-    await p.locator('.card .wish').fill('')
+    // the wish stays on the node, and the field is free again
+    await p.locator('.feed').getByText('More moss').waitFor()
+    assert.equal(await p.locator('.card .wish').inputValue(), '')
+    assert.deepEqual((await node('log')).notes.map(l => l.says), ['The ends look cut by a machine.', 'More moss'])
     await p.locator('h1').click()
 })
 await test('an agent makes a version meanwhile: it is there by itself, and the old one comes back with a button', async() => {

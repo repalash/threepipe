@@ -14,7 +14,7 @@ export function U(s: unknown) {
 export const many = (c: number, one: string, more = one + 's') => `${c} ${c === 1 ? one : more}`
 export const STATE: Record<Exclude<State, 'holds'>, string> = {none: 'Not made yet', scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Final'}
 export const KIND: Record<string, string> = {game: 'The game', app: 'The app', action: 'Something it does', branch: 'A branch', idea: 'An idea', look: 'Look', effect: 'An effect', surface: 'A surface', stage: 'A place', scene: 'A scene', group: 'A group', thing: 'A thing', part: 'A part', rule: 'A rule', screen: 'A screen', sound: 'A sound', system: 'Behind the scenes', way: 'A workflow'}
-export const kindOf = (n: Node) => KIND[n.kind] ?? n.kind
+export const kindOf = (n: Node) => Object.hasOwn(KIND, n.kind) ? KIND[n.kind] : n.kind
 
 /** A person by name; an agent by what it calls itself, and whose it is */
 export const who = (by?: By) => !by ? '' : typeof by === 'string' ? by : by.agent ? `${by.as ?? by.agent}, an agent of ${by.user}` : by.user

@@ -16,7 +16,7 @@ interface Answer {
 }
 
 /** The project that is open */
-export let project: Answer['project'], me: Answer['me'], looks: Looks = {}
+export let project: Answer['project'], me: Answer['me'], looks: Looks = Object.create(null)
 export let N = new Map<string, Node>()
 let kids = new Map<string, Node[]>(), users = new Map<string, Node[]>(), at = 0
 
@@ -35,7 +35,8 @@ function index() {
 }
 export async function load(slug: string) {
     const d = await api<Answer>(`/factory/${encodeURIComponent(slug)}`);
-    ({project, me, looks, at} = d)
+    ({project, me, at} = d)
+    looks = Object.assign(Object.create(null), d.looks) // no prototype: a node may be called constructor
     N = new Map(d.nodes.map(n => [n.id, n]))
     index()
 }

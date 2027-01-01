@@ -186,6 +186,16 @@ await test('looks: of each person and of all agents, seen only by people of the 
     const l = is(await call(ben.key, 'GET', P), 200).looks.log
     assert.deepEqual([l.people[ann.name].count, l.people[ben.name].count, l.agents], [2, 1, 2])
     assert.deepEqual(is(await call(eve.key, 'GET', P), 200).looks, {})
+    // only one of them looks again: the answer since then still has all of them
+    await new Promise(r => setTimeout(r, 10_100))
+    const {at} = is(await call(ben.key, 'GET', P), 200)
+    is(await ev(benPage, 'log', {type: 'look'}), 200)
+    const again = is(await call(ben.key, 'GET', `${P}?since=${at}`), 200).looks.log
+    assert.deepEqual([again.people[ann.name].count, again.people[ben.name].count, again.agents], [2, 2, 2])
+    // a name that every object has already
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'constructor', rev: 0, set: {kind: 'constructor', name: 'Constructor', says: 'x', in: 'world'}}]}), 200)
+    is(await ev(annPage, 'constructor', {type: 'look'}), 200)
+    assert.equal(is(await call(annPage, 'GET', P), 200).looks.constructor.people[ann.name].count, 1)
 })
 await test('links lead to the same kind of thing in other projects, and never into a private one', async() => {
     const H = 'other' + R
@@ -230,7 +240,7 @@ await test('pictures: from a member, at an address nobody can guess', async() =>
     const f = await fetch(r.url)
     assert.deepEqual([f.status, f.headers.get('content-type')], [200, 'image/png'])
     is(await call(eve.key, 'POST', P + '/files', PNG, {'content-type': 'image/png'}), 403)
-    is(await call(benPage, 'POST', P + '/files', PNG, {'content-type': 'image/svg+xml'}), 400)
+    for (const t of ['image/svg+xml', 'constructor']) is(await call(benPage, 'POST', P + '/files', PNG, {'content-type': t}), 400)
     is(await call(eve.key, 'PUT', '/uploads/' + r.url.match(/p\/factory-.*/)[0], PNG), 403)
 })
 await test('what happened, page by page', async() => {

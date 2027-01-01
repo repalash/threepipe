@@ -20,7 +20,7 @@ function named(n: Node, all: Node[]) {
     if (!p?.w || !p.h) return ''
     const [x0, y0, x1, y1] = p.at ?? [0, 0, 1, 1], ratio = p.w * (x1 - x0) / (p.h * (y1 - y0))
     // a place the node gives itself, else the middle of the part's own cut of the same picture
-    const where = (k: Node) => n.places?.[k.id] ? [...n.places[k.id], ...n.places[k.id]] : n.goal && goalOf(k)?.url === p.url && !['look', 'rule', 'screen'].includes(k.kind) ? k.goal.at : undefined
+    const where = (k: Node) => n.places && Object.hasOwn(n.places, k.id) ? [...n.places[k.id], ...n.places[k.id]] : n.goal && goalOf(k)?.url === p.url && !['look', 'rule', 'screen'].includes(k.kind) ? k.goal.at : undefined
     const here = all.filter(where).map(k => { const a = where(k); return {k, x: ((+a[0] + +a[2]) / 2 - x0) / (x1 - x0), y: ((+a[1] + +a[3]) / 2 - y0) / (y1 - y0)} }).filter(o => o.x > 0.02 && o.x < 0.98 && o.y > 0.02 && o.y < 0.98)
     return here.length < 2 ? '' : `<section class="panel"><h2>What is in the picture</h2><p>Press a name to open it.</p><div class="scroll"><div class="names" style="max-width:${Math.round(720 * ratio)}px">${crop(p, ratio, 'span')}${here.map(({k, x, y}) => `<a class="name ${state(k)}" href="${href(k)}" data-x="${x}" data-y="${y}" style="left:${x * 100}%;top:${y * 100}%"><span class="dot"></span>${E(k.name)}</a>`).join('')}</div></div></section>`
 }
@@ -65,7 +65,7 @@ export function did(e: {type: string, fields?: string[], version?: {v: number}})
     if (e.type === 'removed') return 'took it out'
     if (f.includes('versions')) return `made version ${e.version?.v ?? ''}`
     const say: Record<string, string> = {state: 'moved it', now: 'changed what it is now', goal: 'chose the goal', claim: 'began or stopped working on it', decided: 'wrote a decision', refs: 'added a reference', notes: 'wrote a note', learned: 'added a lesson', steps: 'changed the steps', ask: 'asked or answered a question', uses: 'changed what it is made of', in: 'put it somewhere else'}
-    return [...new Set(f.map(x => say[x] ?? 'changed the text'))].join(', ')
+    return [...new Set(f.map(x => Object.hasOwn(say, x) ? say[x] : 'changed the text'))].join(', ')
 }
 async function rest(n: Node) {
     const mine = ++asked, here = () => mine === asked

@@ -1,5 +1,5 @@
 import {api, ApiError, auth, follow, type Provider, PROVIDERS, providers, signIn} from './cloud'
-import {load, look, me, N, project, refresh, top} from './graph'
+import {canWork, happen, load, look, me, N, project, refresh, top} from './graph'
 import {$, E, href, many, toast, U} from './html'
 import {act, AGENTS, apart, lines, one} from './node'
 import {all, begin, counts, course, create, decisions, filter, news, people, projects, setting, start, ways} from './lists'
@@ -106,9 +106,21 @@ document.addEventListener('click', e => {
         if (at) Object.assign(b.style, {left: at[0] * 100 + '%', top: at[1] * 100 + '%', width: (at[2] - at[0]) * 100 + '%', height: (at[3] - at[1]) * 100 + '%'})
         d.showModal()
     } else if (copy) {
-        const card = copy.closest('.card')!, say = card.querySelector('.done')!, wish = card.querySelector<HTMLTextAreaElement>('.wish')!.value.trim()
+        const card = copy.closest('.card')!, say = card.querySelector('.done')!, box = card.querySelector<HTMLTextAreaElement>('.wish')!, wish = box.value.trim(), n = N.get(lastNode)
         const text = 'begin' in copy.dataset ? begin() : copy.dataset.copy + (wish ? ` What the person wants: ${wish}` : '')
-        navigator.clipboard.writeText(text).then(() => say.textContent = 'Copied. Paste it into Claude, Codex or ChatGPT.', () => say.innerHTML = `Paste this to an agent: <code>${E(text)}</code>`)
+        void navigator.clipboard.writeText(text).then(() => true, () => false).then(async copied => {
+            if (copied) say.textContent = 'Copied. Paste it into Claude, Codex or ChatGPT.'
+            else say.innerHTML = `Paste this to an agent: <code>${E(text)}</code>`
+            // what the person wants stays on the node, for whoever works on it next
+            if (!wish || !n || !canWork() || 'begin' in copy.dataset) return
+            await doing(null, async() => {
+                await happen(n, {type: 'note', says: wish})
+                box.value = ''
+                if (!copied) return // the text to copy is still on the page
+                show(true)
+                toast('Copied, and kept as a note on this node. Paste it into Claude, Codex or ChatGPT.')
+            })
+        })
     } else if (key) {
         filter.only = filter.only === key.dataset.s ? '' : key.dataset.s!
         go(listed())
