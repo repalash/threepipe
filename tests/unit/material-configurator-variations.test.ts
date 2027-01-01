@@ -31,6 +31,32 @@ describe('MaterialConfiguratorBasePlugin variations', () => {
         expect(variation.materials.map(m => m.name)).toEqual(['silver', 'Gold (18k)'])
     })
 
+    test.each(['strap', 'Metal (1)', 'C++', 'a|b', '[x]', 'Fabric+('])('a key is the name of a material in the scene, not a pattern: %s', (name) => {
+        const plugin = new tp.MaterialConfiguratorBasePlugin()
+        const inScene = material(name)
+        const manager = new tp.MaterialManager()
+        manager.registerMaterial(inScene)
+        ;(plugin as any)._viewer = {materialManager: manager}
+        ;(plugin as any).refreshUi = () => undefined
+        for (const added of ['leather', name]) {
+            const m = material(added)
+            m.color.set('#ff0000')
+            plugin.addVariation(m, name)
+        }
+        expect(plugin.variations.length).toBe(1)
+        expect(plugin.findVariation(name)).toBe(plugin.variations[0])
+        expect(plugin.findVariation(name + '2')).toBeUndefined()
+        inScene.color.set('#ffffff')
+        expect(plugin.applyVariation(plugin.variations[0], 0)).toBe(true)
+        expect(inScene.color.getHexString()).toBe('ff0000')
+    })
+
+    test('an empty key is no key', () => {
+        const plugin = new tp.MaterialConfiguratorBasePlugin()
+        plugin.addVariation(material('leather'), '')
+        expect(plugin.findVariation('leather')).toBe(plugin.variations[0])
+    })
+
     test('without a key, the name of the material is used, or its uuid', () => {
         const plugin = new tp.MaterialConfiguratorBasePlugin()
         const unnamed = material('')

@@ -441,15 +441,15 @@ export class MaterialConfiguratorBasePlugin extends AViewerPluginSync<{'refreshU
     /**
      * Add a material to a variation, creating the variation if there is none.
      * @param material
-     * @param variationKey - the `uuid` of the variation: the name or the uuid of the material in the scene, or a regex for it. The name or the uuid of `material` by default.
+     * @param variationKey - the `uuid` of a variation, or the name or the uuid of the material in the scene that it is for. A variation created for it has it as its `uuid`, matched as it is (`regex` is false: set it to true for a pattern). The name or the uuid of `material` by default.
      * @param cloneMaterial
      */
     addVariation(material?: IMaterial, variationKey?: string, cloneMaterial = true) {
         const clone = cloneMaterial && material?.clone ? material.clone() : material
         if (material && clone) {
-            // the key itself first: as a regex it does not match itself when it has special characters, like `Gold \(18k\)`
+            // the key itself first: the uuid of a variation does not match itself as a regex when it has special characters, like `Gold \(18k\)`
             let variation = variationKey ? this.variations.find(v => v.uuid === variationKey) : undefined
-            if (!variation) variation = this.findVariation(variationKey ?? material.uuid)
+            if (!variation) variation = this.findVariation(variationKey || material.uuid)
             if (!variation && !variationKey && material.name.length > 0) variation = this.findVariation(material.name)
             if (!variation) {
                 variation = this.createVariation(material, variationKey)
@@ -461,11 +461,11 @@ export class MaterialConfiguratorBasePlugin extends AViewerPluginSync<{'refreshU
 
     createVariation(material: IMaterial, variationKey?: string) {
         this.variations.push({
-            uuid: variationKey ?? (material.name.length > 0 ? escapeRegExp(material.name) : material.uuid),
+            uuid: variationKey || (material.name.length > 0 ? escapeRegExp(material.name) : material.uuid),
             title: material.name.length > 0 ? material.name : 'No Name',
             preview: 'generate:sphere',
             materials: [],
-            regex: true,
+            regex: !variationKey, // a key is a name or a uuid, not a pattern: `Metal (1)`, `C++`
         })
         return this.variations[this.variations.length - 1]
     }

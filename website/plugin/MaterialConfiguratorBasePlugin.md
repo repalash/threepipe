@@ -51,7 +51,8 @@ const variation = configurator.createVariation(strapMat)
 configurator.addVariation(leatherMat, variation.uuid)
 configurator.addVariation(rubberMat, variation.uuid)
 
-// A key with no variation yet creates one, with the key as its uuid
+// A key with no variation yet, like the name of another material in the scene, creates one for it.
+// It is matched as it is: set `regex` of the variation to true to use a pattern
 configurator.addVariation(goldMat, 'buckle')
 
 // Or push directly to the variation's materials array
