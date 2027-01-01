@@ -2,7 +2,7 @@ import {BufferAttribute, BufferGeometry, CanvasTexture, Color, LinearFilter, Lin
 import type {TrackProfile} from '../track/profile.js'
 
 /** One slice of a painted stage: a picture seen straight on along the view, between two depths (tools/bridge/scene.py). */
-interface Slice {name: string, /** How far down it looks, radians. */ pitch?: number, x0: number, x1: number, v0: number, v1: number, y: number, near: number, far: number, w: number, h: number}
+interface Slice {name: string, /** Out of focus: blended over the rest, not cut. */ soft?: boolean, /** How far down it looks, radians. */ pitch?: number, x0: number, x1: number, v0: number, v1: number, y: number, near: number, far: number, w: number, h: number}
 
 /**
  * A stage rendered offline (Blender, tools/bridge) in slices from the lens to the far trees. Each slice is a picture with
@@ -29,7 +29,7 @@ export class PaintedStage {
             mesh.castShadow = false
             mesh.userData.__keepShadowDef = true // threepipe sets castShadow on add otherwise
             mesh.frustumCulled = false
-            mesh.renderOrder = i - 20 // near to far: what is hidden is not drawn
+            mesh.renderOrder = (mesh.material as any).transparent ? 20 : i - 20 // near to far: what is hidden is not drawn
             this.viewer.scene.addObject(mesh as any)
             this._meshes.push(mesh)
         }))
@@ -87,7 +87,9 @@ export class PaintedStage {
     }
 
     private _material(pic: ImageBitmap, depth: ImageBitmap, range: number, s: Slice) {
-        const m = new UnlitMaterial({alphaTest: 0.4} as any)
+        // soft edges lie over the rest; the others are cut, and hide what is behind
+        const m = new UnlitMaterial((s.soft ? {transparent: true, depthWrite: false} : {alphaTest: 0.4}) as any)
+        if (s.soft) m.userData.renderToGBuffer = false
         m.map = this._texture(pic, true)
         m.color.setScalar(range)
         m.name = 'Painted ' + s.name
@@ -103,6 +105,8 @@ float paintHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5
 float paintNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(paintHash(i), paintHash(i + vec2(1, 0)), f.x), mix(paintHash(i + vec2(0, 1)), paintHash(i + vec2(1, 1)), f.x), f.y); }
 // the picture with its water carried along and its leaves stirred; the cut-out stays where it is
 vec4 paintSample(sampler2D tex, vec2 uv) {
+    // the size of a pixel in the picture, taken here: inside the branches it would be wrong along their edges
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
     vec4 still = texture2D(tex, uv);
     vec4 k = texture2D(paintMask, uv);
     vec2 p = uv * paintSize;
@@ -111,12 +115,12 @@ vec4 paintSample(sampler2D tex, vec2 uv) {
         float t = paintTime * 0.42 + 0.35 * paintNoise(p * 0.7), a = fract(t), b = fract(t + 0.5);
         vec2 wob = vec2(paintNoise(p * 1.7 + vec2(0.0, -paintTime * 1.1)) - 0.5, 0.6 * (paintNoise(p * 2.3 + vec2(5.0, -paintTime * 1.5)) - 0.5)) * 0.34;
         vec2 flow = vec2(0.1, 0.75) * k.g;
-        vec3 A = texture2D(tex, uv - (flow * (a - 0.5) + wob * k.g) / paintSize).rgb, B = texture2D(tex, uv - (flow * (b - 0.5) + wob * k.g) / paintSize).rgb;
+        vec3 A = textureGrad(tex, uv - (flow * (a - 0.5) + wob * k.g) / paintSize, dx, dy).rgb, B = textureGrad(tex, uv - (flow * (b - 0.5) + wob * k.g) / paintSize, dx, dy).rgb;
         still.rgb = mix(still.rgb, mix(A, B, abs(1.0 - 2.0 * a)), smoothstep(0.1, 0.6, k.g));
     } else if (k.b > 0.05) {
         float gust = 0.5 + 0.5 * sin(paintTime * 0.6 - p.x * 0.18);
         vec2 sway = vec2(sin(paintTime * 1.9 + p.x * 1.3 + p.y * 0.8), 0.5 * cos(paintTime * 1.5 + p.x * 0.9)) * 0.035 * gust;
-        still.rgb = mix(still.rgb, texture2D(tex, uv + sway / paintSize).rgb, k.b);
+        still.rgb = mix(still.rgb, textureGrad(tex, uv + sway / paintSize, dx, dy).rgb, k.b);
     }
     return still;
 }
