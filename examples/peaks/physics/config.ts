@@ -112,7 +112,7 @@ export interface VehicleConfig {
 }
 
 /**
- * The jeep, after the mechanics spec (harness/ref/game/mechanics.md, section 3.4): a stubby open 4x4 like Prime
+ * The jeep, a stubby open 4x4 like Prime
  * Peaks' and Hill Climb Racing's starter cars. 3.3 m long, 2.3 m wheelbase, 0.42 m wheels, 350 kg body, rear-wheel
  * drive with 900 N m and a 20 m/s (72 km/h) top speed, 5 Hz / 0.7 suspension with -0.20/+0.12 m travel, air control
  * 4 rad/s. The driver's head stands above the windscreen, so a roof landing kills. Upgrades scale these values.

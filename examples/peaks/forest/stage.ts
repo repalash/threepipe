@@ -63,7 +63,8 @@ export const forest: Biome = {
         car: 'pickup',
         camera: {fov: 28, pitch: 5, width: 21, carAt: 0.3, lookUp: 0.035, zoomOut: 0.25},
         focus: {sharp: 3.2, range: 20, near: 1, far: 0.9},
-        window: [22, 38],
+        // the sun stands ahead of the track: trunks up to ~75 m on shade what is in view
+        window: [22, 80],
         shafts: {color: '#ffe2a8', strength: 0.3},
     },
     ground: {

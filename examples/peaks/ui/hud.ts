@@ -1,3 +1,4 @@
+import {BIOMES} from '../biomes/index.js'
 import type {Bonus, EndReason} from '../game/run.js'
 
 const CSS = `
@@ -76,8 +77,8 @@ const CSS = `
 .pk-help.gone{opacity:0}
 `
 
-/** The credits line of the menu. */
-export const CREDITS = 'Rendered with WebGI and threepipe. Physics: planck.js (MIT). Textures, skies and scanned models: Poly Haven (CC0). Trees: EZ-Tree by Daniel Greenheck (MIT). Jeep, track and props generated in code.'
+/** The credits line of the menu: the engine's, then each stage's. */
+const CREDITS = ['Rendered with threepipe and its WebGI plugins. Physics: planck.js (MIT).', ...Object.values(BIOMES).map(b => b.credits)].join(' ')
 
 const COIN = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f2b51d"/><circle cx="12" cy="12" r="8.2" fill="#ffd34a" stroke="#d68f0c" stroke-width="1.2"/>
 <path d="M12 6.2l1.7 3.6 3.9.4-2.9 2.6.8 3.9L12 14.8l-3.5 1.9.8-3.9-2.9-2.6 3.9-.4z" fill="#e39a12"/></svg>`
