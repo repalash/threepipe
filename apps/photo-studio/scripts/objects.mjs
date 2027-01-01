@@ -53,7 +53,7 @@ async function exportTo(folder, only) {
             const doc = await io.readBinary(Buffer.from(glb, 'base64'))
             await doc.transform(
                 dedup(),
-                prune(),
+                prune({keepAttributes: true}), // the studio's own materials need the UVs of what shines
                 weld(),
                 textureCompress({encoder: sharp, targetFormat: 'webp', quality: 82}),
                 meshopt({encoder: MeshoptEncoder, level: 'medium'})

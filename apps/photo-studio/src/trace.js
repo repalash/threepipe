@@ -89,7 +89,35 @@ export function label({geometry, material}) {
     ink.color.setRGB(0.011, 0.006, 0.003)
     return new T.Mesh(geo, ink)
 }
-function sceneFor({scene, root, camera, d, rig, rawRoom}) {
+/** What a pane shows of the world outside, from where the camera stands, as a picture: its shader (sources.js) is not for the tracer */
+function viewThrough(renderer, {material, matrixWorld}, eyeAt) {
+    const picture = new T.WebGLRenderTarget(512, 512, {depthBuffer: false}),
+        quad = new T.FullScreenQuad(
+            new T.ShaderMaterial({
+                depthTest: false,
+                uniforms: {...material.uniforms, pane: {value: matrixWorld}, eyeAt: {value: eyeAt}},
+                vertexShader:
+                    'varying vec3 wp;uniform mat4 pane;void main(){wp=(pane*vec4(uv-.5,0.,1.)).xyz;gl_Position=vec4(position.xy,0.,1.);}',
+                // halved: the picture has values up to 1, and a sky is brighter
+                fragmentShader:
+                    'uniform vec3 eyeAt;' +
+                    material.fragmentShader.replace('cameraPosition', 'eyeAt').replace(')*gain,1.)', ')*gain*.5,1.)'),
+            })
+        )
+    renderer.setRenderTarget(picture)
+    quad.render(renderer)
+    renderer.setRenderTarget(null)
+    const mat = new T.MeshStandardMaterial({
+        color: 0,
+        roughness: 1,
+        emissive: 0xffffff,
+        emissiveMap: picture.texture,
+        emissiveIntensity: 2,
+        side: T.DoubleSide,
+    })
+    return {plane: new T.PlaneGeometry(1, 1), mat, parts: [picture, quad.material, quad]}
+}
+function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
     const shot = new T.Scene(),
         eye = camera.clone(),
         raw = rawRoom()
@@ -183,6 +211,16 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
             if (!o.isMesh) return
             const m = o.material
             if (m.transparent && m.isMeshBasicMaterial) return
+            if (m.isShaderMaterial) {
+                if (!m.uniforms.field?.value) return
+                const {plane, mat, parts} = viewThrough(renderer, o, camera.position)
+                const pane = new T.Mesh(plane, mat)
+                pane.matrixAutoUpdate = false
+                pane.matrix.multiplyMatrices(unit, o.matrixWorld)
+                shot.add(pane)
+                made.push(plane, mat, ...parts)
+                return
+            }
             const mat = physical(m)
             if (m.isMeshBasicMaterial && m.map) {
                 mat.emissive.copy(m.color)

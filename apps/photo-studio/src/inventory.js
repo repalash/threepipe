@@ -109,11 +109,18 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
                 } else to.add(mesh)
             }
         }
+        model.updateMatrixWorld(true)
         const root = model.children.length === 1 && !model.children[0].isMesh ? model.children[0] : model
         const meshesOf = node => {
             const list = []
-            node.updateWorldMatrix(true, true)
-            const back = node.matrixWorld.clone().invert()
+            // in metres, as the whole file says: a group around it all may scale or turn it. A part is seen from its own hinge
+            const back = new T.Matrix4()
+            if (node !== root) {
+                const at = new T.Vector3(),
+                    turn = new T.Quaternion()
+                node.matrixWorld.decompose(at, turn, new T.Vector3())
+                back.compose(at, turn, new T.Vector3(1, 1, 1)).invert()
+            }
             node.traverse(o => {
                 if (!o.isMesh || (node === root && moving(o))) return
                 const flat = new T.Mesh(o.geometry, o.material)

@@ -20,7 +20,7 @@ import {finder} from './finder.js'
 import {renderDialog} from './render-dialog.js'
 import {APP_NAME} from './name.js'
 import {cutOut, smoothPhoto} from './smooth.js'
-import {$, all, button, closeModal, html, icons, modal, onExport, rememberScreen, save, setScreen, toast} from './page.js'
+import {$, all, button, closeModal, html, icons, linkAsks, modal, onExport, rememberScreen, save, setScreen, toast} from './page.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
 const v = (...p) => new T.Vector3(...p),
@@ -2818,11 +2818,9 @@ async function start({resume, choice}) {
     mini.draw()
     requestAnimationFrame(frame)
     useInventory(renderer) // the photo is there: now what may be newer than what is built in
-    /** What opens this again, while nobody touched it: a sample with its light */
-    const asks = () => (cloud.untouched() && !own(models[subject]) ? {model: models[subject].id, rig: rigs[current][0]} : {})
     if (params.get('quick') !== '1') rememberScreen(false)
     if (params.get('quick') === '1' && goal?.film) {
-        setScreen(false, {...asks(), view: 'motion'})
+        setScreen(false, {model: models[subject].id, view: 'motion'})
         document.documentElement.classList.remove('openingQuick')
         filmFirst = true
     } else if (params.get('quick') === '1') {
@@ -2845,7 +2843,11 @@ async function start({resume, choice}) {
         quick = quickEditor({
             state: () => ({rig, cam, current, subject, models, loading, recording, choices, variant, rot, spin}),
             cloud,
-            asks,
+            /** What opens this again: the link, or the sample that is there without one */
+            asks() {
+                const link = linkAsks()
+                return Object.keys(link).length || own(models[subject]) ? link : {model: models[subject].id}
+            },
             thumbnail,
             chooseModel,
             photoNav,
@@ -3001,8 +3003,8 @@ async function start({resume, choice}) {
         back.setAttribute('aria-label', back.title)
         back.innerHTML = '<i data-lucide="wand-sparkles"></i>'
         back.onclick = async () => {
-            await cloud.keep()
-            setScreen(true, asks())
+            await cloud.touch()
+            setScreen(true)
             location.reload()
         }
         $('rail').prepend(back)
