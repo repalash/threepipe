@@ -12,7 +12,7 @@ const FULL = 'studio-full'
 const ASKS = ['start', 'goal', 'model', 'rig', 'surface', 'view', 'compare', 'inspect', 'template', 'trace', 'preset']
 /**
  * Puts the screen in the address, so a reload stays on it, and remembers it for the first page's Continue. `asks`: what opens the same
- * again, for a project nobody touched yet: it is kept nowhere else.
+ * again, while nobody touched it and it is kept nowhere else.
  */
 export function setScreen(quick, asks = {}) {
     const url = new URL(location.href)
@@ -29,6 +29,11 @@ export function rememberScreen(quick) {
     } catch {
         // no storage in a sandboxed preview: Continue opens Quick edit
     }
+}
+/** What the link of this page asks for, to keep it in the address */
+export function linkAsks() {
+    const params = new URLSearchParams(location.search)
+    return Object.fromEntries(ASKS.filter(key => key !== 'start' && params.has(key)).map(key => [key, params.get(key)]))
 }
 /** The person changed something: a reload opens their work from here on, not the link they came with. */
 export function forgetLink() {

@@ -198,6 +198,8 @@ export function connect(studio: Studio) {
         },
         /** Whether nobody changed anything since it opened: then it is kept nowhere. */
         untouched: () => projects.doc?.pristine ?? true,
+        /** Keeps the project from now on, as if something had changed. */
+        touch: () => projects.touch(),
         /** Keeps the project on this device now, before something takes the page away. */
         keep() {
             projects.look()
