@@ -50,6 +50,10 @@ export type VelocityBufferPluginPass = GBufferRenderPass<'velocityBuffer', Veloc
  * Velocity Buffer Plugin
  *
  * Adds a pre-render pass to render the normal buffer to a render target that can be used for postprocessing.
+ *
+ * The instances of an `InstancedMesh` are matched with the frame before by their index. A mesh whose instances never move, but
+ * whose list changes (plants culled to the view, streamed chunks), sets `userData.staticInstances = true`: its instances have the
+ * motion of the mesh only, whatever their order, and no history is kept for them.
  * @category Plugins
  */
 @uiFolderContainer('Velocity Buffer Plugin (for TAA)')
@@ -262,15 +266,21 @@ export class SSVelocityMaterial extends ShaderMaterial {
     private _previousWorldMatrices: Record<string, {previous: Matrix4, current: Matrix4, frame: number}> = {}
     /**
      * Previous instance matrices per instanced mesh: two float textures, the one written last frame is read by this
-     * frame's draw while this frame's matrices go into the other (once per render, for all of the mesh's groups).
+     * frame's draw while this frame's matrices go into the other (once per render, for all of the mesh's groups, and only
+     * when `instanceMatrix.version` changed: the matrices of instances at rest are uploaded once).
      * Without them every instance got the mesh's motion only (camera motion for a static mesh), so TAA and the
      * SSGI/SSR history smeared moving instances.
      */
-    private _previousInstanceMatrices: Record<string, {textures: [DataTexture, DataTexture], data: [Float32Array, Float32Array], read: 0 | 1, valid: boolean, capacity: number, frame: number, readNow: DataTexture | null}> = {}
+    private _previousInstanceMatrices: Record<string, {textures: [DataTexture, DataTexture], data: [Float32Array, Float32Array], read: 0 | 1, valid: boolean, version: number, capacity: number, frame: number, readNow: DataTexture | null}> = {}
     /** The dispose listener added to each instanced mesh with a history (removed in {@link dispose}). */
     private _meshListeners = new Map<string, {object: IObject3D, listener: () => void}>()
 
     private _instancePrevious(object: InstancedMesh, frame: number) {
+        if (object.userData.staticInstances) {
+            this.extraUniformsToUpload.instanceMatrixPrevious.value = null
+            this.extraUniformsToUpload.hasInstanceMatrixPrevious.value = false
+            return
+        }
         const capacity = object.instanceMatrix.count
         let e = this._previousInstanceMatrices[object.uuid]
         if (!e || e.capacity !== capacity) {
@@ -298,17 +308,20 @@ export class SSVelocityMaterial extends ShaderMaterial {
                 t.name = 'instanceMatrixPrevious'
                 return t
             }
-            e = this._previousInstanceMatrices[object.uuid] = {textures: [make(0), make(1)], data: [data[0], data[1]], read: 0, valid: false, capacity, frame: -1, readNow: null}
+            e = this._previousInstanceMatrices[object.uuid] = {textures: [make(0), make(1)], data: [data[0], data[1]], read: 0, valid: false, version: -1, capacity, frame: -1, readNow: null}
         }
         if (e.frame !== frame) {
             e.frame = frame
             e.readNow = e.valid ? e.textures[e.read] : null
-            // this frame's matrices, for the next frame
-            const w = 1 - e.read as 0 | 1
-            e.data[w].set(object.instanceMatrix.array)
-            e.textures[w].needsUpdate = true
-            e.read = 1 - e.read as 0 | 1
-            e.valid = true
+            // this frame's matrices, for the next frame (the texture to read has them already when none changed)
+            if (!e.valid || e.version !== object.instanceMatrix.version) {
+                const w = 1 - e.read as 0 | 1
+                e.data[w].set(object.instanceMatrix.array)
+                e.textures[w].needsUpdate = true
+                e.read = w
+                e.version = object.instanceMatrix.version
+                e.valid = true
+            }
         }
         const u = this.extraUniformsToUpload
         u.instanceMatrixPrevious.value = e.readNow

@@ -8,6 +8,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
+- `VelocityBufferPlugin`: `userData.staticInstances` on an `InstancedMesh` whose instances never move but whose list changes (culled to the view, streamed): they have the motion of the mesh only. They were matched with the frame before by index, so a changed list gave resting instances a false motion for a frame, which TAA, SSR and SSGI smeared
 - `AdvancedGroundPlugin`: `edgeFade`, `edgeFadeStart` and `edgeFadeEnd`, a radial alpha fade of a transparent ground, with or without baked shadows (`edgeFadeExtension`)
 - `AdvancedGroundPlugin`: `reflectionDistortion` (`Reflector2.distortion`), the planar reflection bent by the ground's normal or bump map as in three.js `Water`, for its central sample and its blur taps. A uniform: animating it does not recompile
 - `AdvancedGroundPlugin`: `reflectionEnvironment` (`Reflector2.environment`), the environment map where the planar reflection has no object, so a dark object on a light glossy ground has a dark reflection. Off by default: the reflections only add light, as before
@@ -15,6 +16,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `VelocityBufferPlugin` uploads the instance matrices of an `InstancedMesh` for the next frame only when they changed (`instanceMatrix.version`). It uploaded all of them, to the mesh's full capacity, in every frame
 - `AdvancedGroundPlugin`: the baked shadow of a small model (a ground of up to about 1.5 units) was empty. The near plane of the bake's light (`RandomizedDirectionalLight`) was one unit too far, so it cut the model away
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
 

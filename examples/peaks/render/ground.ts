@@ -622,6 +622,8 @@ export class GroundBand {
                     im.castShadow = s.castShadow ?? true
                     im.receiveShadow = true
                     im.frustumCulled = false
+                    // the list changes with the view, the plants stay where they are (VelocityBufferPlugin)
+                    im.userData.staticInstances = true
                     // alpha-tested cards draw after the opaque meshes: the G-buffer and velocity passes switch their
                     // shader variant (alpha map on/off) at each change, which costs far more than the draw itself
                     if (c.material?.alphaTest > 0) im.renderOrder = 1
