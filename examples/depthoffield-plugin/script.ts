@@ -19,7 +19,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         // rgbm: false,
-        plugins: [LoadingScreenPlugin, SSAAPlugin, BloomPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']}), SSAAPlugin, BloomPlugin, PickingPlugin],
     })
 
     const dofPlugin = viewer.addPluginSync(DepthOfFieldPlugin)

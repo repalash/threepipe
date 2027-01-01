@@ -60,7 +60,7 @@ function App() {
             }}
             plugins={[
                 // Show a loading screen while the model is downloading
-                LoadingScreenPlugin,
+                new LoadingScreenPlugin({preset: 'Blue', colors: ['#0d2f6e', '#2f6fd0', '#9db4d6']}),
                 ProgressivePlugin,
                 // Enable progressive rendering and SSAA
                 GBufferPlugin,

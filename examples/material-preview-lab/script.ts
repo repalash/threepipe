@@ -26,7 +26,7 @@ const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
     renderScale: 'auto',
-    plugins: [LoadingScreenPlugin, MaterialPreviewPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Gold'}), MaterialPreviewPlugin],
 })
 viewer.scene.setBackgroundColor('#202024') // first, the loading screen has it too
 

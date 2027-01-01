@@ -13,7 +13,7 @@ const viewer = new ThreeViewer({
     msaa: false,
     rgbm: true,
     zPrepass: false,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Pearl'})],
 })
 
 async function init() {

@@ -27,7 +27,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, UndoManagerPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#b07a4a', '#3f7f5f', '#c03a35']}), UndoManagerPlugin],
     })
     viewer.scene.setBackgroundColor(0xe9e6e1) // first, the loading screen has it too
 

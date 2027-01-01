@@ -15,7 +15,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         rgbm: false,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#f2f2f2', '#9a9a9a', '#5a5a5a']})],
     })
     viewer.scene.backgroundColor = new Color().set('black')
     viewer.getPlugin(TonemapPlugin)!.exposure = 0.04

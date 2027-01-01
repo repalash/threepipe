@@ -23,6 +23,8 @@
     </script>
 
     <style>
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #17181c; }
         html, body, #root{
             width: 100%;
             height: 100%;

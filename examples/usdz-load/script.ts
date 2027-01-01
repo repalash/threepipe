@@ -29,7 +29,7 @@ async function init() {
             allowedExtensions: ['usdz', 'usda', 'usdc', 'usd', 'hdr', 'exr'],
             addOptions: {disposeSceneObjects: true, autoSetEnvironment: true},
         },
-        plugins: [LoadingScreenPlugin, USDZLoadPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Gold', colors: ['#d08a4f']}), USDZLoadPlugin],
     })
     setupStage(viewer, {background: '#1d1f24', shadow: '#000000'})
 

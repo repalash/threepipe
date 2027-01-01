@@ -21,7 +21,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, CameraViewPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#2b3fd6', '#2f9e6b', '#8fb6e8']}), CameraViewPlugin],
     })
     const popmotion = viewer.getOrAddPluginSync(PopmotionPlugin)
 

@@ -17,7 +17,7 @@ async function init() {
                 autoSetEnvironment: true, // when hdr is dropped
             },
         },
-        plugins: [LoadingScreenPlugin, Rhino3dmLoadPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#dfe4ea', '#9aa4b0', '#5f6b78']}), Rhino3dmLoadPlugin],
     })
     setupStage(viewer, {background: '#26282c', shadow: '#000000'})
 

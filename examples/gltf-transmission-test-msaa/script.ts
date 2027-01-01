@@ -13,7 +13,7 @@ const viewer = new ThreeViewer({
     msaa: true,
     rgbm: true,
     zPrepass: false,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#8a5a4c', '#d3a4d8', '#8a9a3b']})],
 })
 
 async function init() {

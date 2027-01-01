@@ -26,7 +26,7 @@ async function init() {
         renderScale: 'auto',
         // GBufferPlugin is required for per-material LUT selection (bit flags read by the shader).
         // Without it, LUTPlugin still works as a single global LUT (slot 0 only).
-        plugins: [LoadingScreenPlugin, GBufferPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#e0672f', '#1f9aa0', '#f3c15a']}), GBufferPlugin],
     })
     viewer.scene.setBackgroundColor('#2d3436') // first, the loading screen has it too
 

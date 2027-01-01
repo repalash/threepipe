@@ -17,7 +17,7 @@ async function init() {
                 autoSetBackground: false,
             },
         },
-        plugins: [LoadingScreenPlugin, FrameFadePlugin, SSAAPlugin, EnvironmentControlsPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#c98a4f', '#b0703a', '#8f5c30']}), FrameFadePlugin, SSAAPlugin, EnvironmentControlsPlugin],
     })
 
     viewer.scene.mainCamera.controlsMode = 'environment'

@@ -8,7 +8,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, GLTFAnimationPlugin, new TimelineUiPlugin(false)],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#a84a22', '#d9733a', '#7a3216']}), GLTFAnimationPlugin, new TimelineUiPlugin(false)],
     })
     viewer.scene.mainCamera.position.set(4, 2, 5)
     viewer.scene.mainCamera.fov = 70

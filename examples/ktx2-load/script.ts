@@ -20,7 +20,7 @@ async function init() {
         dropzone: {
             allowedExtensions: ['ktx2'],
         },
-        plugins: [KTX2LoadPlugin, LoadingScreenPlugin],
+        plugins: [KTX2LoadPlugin, new LoadingScreenPlugin({preset: 'XYZ'})],
     })
 
     viewer.scene.setBackgroundColor('#555555')

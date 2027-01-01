@@ -48,7 +48,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, UndoManagerPlugin, TransformControlsPlugin, Object3DWidgetsPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, UndoManagerPlugin, TransformControlsPlugin, Object3DWidgetsPlugin, new LoadingScreenPlugin({preset: 'Sticker'})],
     })
     viewer.scene.setBackgroundColor('#2d3038') // first, the loading screen has it too
     const decals = viewer.addPluginSync(ProjectedDecalsPlugin)

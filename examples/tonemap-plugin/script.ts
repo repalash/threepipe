@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         tonemap: true, // this is true by default
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Car paint', colors: ['#e0672f', '#f3b13a', '#1f9aa0']})],
     })
 
     // A GBuffer(depth buffer here) is required for the `tonemapBackground` flag in TonemapPlugin to work

@@ -15,7 +15,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, new LoadingScreenPlugin({preset: 'White paper'})],
         dropzone: {
             addOptions: {
                 disposeSceneObjects: true,

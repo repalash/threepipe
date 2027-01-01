@@ -5,7 +5,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#0f6a80', '#37c5d1', '#d08a35']})],
 })
 
 async function init() {
