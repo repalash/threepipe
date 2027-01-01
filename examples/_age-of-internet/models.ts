@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HOMES, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
+import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HALL, HOMES, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -182,6 +182,25 @@ export function officeGeometry(side = 0, level = 1, sign = 'OFFICE'): BufferGeom
         ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words(sign, sign.length < 3 ? 0.17 : 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
     ])
 }
+/** Where the cabinets stand in a server hall, from its middle (m): three rows, with room to walk between them */
+export const RACKS = Array.from({length: 18}, (_, i) => ({x: (i % 6 - 2.5) * 1.62, z: 2.35 - Math.floor(i / 6) * 2.15}))
+/** So much bigger is a server in the hall than in somebody's hands */
+export const RACKED = 1.75
+/** A cool floor with a low wall at the back and at the left, its sign, and a fan that keeps it cool */
+export function hallGeometry(side = 0): BufferGeometry {
+    const w = HALL.w / 1000, d = HALL.h / 1000, [cap, dark] = COLORS[side], wall = '#dfe6e6', tiles: Part[] = []
+    for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) tiles.push(box(0.97, FLOOR, 0.97, (x + z) % 2 ? '#c3ced1' : '#b7c3c7', x + 0.5 - w / 2, 0, z + 0.5 - d / 2))
+    return merge([
+        box(w + 0.3, FLOOR - 0.02, d + 0.3, '#93a2a7'), ...tiles,
+        box(w, 1.5, 0.2, wall, 0, 0, 0.1 - d / 2), box(0.2, 1.5, d, wall, 0.1 - w / 2, 0, 0), box(w + 0.1, 0.1, 0.32, cap, 0, 1.5, 0.1 - d / 2), box(0.32, 0.1, d + 0.1, cap, 0.1 - w / 2, 1.5, 0),
+        ...[-1, 1].map(i => box(0.14, 2.7, 0.14, dark, i * 2.7, 0, 0.1 - d / 2)), box(5.6, 1.15, 0.12, '#fffdf5', 0, 2.1, 0.1 - d / 2), ...words('SERVER', 0.155, cap, 2.29, 0.18 - d / 2),
+        // pipes, and the fan
+        ...[0, 1].map(i => box(w - 1.2, 0.12, 0.12, '#8fa3ad', 0.3, 0.9 + i * 0.25, 0.3 - d / 2)), box(1.5, 0.9, 1.3, '#aab8bd', w / 2 - 0.95, FLOOR, 0.95 - d / 2), tube(0.5, 0.5, 0.06, '#33434d', w / 2 - 0.95, 0.99, 0.95 - d / 2), ...[0, 1, 2].map(i => box(0.9, 0.03, 0.12, '#dfe6e6', w / 2 - 0.95, 1.03, 0.95 - d / 2, [0, i * Math.PI / 3, 0])),
+    ])
+}
+/** Where a cabinet can stand, and its lights */
+export const rackPadGeometry = () => merge([box(1.16, 0.03, 0.96, '#8fa0a6')])
+export const rackLightGeometry = (k: number) => merge([0, 1, 2, 3, 4].filter(i => (i + k) % 3 !== 2).map(i => box(0.07, 0.05, 0.02, ['#7dffa8', '#ffcf1a', '#7dd8ff'][(i + k) % 3], 0.17 + (i + k) % 2 * 0.07, 0.13 + i * 0.18, 0.275)))
 /** One of the tables in the office */
 export function benchGeometry(): BufferGeometry {
     const w = TABLE.w / 1000, d = TABLE.h / 1000
@@ -501,6 +520,8 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'metal') return merge([-0.3, 0, 0.3].flatMap(z => [box(1.15, 0.05, 0.2, '#b9c8cf', 0, 0.13, z), box(1.15, 0.13, 0.06, '#8fa3ad', 0, 0, z)]))
     if (what === 'wires') return merge([part(new TorusGeometry(0.34, 0.09, 7, 20), '#d9793a', [-0.08, 0.09, 0], [Math.PI / 2, 0, 0]), part(new TorusGeometry(0.21, 0.07, 7, 18), '#f0985a', [-0.08, 0.1, 0], [Math.PI / 2, 0, 0]), limb([0.22, 0.09, 0.2], [0.56, 0.05, 0.36], 0.04, '#f0985a')])
     if (what === 'chips') return merge([box(1, 0.06, 0.8, '#1f7a4e'), ...[-0.28, 0.12].flatMap(x => [-0.2, 0.18].map(z => box(0.26, 0.08, 0.22, '#22292c', x, 0.06, z))), box(0.1, 0.05, 0.6, '#ffcf1a', 0.41, 0.06, 0)])
+    // a narrow cabinet with flat boxes in it
+    if (what === 'server') return merge([box(0.62, 1, 0.5, '#2b3740'), box(0.66, 0.05, 0.54, '#3f4f5a', 0, 1), ...[0, 1, 2, 3, 4].map(i => box(0.54, 0.13, 0.03, '#5a6c78', 0, 0.09 + i * 0.18, 0.25)), ...[0, 1, 2, 3, 4].map(i => box(0.2, 0.03, 0.01, '#9fb2bd', -0.13, 0.14 + i * 0.18, 0.268))])
     if (what === 'cash') return coinsGeometry()
     if (what === 'apples') return bagGeometry()
     if (what === 'book') return merge([box(0.36, 0.11, 0.46, '#fffdf5', 0.01, 0.015), box(0.4, 0.03, 0.5, '#c43a2c'), box(0.4, 0.03, 0.5, '#c43a2c', 0, 0.115), box(0.03, 0.14, 0.5, '#a02c20', -0.19), box(0.22, 0.01, 0.1, '#ffcf1a', 0.02, 0.146, -0.08)])

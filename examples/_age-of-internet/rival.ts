@@ -28,7 +28,7 @@ export function siteFor(g: Game): Point | undefined {
     return spots.find(p => isSeen(g, p) && onPath({x: p.x, y: p.y + 3500}) && !onPath(p) && canPlace(g, p.x, p.y))
 }
 /** Open ground for another office, the nearest to where they live: the middle of a plot with nothing on it */
-const officeFor = (g: Game): Point | undefined => MEADOWS.filter(p => isSeen(g, p) && canPlace(g, p.x, p.y, 'office')).sort((a, b) => far(a, baseOf(g).mid) - far(b, baseOf(g).mid))[0]
+const officeFor = (g: Game, what: 'office' | 'hall' = 'office'): Point | undefined => MEADOWS.filter(p => isSeen(g, p) && canPlace(g, p.x, p.y, what)).sort((a, b) => far(a, baseOf(g).mid) - far(b, baseOf(g).mid))[0]
 /** They began with nobody, and have hardly anybody yet */
 const isAlone = (g: Game) => !g.offices[0].level && g.workers.length < 3
 /** What so many workers are, one after the other: each stand has a seller, and there are more builders than collectors */
@@ -51,19 +51,28 @@ export function think(g: Game): Order[] {
         else if (!u.role) out.push({type: 'role', role: 'builder'})
     }
     if ((g.tick + g.side * 7) % (every * TICKS)) return out
-    const roles = crew(g)
+    const roles = crew(g), isFull = !g.halls.some(h => h.racks.includes(undefined))
+    // the first builders work for the server hall, as long as there is room in it
+    let forHall = isFull ? 0 : Math.ceil(roles.slice(0, g.workers.length).filter(k => k === 'builder').length / 2)
     g.workers.forEach((w, i) => {
-        if (w.role !== roles[i]) out.push({type: 'role', who: w.id, role: roles[i]})
+        const role = roles[i], at = role === 'builder' && forHall-- > 0 ? 0 : undefined
+        if (w.role !== role || role === 'builder' && w.first !== at) out.push({type: 'role', who: w.id, role, at})
     })
     if (!knowsPeople(g)) return out
     // one thing at a time: a stand first, then people and better things in turn, and the next age as soon as it can be paid
     // they set something aside already
     if (g.saving) return out
-    const cash = amount(u.has, 'money'), all = goodsOf(g), better = all.filter(k => !['worker', 'stand', 'office', 'age'].includes(k)), can = (k: Good, more = spare, at?: number) => all.includes(k) && !whyNot(g, k, at) && cash >= costOf(g, k, at) + more
+    const cash = amount(u.has, 'money'), all = goodsOf(g), better = all.filter(k => !['worker', 'stand', 'office', 'hall', 'age'].includes(k)), can = (k: Good, more = spare, at?: number) => (at !== undefined || all.includes(k)) && !whyNot(g, k, at) && cash >= costOf(g, k, at) + more
     const early = clock(g) / DAY < from * (g.age + 1), site = g.stands.length < Math.min(stands, 1 + g.age) && can('stand', g.stands.length ? spare : 0) ? siteFor(g) : undefined
     // when there is no table left a bigger office, or another one. And bigger stands when there is nothing else to buy
     const full = !site && (g.stands.length > 1 || g.stands.length && !g.offices[0].level) && !all.includes('worker') && g.workers.length < workers
     const floor = full && g.offices.length < offices && can('office') ? officeFor(g) : undefined, grown = full && !floor ? g.offices.findIndex((_, k) => can('office', spare, k)) : -1
+    // the search machine is worth more than all else
+    const hall = can('hall') ? officeFor(g, 'hall') : undefined
+    if (hall) return [...out, {type: 'buy', what: 'hall', ...hall}]
+    // so they save for it first
+    if (all.includes('hall') && officeFor(g, 'hall')) return out
+    if (g.halls.length && isFull && can('hall', spare, 0)) return [...out, {type: 'buy', what: 'hall', at: 0}]
     const what: Good | undefined = site ? 'stand' : floor || grown >= 0 ? 'office' : !g.stands.length ? undefined : g.workers.length < Math.min(workers, 5 + 2 * g.age + 4 * (g.offices.length - 1) + 3 * g.offices.reduce((n, o) => n + Math.max(0, o.level - 1), 0)) && can('worker', isAlone(g) ? 0 : spare) ? 'worker' : !early && can('age') ? 'age' : better.find(k => can(k, spare + (early || !all.includes('age') ? 0 : 60)))
     const stand = what || all.includes('age') ? -1 : g.stands.findIndex((_, k) => can('stand', spare + 60, k))
     if (stand >= 0) out.push({type: 'buy', what: 'stand', at: stand})

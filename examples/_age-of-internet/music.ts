@@ -5,6 +5,7 @@ const CHORDS: number[][][] = [
     [[0, 7, 12, 16], [-4, 3, 8, 12], [-7, 0, 5, 9], [-2, 5, 10, 14]],
     [[-7, 0, 5, 9], [-2, 5, 10, 14], [0, 7, 12, 16], [-4, 3, 8, 15]],
     [[-4, 3, 8, 12], [-2, 5, 10, 14], [0, 7, 12, 15], [-7, 0, 5, 12]],
+    [[0, 7, 12, 16], [-5, 2, 11, 14], [-3, 4, 12, 16], [-7, 0, 9, 12]],
 ]
 /** Which notes of a scale of five sound good over them */
 const FIVE = [0, 2, 4, 7, 9]
@@ -108,7 +109,7 @@ export class Music {
         this._out!.gain.setTargetAtTime(this.volume, c.currentTime, 0.4)
         // after a tab was asleep it goes on from now
         if (this._next < c.currentTime) this._next = c.currentTime + 0.05
-        const age = Math.min(CHORDS.length - 1, this.age), beat = (this.night ? 0.24 : [0.2, 0.18, 0.165][age])
+        const age = Math.min(CHORDS.length - 1, this.age), beat = (this.night ? 0.24 : [0.2, 0.18, 0.165, 0.155][age])
         while (this._next < c.currentTime + 0.4) {
             const t = this._next, i = this._step++, at = i % BAR, chord = CHORDS[age][Math.floor(i / BAR) % 4], part = Math.floor(i / (BAR * 8)) % 4
             this._next += beat

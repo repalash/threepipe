@@ -111,7 +111,7 @@
         #menu button:focus-visible, #menu input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
         #menu label { display: grid; gap: 6px; font-size: 18px; font-weight: 750; }
         #menu input { font: inherit; font-size: 21px; padding: 11px 15px; border: 0; border-radius: 10px; background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; }
-        #menu .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } #menu .says { margin: 0; min-height: 2.7em; max-width: 46ch; font-size: 16px; } #menu .says em { font-style: normal; font-weight: 800; color: var(--yellow); white-space: nowrap; }
+        #menu .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; } #menu .says { margin: 0; min-height: 2.7em; max-width: 46ch; font-size: 16px; } #menu .says em { font-style: normal; font-weight: 800; color: var(--yellow); white-space: nowrap; }
         #menu .levels button { text-align: center; padding: 12px 10px; border-radius: 12px; background: #fffdf51f; color: #fffdf5; min-height: 54px; }
         #menu .levels button:hover { background: #fffdf530; }
         #menu .levels [aria-pressed=true] { background: var(--paper); color: var(--ink); }
@@ -150,7 +150,7 @@
         #skills svg { width: 34px; height: 34px; }
         #skills span { font-size: 12px; line-height: 1.05; font-weight: 650; }
         #skills b { position: absolute; right: -3px; top: -4px; height: 20px; line-height: 20px; border-radius: 10px; padding: 0 7px; background: var(--ink); color: var(--yellow); font-size: 12.500px; font-variant-numeric: tabular-nums; }
-        #skills small { position: absolute; left: -3px; top: -4px; height: 20px; line-height: 20px; border-radius: 10px; padding: 0 6px 0 3px; background: #fffdf5; box-shadow: 0 0 0 1.500px var(--ink); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 2px; } #skills small svg { width: 15px; height: 15px; }
+        #skills small { position: absolute; left: -3px; top: -4px; height: 20px; line-height: 20px; border-radius: 10px; padding: 0 6px 0 3px; background: #fffdf5; box-shadow: 0 0 0 1.500px var(--ink); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 2px; } #skills small svg { width: 15px; height: 15px; } #skills small + small { top: 18px; }
         #skills .saves { background: #cfe9e4; box-shadow: inset 0 0 0 3px var(--teal); } #skills .saves small { background: var(--teal); color: #fff; box-shadow: none; }
         #skills .off > svg { opacity: .4; filter: grayscale(.7); } #skills .off span { color: #6a746f; } #skills .off b { background: #7d8883; color: #fff; }
         #skills .next { background: #ffe9a3; }

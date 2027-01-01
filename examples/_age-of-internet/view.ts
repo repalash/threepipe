@@ -4,11 +4,11 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SRGBColorSpace, SSAOPlugin, ThreeViewer, UnlitMaterial, UnsignedByteType, Vector3, VignettePlugin,
 } from 'threepipe'
 import {
-    ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
+    ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, hallGeometry, rackLightGeometry, rackPadGeometry, RACKED, RACKS, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
     ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
+    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
     ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice,
 } from './sim.js'
 
@@ -48,6 +48,8 @@ const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.f
 interface OfficeShown {/** a small one is built anew when it grows */ isSmall: boolean, root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
 /** A stand, piece by piece. The last piece is what the sign says */
 interface StandShown {all: Object3D, level: number, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
+/** A server hall: where cabinets can stand, those that are there, and their lights */
+interface HallShown {at: Point, root: Object3D, rect: Rect, pads: Mesh[], spots: Spot[], lights: Mesh[]}
 /** All that is drawn of a company */
 interface Side {
     /** The garage and the office, and what is in them */
@@ -63,6 +65,7 @@ interface Side {
     /** Those who work there, in its colour, by their place in `npcs`: made when somebody is hired for the first time */
     workers: Map<number, Figure>
     offices: OfficeShown[]
+    halls: HallShown[]
     /** One for each stand that was ever there */
     stands: StandShown[]
 }
@@ -477,7 +480,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         })
         this._root.add(this._ghost)
         const {w: wide, h: deep} = FLOORED
-        for (const p of [officeGeometry(0).translate(-wide / 2000, 0, -deep / 2000), ...standGeometries()]) {
+        for (const p of [officeGeometry(0).translate(-wide / 2000, 0, -deep / 2000), hallGeometry(0), ...standGeometries()]) {
             // over everything: also where a house would hide it
             const m = this._mesh(p, this._ghost, this._ghostMaterial)
             m.castShadow = false
@@ -590,10 +593,28 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             mesh.castShadow = mesh.receiveShadow = false
             return {mesh, way, long: way.slice(1).reduce((n, p, i) => n + p.distanceTo(way[i]), 0)}
         })
-        return {root, light, ages, wires, pulses, offices: [], stands: [], workers: new Map(), boss: this._figure(bossOf(side))}
+        return {root, light, ages, wires, pulses, offices: [], stands: [], halls: [], workers: new Map(), boss: this._figure(bossOf(side))}
     }
-    /** An office: a floor, and a table for everybody */
-    /** The first one is the headquarters */
+    private _hall(side: number, p: Point): HallShown {
+        const root = new Object3D()
+        root.position.set(p.x * mm, 0, p.y * mm)
+        this._root.add(root)
+        this._mesh(this._shape('hall ' + side, () => hallGeometry(side)), root)
+        const pads = RACKS.map(({x, z}) => {
+            const m = this._mesh(this._shape('rack pad', rackPadGeometry), root)
+            m.position.set(x, FLOOR, z)
+            return m
+        })
+        const lights = RACKS.map(({x, z}, i) => {
+            const m = this._mesh(this._shape('rack light ' + i % 6, () => rackLightGeometry(i % 6)), root, this._bright)
+            m.position.set(x, FLOOR + 0.03, z)
+            m.scale.setScalar(RACKED)
+            m.castShadow = m.receiveShadow = false
+            return m
+        })
+        return {at: {x: p.x, y: p.y}, root, rect: hallRect(p), pads, lights, spots: RACKS.map(({x, z}) => this._spot(root, x, FLOOR + 0.03, z, RACKED))}
+    }
+    /** An office: a floor, and a table for everybody. The first one is the headquarters */
     private _office(side: number, corner: Point & {level: number}, sign: string): OfficeShown {
         const {office, tables, done, cables, ...lie} = officeAt(corner), root = new Object3D(), at = (o: Object3D, p: Point, y = 0) => o.position.set(p.x * mm, y, p.y * mm)
         const spots = (all: Point[], y: number, size = 1) => all.map(p => this._spot(root, p.x * mm, y, p.y * mm, size))
@@ -736,16 +757,21 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         return HEAPS.findIndex(o => isFound(this._game!, o) && this._on(o, 1.8, clientX, clientY))
     }
 
+    /** The server hall under a point of the page, or -1 */
+    onHall(clientX: number, clientY: number): number {
+        return this._sides[0].halls.findIndex(o => o.root.visible && this._on(o.rect, 1.8, clientX, clientY))
+    }
+
     /** Which of these stands is under a point of the page, or -1 */
     onStand(all: Point[], clientX: number, clientY: number): number {
         return all.findIndex(s => this._on({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}, 3.5, clientX, clientY))
     }
 
     /** Shows a stand or an office where it might be, red where it does not fit */
-    ghost(at?: Point, fits = true, what: 'stand' | 'office' = 'stand') {
+    ghost(at?: Point, fits = true, what: Placed = 'stand') {
         this._ghost.visible = !!at
         if (!at) return
-        this._ghost.children.forEach((o, i) => o.visible = !i === (what === 'office'))
+        this._ghost.children.forEach((o, i) => o.visible = what === 'office' ? !i : what === 'hall' ? i === 1 : i > 1)
         this._ghost.position.set(at.x * mm, 0.03, at.y * mm)
         this._ghostMaterial.color.set(fits ? '#ffffff' : '#ff6a50')
     }
@@ -861,7 +887,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         for (const {mesh, people} of this._houses) mesh.material = (on ? this._tint(this.colours!(people)) : this._solid) as any
         this._sides.forEach(({root, wires, offices, stands, workers, boss}, i) => {
             const mine = this._tint(COLORS[i][0])
-            for (const o of [root, ...wires, ...offices.map(p => p.root), ...stands.map(p => p.all), ...[...workers.values(), boss].map(p => p.all)]) o.traverse((m: any) => {
+            for (const o of [root, ...wires, ...offices.map(p => p.root), ...this._sides[i].halls.map(p => p.root), ...stands.map(p => p.all), ...[...workers.values(), boss].map(p => p.all)]) o.traverse((m: any) => {
                 if (m.material === (on ? this._solid : mine)) m.material = on ? mine : this._solid
             })
         })
@@ -1001,6 +1027,18 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
                 left -= d
             }
         })
+        c.halls.forEach((h, k) => {
+            // in another game it stands somewhere else
+            if (o.halls[k] && (o.halls[k].at.x !== h.x || o.halls[k].at.y !== h.y)) o.halls[k].root.removeFromParent()
+            if (o.halls[k]?.at.x !== h.x || o.halls[k].at.y !== h.y) o.halls[k] = this._hall(c.side, h)
+            const {root, rect, pads, spots, lights} = o.halls[k]
+            root.visible = mine || isFound(g, rect)
+            pads.forEach((m, i) => m.visible = i < h.racks.length)
+            spots.forEach((spot, i) => this._put(spot, h.racks[i]))
+            lights.forEach((m, i) => m.visible = !!h.racks[i] && Math.sin(now * (3 + i % 5) + i * 1.9) > -0.35)
+        })
+        // another game: that hall is not there
+        o.halls.forEach(({root}, k) => root.visible &&= k < c.halls.length)
         for (const p of o.offices) p.root.visible = false
         if (!found && c.offices.length < 2) return
         o.light.visible = dark && !c.over
@@ -1019,7 +1057,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             const t = c.tables[k], {work: w, ready} = t, old = w?.flow === 'build', apart = old && w!.step === 0, pieces = piecesIn(t), who = crew.find(p => p.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
             all.visible = k % MOST.tables < SIZES.office[c.offices[officeOf(k)].level].tables
             // goods that wait there for the others
-            const joins = apart ? [...STUFF] : w?.flow === 'desktop' ? w.step < 2 ? [...STUFF].slice(w.step) : ['desktop'] : ready && ready !== 'computer' ? [ready] : rests
+            const joins = apart ? [...STUFF] : w?.flow === 'desktop' ? w.step < 2 ? [...STUFF].slice(w.step) : ['desktop'] : w?.flow === 'server' ? w.step < 2 ? ['metal', 'chips'] : ['server'] : ready && ready !== 'computer' ? [ready] : rests
             lies.forEach((p, i) => this._put(p, joins[i] as ResourceId | undefined))
             loose.forEach((m, i) => m.visible = old && !apart && i >= pieces)
             making.pieces.forEach((m, i) => {

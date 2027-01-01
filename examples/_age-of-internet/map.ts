@@ -38,6 +38,11 @@ export interface Office {
 export const ROW = {metal: 3, wires: 3, chips: 3, done: 6, cables: 4}
 /** How big each office is */
 export const FLOORED = {w: 17 * MM, h: 13.5 * MM}
+/** And a server hall */
+export const HALL = {w: 11 * MM, h: 8 * MM}
+export const hallRect = ({x, y}: Point): Rect => ({x: x - HALL.w / 2, y: y - HALL.h / 2, ...HALL})
+/** Where one stands to bring something in */
+export const hallDoor = ({x, y}: Point): Point => ({x: x + 2600, y: y + HALL.h / 2 + 900})
 /** A small one has only the first row of tables */
 const SMALL = 9.5 * MM
 const OFFICES = new Map<string, Office>()
@@ -279,17 +284,19 @@ const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h /
 /** This is free: nothing is on it, it is on the field and not on the land of others */
 function isOpenGround(g: Game, room: Rect): boolean {
     const {side} = g, others = [...BASES.flatMap(({garage: b, lot}, i) => i === side ? [{x: b.x, y: b.y + b.h, w: b.w, h: 2900}] : [lot]), ...sides(g).flatMap(c => [...c.stands.map(standRect), // there is room to grow
-        ...officesOf(c).map(o => ({...o.office, ...FLOORED}))]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
+        ...officesOf(c).map(o => ({...o.office, ...FLOORED})), ...c.halls.map(hallRect)]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
     if (room.x < FIELD.x + 3 * MM || room.y < FIELD.y + 3 * MM || room.x + room.w > FIELD.x + FIELD.w - 3 * MM || room.y + room.h > FIELD.y + FIELD.h - 3 * MM) return false
     return !others.some(b => touch(room, b))
 }
-/** A stand fits there, with its middle at this point, and room for people in front of it. An office too, but not over a path */
-export function canPlace(g: Game, x: number, y: number, what: 'stand' | 'office' = 'stand'): boolean {
+/** What one chooses a place for */
+export type Placed = keyof typeof SIZES
+/** A stand fits there, with its middle at this point, and room for people in front of it. An office and a hall too, but not over a path */
+export function canPlace(g: Game, x: number, y: number, what: Placed = 'stand'): boolean {
     if (what === 'stand') {
         const o = standRect({x, y})
         return isOpenGround(g, {x: o.x - 900, y: o.y - 900, w: o.w + 1800, h: o.h + 4200})
     }
-    const {w, h} = FLOORED, o = {x: x - w / 2, y: y - h / 2, w, h}
+    const {w, h} = what === 'hall' ? HALL : FLOORED, o = {x: x - w / 2, y: y - h / 2, w, h}
     if (!isOpenGround(g, {x: o.x - 1500, y: o.y - 1500, w: w + 3000, h: h + 3000})) return false
     for (let a = o.x; a <= o.x + w; a += CELL) for (let b = o.y; b <= o.y + h; b += CELL) if (PAVED[cellOf({x: a, y: b})]) return false
     return true
@@ -338,14 +345,14 @@ function pallets(c: Pick<Game, 'places'>): Record<StuffId | 'done', number[]> {
 }
 /** Kept for as long as nothing of it changes */
 function movedIn(g: Game, all = true): Moved {
-    const name = all ? 'all' : 'big', key = sides(g).map(c => c.offices.map(o => o.x + ' ' + o.y + ' ' + o.level) + c.stands.map(o => o.work || o.done ? o.x + ' ' + o.y : '').join() + (all ? Object.values(pallets(c)).join('/') : '')).join('|'), last = MOVED[name]
+    const name = all ? 'all' : 'big', key = sides(g).map(c => c.offices.map(o => o.x + ' ' + o.y + ' ' + o.level) + c.halls.map(o => o.x + ' ' + o.y).join() + c.stands.map(o => o.work || o.done ? o.x + ' ' + o.y : '').join() + (all ? Object.values(pallets(c)).join('/') : '')).join('|'), last = MOVED[name]
     if (last?.key === key) return last
     const spots: Point[] = [], rects: Rect[] = []
     for (const c of sides(g)) {
         // so wide that there is no way between them and the wall behind them
         if (all) for (const [k, full] of Object.entries(pallets(c))) for (const i of full) spots.push(spotOf(c, k as StuffId, i))
         // the first office, as it is at the start, is part of the field
-        rects.push(...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).flatMap((o, k) => [...k ? o.walls : [], ...o.tables.slice(k ? 0 : SIZES.office[0].tables, SIZES.office[c.offices[k].level].tables).map(tableRect)]))
+        rects.push(...c.halls.map(hallRect), ...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).flatMap((o, k) => [...k ? o.walls : [], ...o.tables.slice(k ? 0 : SIZES.office[0].tables, SIZES.office[c.offices[k].level].tables).map(tableRect)]))
     }
     const wide = [...rects.map(o => ({x: o.x - APART, y: o.y - APART, w: o.w + 2 * APART, h: o.h + 2 * APART})), ...spots.map(p => ({x: p.x - 700, y: p.y - 800, w: 1400, h: 1600}))]
     const near = last?.near.fill(0) ?? new Uint8Array(COLS * ROWS), busy = last?.busy.fill(0) ?? new Uint8Array(COLS * ROWS), hit = (p: Point) => wide.some(o => within(p, o))

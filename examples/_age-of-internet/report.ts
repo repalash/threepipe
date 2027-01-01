@@ -3,12 +3,12 @@
  * state of the company. It says only what the player can know too: nothing of places that nobody has found yet
  */
 import {
-    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf,
+    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, hallRect, serversOf, usersOf, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf,
 } from './sim.js'
 
 /** What somebody in a company does now, in a sentence */
 export const DOING: Record<Job, string> = {
-    fetch: 'Brings something from a scrap heap to an office.', build: 'Makes a computer from metal, wires and a chip.', desktop: 'Makes a desktop from metal, wires and two chips.', wire: 'Makes cable from wires.', connect: 'Puts up poles and cable to a home.', raise: 'Puts up the stand.',
+    fetch: 'Brings something from a scrap heap to an office.', build: 'Makes a computer from metal, wires and a chip.', desktop: 'Makes a desktop from metal, wires and two chips.', server: 'Makes a server from metal, chips and data, and brings it to the server hall.', wire: 'Makes cable from wires.', connect: 'Puts up poles and cable to a home.', raise: 'Puts up the stand.',
     stock: 'Brings computers to the stand.', tend: 'Sells at the stand.', come: 'On the way to work.', home: 'Goes home for the night.',
 }
 /** Each building once, with all who live there */
@@ -27,7 +27,7 @@ const STATE: Record<HouseState, string> = {online: 'online with you', cable: 'yo
 /** Something that one can point at */
 export interface Thing extends Point {
     id: string
-    kind: 'person' | 'office' | 'stand' | 'heap' | 'building' | 'place'
+    kind: 'person' | 'office' | 'hall' | 'stand' | 'heap' | 'building' | 'place'
     /** How high its middle is (m) */
     high: number
     says: string
@@ -63,6 +63,7 @@ export function thingsOf(g: Game): Thing[] {
                     id: `${of}office ${k + 1}`, kind: 'office', at: k, ...middle(office), high: 0.4, theirs: !mine,
                     says: mine ? `${[...STUFF.map(o => `${has(c, k, o)} ${o}`), some(has(c, k, 'done'), product(c))].join(', ')}` : 'the other company\'s',
                 }] : []),
+                ...c.halls.flatMap((h, k): Thing[] => mine || isFound(g, hallRect(h)) ? [{id: `${of}server hall`, kind: 'hall', at: k, x: h.x, y: h.y, high: 1, theirs: !mine, says: `${count(h.racks)} of ${h.racks.length} servers. ${usersOf(c)} desktops search with them`}] : []),
                 ...c.stands.flatMap((s, k): Thing[] => {
                     const who = team(c).find(u => u.at === k)
                     return mine || isSeen(g, s) ? [{id: `${of}stand ${k + 1}`, kind: 'stand', at: k, x: s.x, y: s.y, high: 1.4, theirs: !mine, says: mine ? `${count(s.shelf)} of ${s.shelf.length} on it. ${who ? `${who === g.you ? 'you' : (who as Worker).name} sells` : 'needs a seller'}` : 'the other company\'s'}] : []
@@ -102,14 +103,14 @@ export function stateReport(g: Game) {
     return {
         time: {year: yearOf(g), clock: `${Math.floor(hour)}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`, part: phase.name.toLowerCase(), day: Math.floor(clock(g) / DAY) + 1},
         company: {name: g.names[g.side], age: AGES[g.age].name, place: place ? `No. ${place} of the 500 biggest companies` : 'not in the top 500 yet', size, wonAt: `No. ${LIST.top}, that is a size of ${LIST.needs}`, ...g.won ? {won: true} : {}},
-        has: {cash: Math.floor(amount(g.you.has, 'money')), ...Object.fromEntries(STUFF.map(k => [k, stockOf(g, k)])), [product]: inStock(g), [product + 'OnStands']: onStands(g), ...g.age > 1 ? {rollsOfCable: count(g.places.cables)} : {}},
+        has: {cash: Math.floor(amount(g.you.has, 'money')), ...Object.fromEntries(STUFF.map(k => [k, stockOf(g, k)])), [product]: inStock(g), [product + 'OnStands']: onStands(g), ...g.age > 1 ? {rollsOfCable: count(g.places.cables)} : {}, ...g.age > 2 ? {data: g.data, servers: serversOf(g), desktopsThatSearchWithYou: usersOf(g)} : {}},
         ...g.saving ? {setAside: {for: g.saving.at === undefined ? g.saving.what : `a bigger ${g.saving.what} ${g.saving.at + 1}`, needs: takesOf(g, g.saving.what as Good, g.saving.at), missing: lacksFor(g, g.saving.what as Good, g.saving.at)}} : {},
         people: of('person').map(({id, says, at}) => {
             const u = at === undefined ? g.you : g.workers.find(w => w.id === at)!
             return {id, role: roleOf(u), now: says.replace(/^[^.]*\. /, ''), ...u.role && !u.job && !u.away && !u.path.length ? {waits: true} : {}}
         }),
         tables: `${g.workers.length + 1} of ${seats(g)} in use`,
-        offices: of('office').map(row), stands: of('stand').map(row), heaps: of('heap').map(row),
+        offices: of('office').map(row), ...g.halls.length ? {serverHall: of('hall').map(row)} : {}, stands: of('stand').map(row), heaps: of('heap').map(row),
         customers: {
             buildingsFound: `${found.length} of ${HOUSES.length}`, desktopsOnline: online(g), ...Object.fromEntries((Object.keys(STATE) as HouseState[]).map(k => [STATE[k], states.filter(o => o === k).length]).filter(([, n]) => n)),
             companies: of('building').filter(o => o.says.startsWith('company')).map(row), knowYourStands: `${g.npcs.filter(n => n.ties[g.side].knows).length} of ${g.npcs.length} people`,
@@ -117,7 +118,7 @@ export function stateReport(g: Game) {
         ...known.length ? {otherCompany: known.map(c => ({name: g.names[c.side], age: AGES[c.age].name, place: rankOf(sizeOf(c)) ? `No. ${rankOf(sizeOf(c))}` : 'not in the top 500 yet'}))} : {},
         biggestInTheCity: g.npcs.filter(n => NPCS[n.id].firm !== undefined && isFound(g, HOMES[n.id].house)).map(n => ({name: NPCS[n.id].name, place: rankOf(sizeOfFirm(n)) ?? null})).sort((a, b) => (a.place ?? 999) - (b.place ?? 999)).slice(0, 5),
         canBuy: goodsOf(g).map(k => k === 'age' ? {...offer(g, k, 'next age'), name: age!.name} : offer(g, k, k in GOODS ? GOODS[k as keyof typeof GOODS].name.toLowerCase() : RESOURCES[k as ResourceId].name.toLowerCase())),
-        canMakeBigger: (['stand', 'office'] as const).flatMap(what => g[`${what}s`].flatMap((_, at) => biggerThan(g, what, at) ? [offer(g, what, `${what} ${at + 1}`, at)] : [])),
+        canMakeBigger: (['stand', 'office', 'hall'] as const).flatMap(what => g[`${what}s`].flatMap((_, at) => biggerThan(g, what, at) ? [offer(g, what, `${what} ${at + 1}`, at)] : [])),
         seen: `${Math.round(g.seen.filter(Boolean).length / g.seen.length * 100)}% of the field`,
     }
 }
@@ -138,6 +139,7 @@ export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?
     if (what !== 'worker' && !goodsOf(g).includes(what)) return undefined
     const lacks = Object.keys(lacksFor(g, what)).length ? ' Some material is missing: your people set it aside for this, and you get it as soon as all of it is there.' : ''
     const costs = `It costs ${costOf(g, what)} cash${Object.entries(takesOf(g, what)).map(([k, n]) => ` and ${n} ${k}`).join('')}.${lacks}`, age = nextAge(g)
+    if (what === 'hall') return {kind: 'hall', title: 'A server hall', text: `The servers in it are your search machine: the more there are, the more people use it. ${costs} You choose the place, and a builder makes the servers.`}
     return what === 'worker' ? {kind: 'worker', title: 'Hire somebody', text: `${costs} Everybody needs a table in an office, and then a role.`} :
         what === 'stand' ? {kind: 'stand', title: 'A stand', text: `Here people buy our computers. ${costs} You choose the place, and it needs a seller.`} :
             what === 'office' ? {kind: 'office', title: 'An office', text: `It has tables for more people, and room for more things. ${costs} You choose the place.`} :
@@ -149,6 +151,6 @@ const SELECT: About = {kind: 'select', title: 'Select somebody', text: 'You tap 
 export function aboutField(thing: Thing | undefined, isSelected: boolean, isRight: boolean): About | undefined {
     if (thing?.kind === 'person') return SELECT
     if (!isSelected) return thing ? {kind: 'look at', title: 'Look at something', text: 'You can tap everything on the field: then you read at the bottom what it is, and what you can do there.'} : undefined
-    if (thing && (thing.kind === 'heap' || thing.kind === 'stand' || thing.kind === 'office')) return {kind: 'work', title: 'Say where they work', text: `The role says what they do, and the place says where. You tap ${thing.kind === 'heap' ? 'a scrap heap, and they collect there' : thing.kind === 'stand' ? 'a stand, and they sell there' : 'an office, and they build there'}.`}
+    if (thing && (thing.kind === 'heap' || thing.kind === 'stand' || thing.kind === 'office' || thing.kind === 'hall')) return {kind: 'work', title: 'Say where they work', text: `The role says what they do, and the place says where. You tap ${thing.kind === 'heap' ? 'a scrap heap, and they collect there' : thing.kind === 'stand' ? 'a stand, and they sell there' : thing.kind === 'hall' ? 'the server hall, and a builder makes servers for it' : 'an office, and they build there'}.`}
     return isRight ? WALK : undefined
 }

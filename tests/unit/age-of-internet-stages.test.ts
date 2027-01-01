@@ -1,4 +1,4 @@
-import {writeFileSync} from 'fs'
+import {readFileSync, writeFileSync} from 'fs'
 import {deflateRawSync, inflateRawSync} from 'zlib'
 import {describe, expect, it} from 'vitest'
 import {amount, createGame, DAY, Game, LevelId, LEVELS, NPCS, online, seats, SEEN, sides, SIZES, stockOf, StageId, STAGES, step, STUFF, count, WIRES} from '../../examples/_age-of-internet/sim'
@@ -11,11 +11,13 @@ function grown(age: number, level: LevelId): Game {
         return think(c)
     }
     for (let i = 0; g.age < age; i++) {
-        if (i > DAY * 9) throw new Error('it takes too long')
+        if (i > DAY * 14) throw new Error('it takes too long')
         const [mine, ...others] = sides(g), orders = as(mine, 'normal'), theirs = others.map(c => c.over ? [] : as(c, level))
         g.level = level
         step(g, orders, ...theirs)
     }
+    // everybody begins at the same stage
+    for (const c of sides(g)) if (!c.over) c.age = Math.max(c.age, age)
     // now it is yours: you have no role
     step(g, [{type: 'role'}])
     g.you.path = []
@@ -32,10 +34,15 @@ const LATER = (Object.keys(STAGES) as StageId[]).filter(k => STAGES[k].age), ALL
 
 // WRITE_STARTS=1 npm run test:unit -- tests/unit/age-of-internet-stages.test.ts: needed when the rules or the field have changed
 describe.runIf(process.env.WRITE_STARTS)('Age of Internet: writes the starts', () => {
+    // with WRITE_STARTS=search only those of that stage: so several can be made side by side
+    const which = process.env.WRITE_STARTS ?? '1', only = which === '1' ? LATER : LATER.filter(k => which.split(',').includes(k)), file = 'examples/_age-of-internet/starts.ts'
     it('one for each later stage and each opponent', () => {
-        const all = ALL.map(({stage, level}) => `    '${stage} ${level}': '${packed(grown(STAGES[stage].age, level))}',`)
-        writeFileSync('examples/_age-of-internet/starts.ts', `/** Companies that have grown up to a later stage, as saved games. Written by \`WRITE_STARTS=1 npm run test:unit -- tests/unit/age-of-internet-stages.test.ts\` */\nexport const STARTS: Record<string, string> = {\n${all.join('\n')}\n}\n`)
-    }, 200000)
+        const made = ALL.filter(o => only.includes(o.stage)).map(({stage, level}) => [`${stage} ${level}`, packed(grown(STAGES[stage].age, level))] as const)
+        const rows = new Map([...readFileSync(file, 'utf8').matchAll(/^ {4}'([a-z ]+)': '([^']+)',$/gm)].map(m => [m[1], m[2]]))
+        for (const [k, v] of made) rows.set(k, v)
+        const all = ALL.map(({stage, level}) => `${stage} ${level}`).filter(k => rows.has(k)).map(k => `    '${k}': '${rows.get(k)}',`)
+        writeFileSync(file, `/** Companies that have grown up to a later stage, as saved games. Written by \`WRITE_STARTS=1 npm run test:unit -- tests/unit/age-of-internet-stages.test.ts\` */\nexport const STARTS: Record<string, string> = {\n${all.join('\n')}\n}\n`)
+    }, 600000)
 })
 
 describe.skipIf(process.env.WRITE_STARTS)('Age of Internet: where a game begins', () => {
@@ -76,8 +83,10 @@ describe.skipIf(process.env.WRITE_STARTS)('Age of Internet: where a game begins'
             expect([o.version, o.people, o.wires, g.seen.length], name).toEqual([10, NPCS.length, WIRES.length, SEEN.cols * SEEN.rows])
             expect([g.stage, g.level, g.age, g.you.role, g.won], name).toEqual([stage, level, STAGES[stage].age, undefined, undefined])
             // what is said of them in the menu
-            expect(g.stands.length, name).toBeGreaterThanOrEqual(stage === 'network' ? 2 : 1)
+            expect(g.stands.length, name).toBeGreaterThanOrEqual(stage === 'desktop' ? 1 : 2)
             if (stage === 'network') expect([g.offices.length, online(g)], name).toEqual([2, 0])
+            if (stage === 'search') expect([g.halls, online(g) > 20, g.you.has.cash! >= 0], name).toEqual([[], true, true])
+            for (const c of g.others) if (!c.over) expect(c.age, name).toBe(g.age)
             expect(STUFF.every(k => g.places[k].length === g.places.metal.length)).toBe(true)
         }
     })

@@ -1,7 +1,7 @@
 import {Good, ResourceId, RoleId, trait} from './sim.js'
 
 /** What is no thing, but has a picture */
-type Sign = RoleId | Good | 'hire'
+type Sign = RoleId | Good | 'hire' | 'data' | 'users'
 
 /** Pictures of what there is, 48 wide. Something without one is a square in its colour */
 const PICTURES: Partial<Record<ResourceId | Sign, string>> = {
@@ -32,6 +32,10 @@ const PICTURES: Partial<Record<ResourceId | Sign, string>> = {
     fastCable: '<path d="M4 36q14 0 16-12T36 12" fill="none" stroke="#33434d" stroke-width="6" stroke-linecap="round"/><path d="M29 20l-9 13h8l-3 12 13-16h-8l5-9z" fill="#ffcf1a" stroke="#b87a00" stroke-width="1.800" stroke-linejoin="round"/>',
     office: '<path d="M6 20L24 7l18 13" fill="none" stroke="#0b7376" stroke-width="4" stroke-linejoin="round"/><rect x="8" y="20" width="32" height="22" fill="#f3ead6" stroke="#0b7376" stroke-width="2.500"/><path d="M13 27h9v6h-9zM27 27h9v6h-9z" fill="#33586b"/><path d="M20 35h8v7h-8z" fill="#c98f52"/>',
     age: '<path d="M24 3l19 17H33v11H15V20H5z" fill="#ffcf1a" stroke="#b87a00" stroke-width="2.500" stroke-linejoin="round"/><rect x="15" y="35" width="18" height="4.500" rx="2" fill="#b87a00"/><rect x="15" y="42" width="18" height="4" rx="2" fill="#b87a00"/>',
+    server: '<rect x="12" y="4" width="24" height="40" rx="3" fill="#2b3740"/><path d="M16 11h16M16 19h16M16 27h16M16 35h16" stroke="#9fb2bd" stroke-width="4"/><path d="M29 11h3M29 19h3M29 27h3M29 35h3" stroke="#7dffa8" stroke-width="4"/>',
+    hall: '<path d="M5 9h38v6H5z" fill="#0b7376"/><rect x="7" y="15" width="34" height="28" fill="#dfe6e6" stroke="#0b7376" stroke-width="2.500"/><path d="M12 20h7v19h-7zM21 20h7v19h-7zM30 20h7v19h-7z" fill="#2b3740"/><path d="M14 24h3M14 29h3M23 24h3M23 33h3M32 29h3M32 34h3" stroke="#7dffa8" stroke-width="2.500"/>',
+    data: '<ellipse cx="24" cy="11" rx="16" ry="6" fill="#8fd6f2" stroke="#1f5f86" stroke-width="2.500"/><path d="M8 11v25q0 6 16 6t16-6V11q0 6-16 6T8 11z" fill="#3f9fd0" stroke="#1f5f86" stroke-width="2.500"/><path d="M8 20q0 6 16 6t16-6M8 28.500q0 6 16 6t16-6" fill="none" stroke="#1f5f86" stroke-width="2.500"/>',
+    users: '<circle cx="20" cy="20" r="13" fill="#fffdf5" stroke="#5a6fc0" stroke-width="5"/><path d="M30 30l13 13" stroke="#5a6fc0" stroke-width="7" stroke-linecap="round"/><path d="M14 20h12M20 14v12" stroke="#ffcf1a" stroke-width="4" stroke-linecap="round"/>',
     hire: '<circle cx="18" cy="15" r="8.500" fill="#d9a077"/><path d="M9.500 14a8.500 8.500 0 0 1 17 0q-4-4-8.500-4t-8.500 4z" fill="#4a2c1a"/><path d="M3 43q0-18 15-18t15 18z" fill="#0f8a8d"/><path d="M38 9v16M30 17h16" stroke="#2f7d3b" stroke-width="5" stroke-linecap="round"/>',
     collector: '<rect x="3" y="24" width="22" height="18" rx="2" fill="#8a5a33"/><rect x="6" y="28" width="11" height="10" rx="1" fill="#9ec3c8"/><rect x="25" y="19" width="19" height="23" rx="2" fill="#dfe4e2"/><circle cx="34.500" cy="32" r="6.500" fill="#5b6f6c"/><circle cx="34.500" cy="32" r="3.500" fill="#9ec3c8"/><path d="M9 24V13h17v11z" fill="#c4472f"/><circle cx="14" cy="18.500" r="3" fill="#ffe9a3"/><path d="M20 16h4M20 19h4M22 13l6-9" stroke="#33434d" stroke-width="2" fill="none"/>',
     seller: '<path d="M12 15L24 4l12 11" fill="none" stroke="#8a5a33" stroke-width="3" stroke-linejoin="round"/><rect x="3" y="15" width="42" height="22" rx="4" fill="#2f7d3b"/><text x="24" y="30.500" text-anchor="middle" font-size="12.500" font-weight="800" fill="#fff">OPEN</text>',

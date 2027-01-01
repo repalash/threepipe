@@ -103,7 +103,7 @@ export const STUFF = ['metal', 'wires', 'chips'] as const
 export type StuffId = typeof STUFF[number]
 export type Stuff = Partial<Record<StuffId, number>>
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | StuffId | 'cable' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | StuffId | 'cable' | 'server' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -122,6 +122,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     // from old computers, televisions and games. What is broken gives them back
     chips: {name: 'Chips', in: 'scrap', one: 'a chip', color: '#1f7a4e'},
     cable: {name: 'Cable', in: 'goods', one: 'a roll of cable', color: '#33434d'},
+    server: {name: 'Server', in: 'goods', one: 'a server', color: '#33434d'},
     shoes: {name: 'Good shoes', in: 'improvements', one: 'good shoes', price: 60, team: {walks: 1.25}, says: 'All of you walk faster.'},
     cart: {name: 'Handcart', in: 'improvements', one: 'a handcart', price: 80, takes: {metal: 3}, team: {carries: 2}, says: 'Collectors bring twice as much at a time.'},
     sign: {name: 'Bigger sign', in: 'improvements', one: 'a bigger sign', price: 50, takes: {metal: 2}, team: {sees: 2.2}, says: 'People see your stand from much further away.'},
@@ -168,6 +169,8 @@ export const FLOWS = {
     build: {does: 'Builds a computer', takes: {metal: 1, wires: 1, chips: 1}, gives: {computer: 1}, steps: [step('sort', 1.5), step('board', 2.2), step('power', 2.2), step('screen', 2.2), step('case', 2.2), step('on', 1.6)]} as Flow,
     // from its age on they make these, and no more of the old ones
     desktop: {does: 'Builds a desktop', takes: {metal: 1, wires: 1, chips: 2}, gives: {desktop: 1}, steps: [step('open', 3.5), step('put in', 3.5), step('mouse', 3.5), step('try', 2.5)], age: 1, instead: 'build'} as Flow,
+    // for the server hall. It takes DATA.server too
+    server: {does: 'Builds a server', takes: {metal: 1, chips: 3}, gives: {server: 1}, steps: [step('frame', 3.5), step('boards', 3.5), step('disks', 3.5), step('try', 2.5)], age: 3} as Flow,
     // out of the copper in it
     wire: {does: 'Makes cable', takes: {wires: 2}, gives: {cable: 1}, steps: [step('open', 3), step('pull', 3), step('roll', 3)], age: 2} as Flow,
     // so many pieces of the way with one roll: from pole to pole along the paths, from your office to where people live
@@ -191,23 +194,24 @@ export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 
 // ── a company ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** What somebody in a company does at a time. `come` and `home` are the way to work and back */
-export type Job = 'fetch' | 'build' | 'desktop' | 'wire' | 'connect' | 'raise' | 'stock' | 'tend' | 'come' | 'home'
+export type Job = 'fetch' | 'build' | 'desktop' | 'server' | 'wire' | 'connect' | 'raise' | 'stock' | 'tend' | 'come' | 'home'
 /** What somebody is there. They do the first of these jobs that can be done, day after day, until they get another role */
 export interface Role {name: string, does: Job[], says: string, /** from which age on */ age?: number}
 export type RoleId = 'collector' | 'builder' | 'seller' | 'layer'
 export const ROLES: Table<RoleId, Role> = {
     collector: {name: 'Collector', does: ['fetch'], says: 'Brings metal, wires and chips from the scrap heaps to an office.'},
-    builder: {name: 'Builder', does: ['desktop', 'build'], says: 'Makes computers from metal, wires and chips.'},
+    builder: {name: 'Builder', does: ['server', 'desktop', 'build'], says: 'Makes computers from metal, wires and chips.'},
     seller: {name: 'Seller', does: ['raise', 'stock', 'tend'], says: 'Brings computers to a stand, and sells them there.'},
     layer: {name: 'Cable layer', does: ['connect', 'wire'], says: 'Makes cable from wires, and connects homes with it.', age: 2},
 }
 /** Where a game can begin. The later ones are companies that have grown up to there by the same rules: see `starts.ts` */
-export type StageId = 'garage' | 'team' | 'desktop' | 'network'
+export type StageId = 'garage' | 'team' | 'desktop' | 'network' | 'search'
 export const STAGES: Table<StageId, {name: string, says: string, age: number, /** who works there when it begins from nothing. How many there can be is up to the tables, and one of those is yours */ workers: RoleId[], /** how big the office is, a place in SIZES */ office: number}> = {
     garage: {name: 'Garage', says: 'Only you, in a small office. You do everything yourself, until you can pay somebody.', age: 0, workers: [], office: 0},
     team: {name: 'First team', says: 'You have an office and four people. What is missing is a stand.', age: 0, workers: ['collector', 'builder', 'builder', 'seller'], office: 1},
     desktop: {name: 'Desktop Age', says: 'Your company sells well, and people begin to want desktops.', age: 1, workers: [], office: 1},
     network: {name: 'Network Age', says: 'You have two offices and two stands. Now you can connect homes.', age: 2, workers: [], office: 1},
+    search: {name: 'Search Age', says: 'People are online with you, and leave data. Now you can build a search machine from it.', age: 3, workers: [], office: 1},
 }
 /**
  * How big a stand or an office is: at first, and after each time that you make it bigger. Only what holds more changes, nothing that is there moves.
@@ -217,13 +221,16 @@ export const SIZES = {
     stand: [{name: 'Stand', price: 0, takes: {} as Stuff, shelves: 4, seen: 1}, {name: 'Big stand', price: 80, takes: {metal: 3} as Stuff, shelves: 8, seen: 1.5}, {name: 'Shop', price: 160, takes: {metal: 6} as Stuff, shelves: 12, seen: 2}],
     // whoever begins alone has a small one. All that you buy is an office
     office: [{name: 'Small office', price: 0, takes: {} as Stuff, tables: 4, room: 0.5}, {name: 'Office', price: 100, takes: {metal: 3} as Stuff, tables: 8, room: 1}, {name: 'Big office', price: 200, takes: {metal: 9} as Stuff, tables: 12, room: 1.5}, {name: 'Huge office', price: 300, takes: {metal: 12} as Stuff, tables: 16, room: 2}],
+    hall: [{name: 'Server hall', price: 0, takes: {} as Stuff, racks: 6}, {name: 'Big server hall', price: 500, takes: {metal: 9} as Stuff, racks: 12}, {name: 'Data centre', price: 900, takes: {metal: 12} as Stuff, racks: 18}],
 }
 /** What a company can buy, beside improvements and the next age. The cash goes to the people around */
-export type GoodId = 'worker' | 'stand' | 'office'
-export const GOODS: Table<GoodId, {name: string, price: number, /** what it takes beside cash */ takes?: Stuff, says: string}> = {
+export type GoodId = 'worker' | 'stand' | 'office' | 'hall'
+export const GOODS: Table<GoodId, {name: string, price: number, /** what it takes beside cash */ takes?: Stuff, /** from which age on */ age?: number, says: string}> = {
     worker: {name: 'Worker', price: 50, says: 'A neighbour without work starts here, or somebody new moves to the area for it. You say what they shall be.'},
     stand: {name: 'Stand', price: 100, takes: {metal: 3}, says: 'You choose the place. Each stand needs a seller.'},
     office: {name: 'Office', price: 300, takes: {metal: 9}, says: 'You choose the place. It has tables for more workers, and room for more metal, wires, chips and computers.'},
+    // one is enough: it gets bigger
+    hall: {name: 'Server hall', price: 600, takes: {metal: 9, chips: 6}, age: 3, says: 'You choose the place. The servers in it are your search machine: the more there are, the better it is, and the more people use it.'},
 }
 /** So much cash people get each morning from elsewhere, for each computer that they want. Without it the companies end up with all of the cash, and nobody can buy anything */
 export const WAGE = 20
@@ -454,14 +461,17 @@ export const AGES: Age[] = [
     {name: 'Garage Age', costs: {}, news: ''},
     {name: 'Desktop Age', costs: {cash: 500, chips: 6}, news: 'Your builders make desktops now, each with two chips. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
     {name: 'Network Age', costs: {cash: 1400, chips: 12}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
+    {name: 'Search Age', costs: {cash: 2200, chips: 18}, news: 'So many people are online that nobody finds anything any more. Whoever is online with you leaves data. Buy a server hall, and let a builder make servers for it: then people search with you, also those of the other company, and everybody who wants to be found pays you.', speeds: 4},
 ]
 /** The first day is in this year, and each one after it so many years later: that way the ages come about when they really were */
 export const YEARS = {first: 1975, each: 4}
 /**
  * The list of the biggest companies, like the score in Age of Empires: everybody in the area is measured in the same way. The size of a company like yours is
- * all the cash that it has earned, and `online` for each desktop that is online with it. One in the city has so much for each of its `floors`, and for each
+ * all the cash that it has earned, `online` for each desktop that is online with it, and `users` for each that searches with it. One in the city has so much for each of its `floors`, and for each
  * of its `desktops`. The smallest one on the list has the size `from`. Whoever gets into the `top`, with the size `needs`, first has won
  */
-export const LIST = {long: 500, from: 1500, top: 100, needs: 10000, online: 100, floors: 1000, desktops: 300}
+export const LIST = {long: 500, from: 1500, top: 50, needs: 22500, online: 100, users: 100, floors: 1000, desktops: 300}
 /** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. */
 export const ONLINE = {pays: 8, at: 8, /** pieces of the way with one roll of cable */ roll: 3}
+/** Each desktop that is online with a company leaves so much data at each of these hours, and a server takes so much of it. For each desktop that searches with it a company gets so much cash every morning, from those who want to be found */
+export const DATA = {hours: [9, 11, 13, 15, 17], server: 30, ads: 12, /** one of so many servers breaks each night */ breaks: 6}

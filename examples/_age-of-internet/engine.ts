@@ -90,6 +90,8 @@ export interface Npc extends Person {
     shopped: boolean
     /** Has worked until there was nothing left, and rests now */
     tired: boolean
+    /** With which company they search: a place in `sides` */
+    uses?: number
 }
 /** A table: what is being made there, or lies there finished, and what lies there until all is there that the work takes. */
 export interface Desk {work?: Work, ready?: ResourceId, lies: Amounts, /** the poles that they put up now */ poles?: Work}
@@ -105,9 +107,12 @@ export interface Stand extends Point {
 }
 /** The corner of an office, and how big it is: a place in SIZES */
 export interface OfficeAt extends Point {level: number}
+/** The middle of a server hall, how big it is, and what is in it: that is the search machine */
+export interface Hall extends Point {level: number, racks: Spots}
+export const newHall = (x: number, y: number): Hall => ({x: Math.round(x), y: Math.round(y), level: 0, racks: Array.from({length: SIZES.hall[0].racks}, () => undefined)})
 export const newStand = (x: number, y: number): Stand => ({x: Math.round(x), y: Math.round(y), done: false, level: 0, shelf: Array.from({length: SIZES.stand[0].shelves}, () => undefined)})
 /** What a company has done since the morning: for the report in the evening */
-export interface Today {deals: number, earned: number, /** pieces of scrap that were brought in */ got: number, /** so many of each thing were made */ made: Amounts, /** so many computers broke in the whole area */ broke?: number}
+export interface Today {deals: number, earned: number, /** pieces of scrap that were brought in */ got: number, /** so many of each thing were made */ made: Amounts, /** so many computers broke in the whole area */ broke?: number, /** servers of theirs that broke */ worn?: number}
 export const newToday = (): Today => ({deals: 0, earned: 0, got: 0, made: {}})
 /** What a company has: all of it is theirs alone */
 export interface Company {
@@ -133,6 +138,11 @@ export interface Company {
     stands: Stand[]
     /** Each office: the first is beside the garage */
     offices: OfficeAt[]
+    halls: Hall[]
+    /** What those who are online with them have left. Servers take it */
+    data: number
+    /** What came in this morning from those who want to be found */
+    ads?: number
     /** What they want to buy as soon as all that it takes is there: nobody uses that up */
     saving?: {what: string, at?: number, x?: number, y?: number}
     /** Which age it is, a place in AGES */
@@ -181,12 +191,12 @@ export function sides(g: Game): Game[] {
         // the scrap heaps are for all
         o.places.heap = g.places.heap
         const look = (from: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, {enumerable: true, get: () => (from as any)[k], set: (v: unknown) => (from as any)[k] = v}]))
-        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events', 'saving']), ...look(g, SHARED)}) as Game
+        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events', 'saving', 'halls', 'data', 'ads']), ...look(g, SHARED)}) as Game
     })
     for (const o of all) SIDES.set(o, all)
     return all
 }
-export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'saves' | 'drops'
+export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'server' | 'saves' | 'drops'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -287,7 +297,7 @@ export const find = (g: Game, place: PlaceId, what: What) => g.places[place].fin
 export function total(g: Game, what: What): number {
     const all = sides(g), people: Person[] = [...g.npcs.filter(n => n.doing !== 'works'), ...all.flatMap(c => [c.you, ...c.workers])]
     return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
-        count(g.places.heap, what) + all.reduce((sum, c) => sum + (Object.keys(c.places) as PlaceId[]).reduce((a, k) => a + (k === 'heap' ? 0 : count(c.places[k], what)), 0) + c.stands.reduce((a, o) => a + count(o.shelf, what), 0) + c.tables.reduce((a, t) => a + (t.ready && isA(t.ready, what) ? 1 : 0) + amount(t.lies, what), 0), 0)
+        count(g.places.heap, what) + all.reduce((sum, c) => sum + (Object.keys(c.places) as PlaceId[]).reduce((a, k) => a + (k === 'heap' ? 0 : count(c.places[k], what)), 0) + c.stands.reduce((a, o) => a + count(o.shelf, what), 0) + c.halls.reduce((a, o) => a + count(o.racks, what), 0) + c.tables.reduce((a, t) => a + (t.ready && isA(t.ready, what) ? 1 : 0) + amount(t.lies, what), 0), 0)
 }
 /** From the hands to somewhere */
 export function lay(p: Person, to: Amounts) {
