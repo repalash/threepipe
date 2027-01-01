@@ -49,6 +49,6 @@ describe('Age of Internet: what somebody who plays along is told', () => {
         // a new game ends the one that is played: that is asked each time
         expect(aboutButton(g, {do: 'play'})).toMatchObject({always: true})
         const heap = thingAt(g, 'heap 1')
-        expect([aboutField(heap, true, false)?.kind, aboutField(heap, false, false)?.kind, aboutField(undefined, true, true)?.kind, aboutField(thingAt(g, 'you'), true, false)?.kind]).toEqual(['work', undefined, 'go', 'select'])
+        expect([aboutField(heap, true, false)?.kind, aboutField(heap, false, false)?.kind, aboutField(undefined, false, false)?.kind, aboutField(undefined, true, true)?.kind, aboutField(thingAt(g, 'you'), true, false)?.kind]).toEqual(['work', 'look at', undefined, 'go', 'select'])
     })
 })

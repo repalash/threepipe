@@ -50,7 +50,6 @@
         @media (min-width: 761px) and (max-width: 1260px) { #have small, #helpme { display: none; } #have div { min-height: 40px; padding: 2px 3px; } #have svg { width: 24px; height: 24px; } #have b { font-size: 19px; } #have i { font-size: 17px; } #place { min-height: 48px; padding: 4px 11px 4px 7px; } #place b { font-size: 16px; } #place small { min-width: 48px; } #time { width: 212px; padding: 6px 12px 2px; } #clock em { display: none; } #speed, #phaseIs { width: 100%; } }
         #pause { pointer-events: auto; width: 52px; min-height: 52px; display: grid; place-items: center; } #pause i { width: 18px; height: 20px; border: solid var(--ink); border-width: 0 6px; } #pause.on { background: var(--yellow); } #pause.on i { width: 0; height: 0; border-width: 11px 0 11px 18px; border-color: transparent transparent transparent var(--ink); margin-left: 4px; }
         #paused { position: fixed; z-index: 2; left: 50%; top: calc(96px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--yellow); color: var(--ink); font-size: 19px; font-weight: 800; border-radius: 12px; min-height: 48px; padding: 8px 20px; white-space: nowrap; box-shadow: 0 3px 12px #0004; } #paused small { font-size: 14px; font-weight: 650; margin-left: 8px; }
-        .role.asks { animation: asks .6s ease-in-out 4 alternate; } @keyframes asks { to { background: var(--yellow); box-shadow: 0 0 0 5px var(--yellow); } }
         #list { position: fixed; z-index: 4; left: 50%; top: calc(84px + env(safe-area-inset-top)); transform: translateX(-50%); width: 440px; max-height: calc(100vh - 260px); overflow-y: auto; padding: 16px 20px; cursor: pointer; }
         #list h2 { margin: 0 0 8px; font-size: 23px; font-weight: 850; letter-spacing: -.01em; } #list ol { list-style: none; margin: 0; padding: 0; } #list li { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; min-height: 32px; padding: 0 8px; border-radius: 7px; font-size: 16px; }
         #list em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; } #list b { font-weight: 650; } #list span { display: flex; align-items: center; gap: 4px; font-size: 14px; } #list svg { width: 20px; height: 20px; }
@@ -125,7 +124,7 @@
         #menu dl { display: grid; grid-template-columns: 170px 1fr; font-size: 16px; line-height: 1.32; } #menu dt, #menu dd { margin: 0; padding: 7px 0; } #menu dt { font-weight: 800; }
         #menu table { border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; } #menu th { text-align: left; font-weight: 650; padding: 5px 0; } #menu td, #menu thead th:not(:first-child) { text-align: right; font-weight: 850; padding-left: 20px; } #menu thead i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; }
         #menu figure svg { width: 100%; height: auto; } #menu figcaption { font-size: 14px; font-weight: 600; color: #d6dbc8; }
-        body.menu #top, body.menu #team, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hint, body.menu #banner, body.menu #report, body.menu #list, body.menu #legend, body.menu #friend, body.menu #paused, body.menu #help { visibility: hidden; }
+        body.menu #top, body.menu #team, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #hint, body.menu #banner, body.menu #report, body.menu #list, body.menu #legend, body.menu #friend, body.menu #paused, body.menu #help { visibility: hidden; }
         @media (max-width: 760px) { #menu { padding: 26px 20px; background: #0c1c1bd4; } #menu .levels { grid-template-columns: 1fr 1fr; } #menu nav button { min-width: min(320px, 100%); } #menu dl { grid-template-columns: 118px 1fr; font-size: 15px; } }
         @media (prefers-reduced-motion: reduce) { #menu.comes > * { animation: none; } }
 
@@ -146,7 +145,7 @@
         #deck > * { pointer-events: auto; min-height: 132px; } #teamSpot { display: none; } @media (max-width: 760px), (max-height: 520px) { #teamSpot { display: block; pointer-events: none; } }
         #deck > #goal { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); min-height: 0; margin: 0; padding: 7px 16px 8px; font-size: 17px; font-weight: 650; width: max-content; max-width: min(760px, calc(100vw - 20px)); text-align: center; cursor: pointer; background: var(--ink); color: #fff; }
         #goal b { color: var(--yellow); margin-right: 6px; }
-        #skills { display: flex; flex-wrap: wrap; gap: 7px 16px; padding: 7px 12px 11px; align-content: start; max-width: 430px; } #skills .group > div { display: flex; flex-wrap: wrap; gap: 6px; } #skills h4 { margin: 0 0 7px; font-size: 13px; line-height: 1; font-weight: 750; color: #56665f; white-space: nowrap; }
+        #skills:empty { display: none; } #skills:empty + #say { grid-column: 1 / 3; } #skills { display: flex; flex-wrap: wrap; gap: 7px 16px; padding: 7px 12px 11px; align-content: start; max-width: 430px; } #skills .group > div { display: flex; flex-wrap: wrap; gap: 6px; } #skills h4 { margin: 0 0 7px; font-size: 13px; line-height: 1; font-weight: 750; color: #56665f; white-space: nowrap; }
         #skills button { position: relative; width: 74px; height: 68px; padding: 4px 2px; display: grid; justify-items: center; align-content: center; gap: 2px; background: var(--soft); border-radius: 10px; }
         #skills svg { width: 34px; height: 34px; }
         #skills span { font-size: 12px; line-height: 1.05; font-weight: 650; }
@@ -176,16 +175,11 @@
         /* over the picture */
         #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
         .tag { white-space: nowrap; position: fixed; left: 0; top: 0; background: var(--ink); color: #fff; font-size: 14px; font-weight: 750; border-radius: 7px; padding: 1px 8px 2px; pointer-events: none; }
-        .tag svg, #bubble b svg { display: inline; width: 17px; height: 17px; vertical-align: -3px; margin: 0 3px 0 7px; }
+        .tag svg { display: inline; width: 17px; height: 17px; vertical-align: -3px; margin: 0 3px 0 7px; }
         #tags .crew { background: var(--teal); } #tags .pin { background: #fffdf5; color: var(--ink); border-bottom: 4px solid var(--teal); padding: 2px 9px 2px 4px; border-radius: 8px; } #tags .pin svg { margin: 0 3px 0 4px; } #tags .theirs { border-color: #e0663a; } #tags .far { background: var(--teal); color: #fff; border: 2px solid #fff; border-radius: 9px; padding: 1px 1px; } #tags .far svg { width: 22px; height: 22px; } #tags .far.theirs { background: #e0663a; }
         #tags .chosen { background: var(--yellow); color: var(--ink); }
         .plus { white-space: nowrap; position: absolute; transform: translate(-50%, -100%); font-size: 24px; font-weight: 850; color: #fff; -webkit-text-stroke: 5px #10201f; paint-order: stroke fill; animation: rise 1.5s ease-out forwards; }
         @keyframes rise { to { transform: translate(-50%, -230%); opacity: 0; } }
-        #bubble { position: fixed; z-index: 1; left: 0; top: 0; width: min(330px, calc(100vw - 28px)); padding: 11px 17px 13px; pointer-events: none; line-height: 1.32; }
-        #bubble b { display: block; color: #a83a1f; }
-        #bubble small { display: block; font-size: 14px; color: #56665f; margin: 1px 0 5px; font-variant-numeric: tabular-nums; }
-        #bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -10px; border: 10px solid transparent; border-top-color: var(--paper); border-bottom: 0; }
-        #bubble.below::after { bottom: auto; top: -9px; border-top: 0; border-bottom: 10px solid var(--paper); }
         #day { white-space: pre-line; }
         #box { position: fixed; border: 2px solid var(--yellow); background: #ffcf1a33; border-radius: 3px; pointer-events: none; min-width: 26px; min-height: 26px; }
         #wait { position: fixed; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 700; background: #a7bd68; }
@@ -197,6 +191,7 @@
             #top { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); gap: 6px; align-items: flex-start; justify-content: space-between; }
             /* what you have goes over the whole width, and below it your place, the time and the menu */
             #top { flex-wrap: wrap; } #have { flex: 1 0 100%; justify-content: space-between; padding: 0 12px; gap: 0; } #place { order: 0; } #right { order: 1; }
+            #top #place { padding: 4px 9px 4px 6px; } #top #place span { gap: 5px; padding-left: 6px; } #top #place b.none { font-size: 11.500px; } #top #place small { min-width: 0; max-width: 62px; overflow: hidden; text-overflow: ellipsis; }
             #have { padding: 0 12px; } #have div { min-height: 40px; column-gap: 3px; padding: 0 2px; } #have svg { width: 20px; height: 20px; } #have b { font-size: 16px; } #have small { display: none; } #have i { font-size: 13px; }
             #right { gap: 6px; } #helpme { display: none; } #menuButton { min-height: 40px; width: 40px; min-width: 0; padding: 0; } #menuButton span { display: none; } #menuButton::before { content: '☰'; font-size: 20px; } #pause { width: 40px; min-height: 40px; } #pause i { width: 14px; height: 16px; border-width: 0 5px; } #pause.on i { border-width: 9px 0 9px 14px; }
             #time { padding: 4px 9px 5px; font-size: 12px; min-height: 40px; } #time #speedIs, #phaseIs { display: none; } #clock { font-size: 13px; white-space: nowrap; } #clock em { display: none; } #phase { width: 84px; height: 6px; margin: 3px 0 0; } #phase u { height: 11px; }
@@ -210,12 +205,12 @@
             #deck > #goal { position: static; order: 1; transform: none; width: auto; max-width: none; font-size: 14px; line-height: 1.25; padding: 6px 12px 7px; align-self: center; } body:not(.quiet) #goal { display: none; }
             #say { order: 1; padding: 7px 12px 8px; gap: 5px; } body.quiet #say { display: none; } #line { font-size: 14.500px; line-height: 1.25; } #who b { font-size: 16px; margin-right: 2px; } #head { gap: 4px 10px; } #none { min-height: 32px; } .big { min-height: 40px; padding: 0 14px; font-size: 15px; }
             #team { position: static; order: 2; } #deck > #teamSpot { order: 2; min-height: 44px; margin: 0; }
-            #team, #deck > #skills { display: flex; flex-flow: row nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-            #team { position: fixed; left: 0; right: 0; bottom: calc(95px + env(safe-area-inset-bottom)); top: auto; max-height: none; padding: 0 8px; } #team::-webkit-scrollbar, #skills::-webkit-scrollbar { display: none; }
+            #team, #deck > #skills:not(:empty) { display: flex; flex-flow: row nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+            #team { position: fixed; left: 0; right: 0; bottom: calc(95px + env(safe-area-inset-bottom)); top: auto; max-height: none; padding: 0 8px; } body:has(#skills:empty) #team { bottom: calc(8px + env(safe-area-inset-bottom)); } #team::-webkit-scrollbar, #skills::-webkit-scrollbar { display: none; }
             #team button { flex: none; min-height: 44px; font-size: 13.500px; padding: 0 9px 0 6px; } #team button > svg:first-child { display: none; } #team svg { width: 22px; height: 22px; } #team em { width: auto; font-size: 17px; } #team .free { order: -1; } #team [data-id=you] { order: -2; } #team [data-id=hq] { order: -3; }
-            #head.plain { display: none; } #skills .group, #skills .group > div { flex: none; } #skills .group > div { flex-wrap: nowrap; } #skills h4 { font-size: 11.500px; margin: 0 0 5px 2px; width: fit-content; background: #fffdf5d9; border-radius: 5px; padding: 1px 5px; color: var(--ink); } #deck > #skills { order: 3; max-width: none; gap: 12px; margin: 0; padding: 2px 8px 6px; border-radius: 0; background: none; box-shadow: none; } #skills button { flex: none; width: 74px; height: 62px; background: var(--paper); } #skills b { right: 0; padding: 0 5px; font-size: 11.500px; } #skills small { left: 0; padding: 0 5px 0 1px; font-size: 11.500px; } #skills .role { background: #dcebe6; } #skills svg { width: 26px; height: 26px; } #skills span { font-size: 11px; }
+            #skills .group, #skills .group > div { flex: none; } #skills .group > div { flex-wrap: nowrap; } #skills h4 { font-size: 11.500px; margin: 0 0 5px 2px; width: fit-content; background: #fffdf5d9; border-radius: 5px; padding: 1px 5px; color: var(--ink); } #deck > #skills { order: 3; max-width: none; gap: 12px; margin: 0; padding: 2px 8px 6px; border-radius: 0; background: none; box-shadow: none; } #skills button { flex: none; width: 74px; height: 62px; background: var(--paper); } #skills b { right: 0; padding: 0 5px; font-size: 11.500px; } #skills small { left: 0; padding: 0 5px 0 1px; font-size: 11.500px; } #skills .role { background: #dcebe6; } #skills svg { width: 26px; height: 26px; } #skills span { font-size: 11px; }
             #map { display: none; } body.mapped #map:not([hidden]) { display: block; position: fixed; z-index: 3; left: 12px; right: 12px; margin: 0; top: 50%; transform: translateY(-50%); width: calc(100vw - 24px); max-width: 560px; height: auto; margin-inline: auto; }
-            .tag { font-size: 12px; } #tags .crew span { display: none; } #tags .crew svg { margin: 0; } #report { min-width: 0; width: max-content; padding: 12px 18px; } #report h2 { font-size: 20px; } #report ul { font-size: 14px; } #report b { font-size: 15px; min-width: 38px; white-space: nowrap; flex: none; } #bubble { font-size: 14px; padding: 8px 12px 9px; width: min(270px, calc(100vw - 28px)); } #help dl { grid-template-columns: 110px 1fr; }
+            .tag { font-size: 12px; } #tags .crew span { display: none; } #tags .crew svg { margin: 0; } #report { min-width: 0; width: max-content; padding: 12px 18px; } #report h2 { font-size: 20px; } #report ul { font-size: 14px; } #report b { font-size: 15px; min-width: 38px; white-space: nowrap; flex: none; } #help dl { grid-template-columns: 110px 1fr; }
         }
         @media (prefers-reduced-motion: reduce) { #have.got .cash b { animation: none; } }
     </style>
@@ -224,7 +219,6 @@
 <body>
 <canvas id="mcanvas"></canvas>
 <div id="tags"></div>
-<div id="bubble" class="paper" role="status" hidden><b></b><small id="day"></small><span></span></div>
 <section id="report" class="paper" role="status" hidden></section>
 <section id="banner" class="paper" role="status" hidden></section>
 <div id="box" hidden></div>

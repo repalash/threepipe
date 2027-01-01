@@ -1,6 +1,6 @@
 /** The picture of the game, drawn with threepipe. It reads the state and never changes it. */
 import {
-    Box3, BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, GBufferPlugin, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
+    BoxGeometry, Box3, BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, GBufferPlugin, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SRGBColorSpace, SSAOPlugin, ThreeViewer, UnlitMaterial, UnsignedByteType, Vector3, VignettePlugin,
 } from 'threepipe'
 import {
@@ -685,14 +685,44 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         return this._sides[0].offices.findIndex(o => this._on(o.rect, 1.2, clientX, clientY))
     }
 
-    /** Who, or whose house or table, is under a point of the page: a place in `npcs`, or -1 */
-    onNeighbour(clientX: number, clientY: number): number {
-        const far = HOMES.map((_, i) => {
-                const p = this.over(i, 1.1)
-                return this._npcs[i].figure.all.visible ? Math.hypot(p.x - clientX, p.y - clientY) : Infinity
-            }), near = far.indexOf(Math.min(...far))
-        if (far[near] < Math.max(30, 1.2 * this.viewer.canvas.clientHeight / this.zoom)) return near
-        return this.onHome(clientX, clientY)
+    /** Somebody who is not yours, under a point of the page: a place in `npcs`, or a worker of the other company (-1 is their boss) */
+    onOther(g: Game, clientX: number, clientY: number): {what: 'neighbour' | 'other', at: number, side: number} | undefined {
+        const all = [...this._npcs.map(({figure}, at) => ({figure, what: 'neighbour' as const, at, side: 0})), ...sides(g).slice(1).flatMap(c => [{figure: this._sides[c.side].boss, what: 'other' as const, at: -1, side: c.side}, ...[...this._sides[c.side].workers].map(([at, figure]) => ({figure, what: 'other' as const, at, side: c.side}))])]
+        const near = all.filter(o => o.figure.all.visible).map(o => {
+            const q = o.figure.all.position, p = this.page(q.x / mm, q.z / mm, 1.1)
+            return {o, far: Math.hypot(p.x - clientX, p.y - clientY)}
+        }).sort((a, b) => a.far - b.far)[0] as {o: typeof all[number], far: number} | undefined
+        return near && near.far < Math.max(24, 1.1 * this.viewer.canvas.clientHeight / this.zoom) ? {what: near.o.what, at: near.o.at, side: near.o.side} : undefined
+    }
+    /** Which of these is under a point of the page: what one sees first from above, and that is the one in front */
+    first<T extends {rect: Rect, high: number}>(all: T[], clientX: number, clientY: number): T | undefined {
+        for (let h = 18; h >= 0; h -= 0.4) {
+            const p = this.ground(clientX, clientY, h), o = all.find(({rect: r, high}) => high >= h && p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h)
+            if (o) return o
+        }
+        return undefined
+    }
+    /** A yellow frame on the ground around what you look at, or a ring under somebody */
+    looksAt?: Rect | {what: 'neighbour' | 'other', at: number, side: number}
+    private _frame?: Object3D
+    private _drawFrame() {
+        const o = this.looksAt, on = !!o && 'w' in o
+        if (!this._frame) {
+            this._frame = new Object3D()
+            this._root.add(this._frame)
+            for (let i = 0; i < 4; i++) {
+                const m = this._mesh(this._shape('frame', () => new BoxGeometry(1, 0.05, 1) as any), this._frame, this._yellow)
+                m.castShadow = m.receiveShadow = false
+            }
+        }
+        this._frame.visible = on
+        if (!on) return
+        const wide = 0.28, x = o.x * mm - 0.5, z = o.y * mm - 0.5, w = o.w * mm + 1, d = o.h * mm + 1
+        ;[[x + w / 2, z, w + wide, wide], [x + w / 2, z + d, w + wide, wide], [x, z + d / 2, wide, d], [x + w, z + d / 2, wide, d]].forEach(([a, b, c, e], i) => {
+            const m = this._frame!.children[i]
+            m.position.set(a, 0.1, b)
+            m.scale.set(c, 1, e)
+        })
     }
 
     /** Whose house or table is under a point of the page: a place in `npcs`, or -1. Of two houses the one in front */
@@ -857,7 +887,9 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         this._hemi.color.copy(this._night).lerp(this._day, sunny)
         this._paperMaterial.color.copy(PAPER_NIGHT).lerp(PAPER, sunny)
         all.forEach((c, i) => this._drawCompany(g, c, this._sides[i], look, part, dt, dark))
-        const under = [...this.selected].map(k => k === 'you' ? this._you : this._workers.get(k)).filter(f => f?.all.visible)
+        this._drawFrame()
+        const o = this.looksAt, seen = o && !('w' in o) ? o.what === 'neighbour' ? this._npcs[o.at]?.figure : o.at < 0 ? this._sides[o.side].boss : this._sides[o.side].workers.get(o.at) : undefined
+        const under = [...[...this.selected].map(k => k === 'you' ? this._you : this._workers.get(k)), seen].filter(f => f?.all.visible)
         while (this._rings.length < under.length) {
             const m = this._mesh(this._shape('under', () => new RingGeometry(0.62, 0.8, 36).rotateX(-Math.PI / 2) as any), this._root, this._yellow)
             m.castShadow = m.receiveShadow = false

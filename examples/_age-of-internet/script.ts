@@ -6,6 +6,7 @@ import {
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
+import {isSame, Look, seenOf, Told, told} from './looks.js'
 import {DOING, HOUSES, stateOf} from './report.js'
 import {Ai} from './ai.js'
 import {codeFrom, fetchGame, newCode, spelled, store} from './cloud.js'
@@ -135,6 +136,7 @@ function talk(g: Game, n: Npc, asked: boolean, neighbourHas = false): string {
     }
     if (n.doing === 'strolls' && n.goal?.who !== undefined && !n.path.length && !own && neighbourHas) return `${NPCS[n.goal.who].name} shows me the new computer. I want to see that stand!`
     if (n.doing === 'strolls' && n.goal?.who !== undefined) return `${n.path.length ? 'I want to see how' : 'We talk about this and that,'} ${NPCS[n.goal.who].name} ${n.path.length ? 'is doing' : 'and I'}.`
+    if (n.doing === 'strolls' && n.goal?.what === 'seek') return 'I am looking for work. Do you need somebody?'
     if (n.doing === 'strolls' && n.goal?.what === 'stand' && !n.path.length) return 'Closed? Then I come back another day.'
     if (n.doing === 'strolls') return own ? 'I am just out for a walk.' : n.ties[0].knows ? 'Out for a walk. I keep thinking about that computer of yours.' : 'My work is done for now. I am just out for a walk.'
     if (n.doing === 'shops' || n.doing === 'buys') return isA(waresOf({...n, id: n.to}), 'food') ? 'I am running out of food.' : isA(waresOf({...n, id: n.to}), 'treats') ? 'Today I want to have some fun.' : `I have some cash to spare, and I like what ${NPCS[n.to].name} makes.`
@@ -147,7 +149,7 @@ const AT_STAND: Npc['doing'][] = ['looks', 'thinks', 'pays']
 
 async function init() {
     const view = new GameView($<HTMLCanvasElement>('mcanvas')), sound = new Sound(), music = new Music(), canvas = view.viewer.canvas
-    let game = createGame(), queue: Order[] = [], asked = -1, askedUntil = 0, speed = 1, note = '', noteUntil = 0
+    let game = createGame(), queue: Order[] = [], speed = 1, note = '', noteUntil = 0
     /** The place for the stand while you choose it */
     let placing: Point | undefined
     /** At the start two companies play by themselves behind the menu: there everything can be seen */
@@ -209,8 +211,8 @@ async function init() {
     const chosen = () => [...view.selected]
     /** You, and nobody else */
     const isNobody = () => !view.selected.size
-    /** The stand or office of yours that you look at, while nobody is selected */
-    let looks: {what: 'stand' | 'office', at: number} | undefined
+    /** What you look at, while nobody of yours is selected: anything on the field, or nothing */
+    let looks: Look | undefined
     /** The next tap says where those who are selected shall go */
     let sending = false
     const select = (all: Mine[]) => {
@@ -219,9 +221,21 @@ async function init() {
         sending = false
         noteUntil = 0
     }
-    /** Your first office is the headquarters: there you buy, for everybody. With nobody and nothing else selected you are there, so that the shop is never gone for long */
-    const isHQ = () => isNobody() && (!looks || looks.what === 'office' && !looks.at)
-    const HQ = {what: 'office' as const, at: 0}
+    /** Your first office is the headquarters: there you buy, for everybody */
+    const HQ: Look = {what: 'office', at: 0, side: 0}, isHQ = () => isSame(looks, HQ)
+    const lookInto = (it?: Look) => {
+        select([])
+        looks = it
+    }
+    /** One of your stands or offices: there you can do something */
+    const yours = () => looks && !looks.side && (looks.what === 'stand' || looks.what === 'office') ? looks as Look & {what: 'stand' | 'office'} : undefined
+    /** What is under this point of the page */
+    const lookAtPoint = (p: Point): Look | undefined => {
+        const who = view.onOther(game, p.x, p.y)
+        if (who) return who
+        const it = view.first(seenOf(game), p.x, p.y)
+        return it && {what: it.what, at: it.at, side: it.side}
+    }
     const toggle = (k: Mine) => select(view.selected.has(k) ? chosen().filter(o => o !== k) : [...chosen(), k])
     /** Everybody who is selected is this from now on, and works at this place first */
     const give = (role: RoleId, at?: number) => {
@@ -234,14 +248,10 @@ async function init() {
         const stand = view.onStand(game.stands, p.x, p.y), heap = stand < 0 ? view.onHeap(p.x, p.y) : -1
         if (stand >= 0) return {role: 'seller', at: stand, says: 'Sell at this stand'}
         if (heap >= 0) return {role: 'collector', at: heap, says: `Bring ${HEAPS[heap].what ?? 'what is needed'} from this heap`}
-        if (view.onOffice(p.x, p.y) >= 0) return {role: 'builder', says: 'Make computers in the office'}
+        // who builds already builds in every office
+        if (view.onOffice(p.x, p.y) >= 0 && chosen().some(k => !doer(k)?.role)) return {role: 'builder', says: 'Make computers in the office'}
         const home_ = chosen().every(k => doer(k)?.role === 'layer') ? view.onHome(p.x, p.y) : -1, at = home_ < 0 ? -1 : ROUTE_OF[home_]
         return at < 0 ? undefined : {role: 'layer', at, says: 'Connect this home first'}
-    }
-    /** A stand or an office of yours at this point of the page */
-    const yoursAt = (p: Point): typeof looks => {
-        const stand = view.onStand(game.stands, p.x, p.y), office = stand < 0 ? view.onOffice(p.x, p.y) : -1
-        return stand >= 0 ? {what: 'stand', at: stand} : office >= 0 ? {what: 'office', at: office} : undefined
     }
     /** Why there is nothing to do at that home */
     const whyNoCable = (route: number) => isConnected(game, route) ? 'Your cable is there already.' : lineOf(game, route) > 0 && !owns(game.you, 'fastCable') ? `${names(1)} has connected this home. With faster cable you can win them over.` : ''
@@ -256,7 +266,7 @@ async function init() {
         view.mark(to)
         sound.play('order')
     }
-    /** An order for those who are selected, at a point of the page: where they work, a talk, or go there */
+    /** An order for those who are selected, at a point of the page: where they work, or go there */
     const command = (p: Point) => {
         const here = isNobody() ? undefined : workAt(p), work = here && isTheirs(here.role) ? here : undefined
         noteUntil = 0
@@ -268,19 +278,10 @@ async function init() {
             view.mark(view.ground(p.x, p.y))
             return
         }
-        const who = view.onNeighbour(p.x, p.y)
-        if (who >= 0) {
-            asked = who
-            askedUntil = performance.now() + 8000
-            sound.play('select')
-            return
-        }
         if (isNobody()) return say(fit('Nobody is selected. Tap somebody first, then say where they shall go.'))
         send(p)
     }
     let last = {at: 0, who: undefined as Mine | undefined}
-    /** The picture of this role is to be pressed first */
-    let asksFor: {role: RoleId, until: number} | undefined
     const tap = (p: Point, more = false) => {
         if (placing) {
             place(view.ground(p.x, p.y))
@@ -290,26 +291,12 @@ async function init() {
         if (sending) return send(p)
         const mine = view.onMine(game, p.x, p.y)
         if (mine === undefined) {
-            const yours = isNobody() ? yoursAt(p) : undefined
-            if (yours) {
-                select([])
-                looks = yours
-                askedUntil = 0
-                sound.play('select')
-                return
-            }
+            // somebody with the role for it works there. Else a tap selects what is there, and on empty ground nothing
             const work = isNobody() ? undefined : workAt(p)
-            if (work && !isTheirs(work.role)) {
-                // not in secret: one is told which picture to press
-                asksFor = {role: work.role, until: performance.now() + 5000}
-                return say(`${chosen().length > 1 ? 'Not all of them have' : chosen()[0] === 'you' ? 'You do not have' : `${nameOf(chosen()[0])} does not have`} the role for this. Tap ${ROLES[work.role].name} first.`)
-            }
-            // like in every strategy game: a tap on nothing selects nobody. The right button or Walk sends them there
-            if (work || view.onNeighbour(p.x, p.y) >= 0) command(p)
-            else {
-                select([])
-                askedUntil = 0
-            }
+            if (work && isTheirs(work.role)) return command(p)
+            const it = lookAtPoint(p)
+            lookInto(isTouch() && isSame(it, looks) ? undefined : it)
+            if (it) sound.play('select')
             return
         }
         sound.play('select')
@@ -430,13 +417,13 @@ async function init() {
             if ((e.target as HTMLElement).closest?.('button')) return
             e.preventDefault()
             space = true
-        } else if (k === 'Escape') placing ? place() : isNobody() ? openMenu() : select([])
+        } else if (k === 'Escape') placing ? place() : isNobody() && !looks ? openMenu() : select([])
         else if (k === 'p') pause(!paused)
         else if (k === '+' || k === '=') zoomBy(0.85)
         else if (k === '-') zoomBy(1 / 0.85)
         else if (k === 'h') {
             // the same key as for the town center
-            select([])
+            lookInto(HQ)
             home()
         } else if (k === 'c') colours()
         else if (k === '.') nextIdle()
@@ -451,7 +438,7 @@ async function init() {
     })
 
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
-    const line = $('line'), bar = $('bar'), bubble = $('bubble'), buyHere = $('buyHere')
+    const line = $('line'), bar = $('bar'), buyHere = $('buyHere')
     const newTag = () => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'}))
     const tags = HOMES.map(newTag), crewTags: HTMLElement[] = [], heapTags = HEAPS.map(newTag), pinTags: HTMLElement[] = []
     /** From further away than this (m) names would only be in the way */
@@ -518,10 +505,8 @@ async function init() {
         sound.play('select')
         if (id === 'hq') {
             // there already: look at it
-            if (looks && isHQ()) home()
-            select([])
-            looks = HQ
-            return
+            if (isHQ()) home()
+            return lookInto(HQ)
         }
         if (id === 'all') return select(game.workers.map(w => w.id))
         if (id.startsWith('role ')) {
@@ -593,7 +578,6 @@ async function init() {
         const mid = view.ground(innerWidth / 2, innerHeight * 0.42), open_ = what === 'office' ? MEADOWS.filter(fits).sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y))[0] : undefined
         if (what === 'office' && !open_ && !fits(mid)) return say('An office needs open ground, and you know none. Send somebody to look around.')
         const at = open_ ?? ((game.stands.length || what === 'office') && fits(mid) ? mid : nearPeople(mid))
-        select([])
         if (!game.stands.length || what === 'office') lookAt(at)
         place(at)
     }
@@ -607,22 +591,23 @@ async function init() {
         sending = false
         if (id === 'walk') sending = !was
         else if (id === 'bigger') {
-            const it = looks ?? HQ, why = whyNot(game, it.what, it.at)
+            const o = yours()
+            if (!o) return
+            const it = {what: o.what, at: o.at}, why = whyNot(game, it.what, it.at)
             if (drops(it.what, it.at)) return
             if (why) say(why)
             else queue.push({type: 'buy', ...it})
         } else if (id in ROLES) give(id as RoleId)
         else buy(id as Good)
     }
-    const nameOfBigger = ({what, at}: NonNullable<typeof looks>) => what === 'stand' ? 'Bigger stand' : at ? 'Bigger office' : 'Bigger HQ'
+    const nameOfBigger = ({what, at}: Look) => what === 'stand' ? 'Bigger stand' : at ? 'Bigger office' : 'Bigger HQ'
     const showPanel = () => {
         const roles = (Object.keys(ROLES) as RoleId[]).filter(k => (ROLES[k].age ?? 0) <= game.age), all = chosen()
-        if (looks && !game[`${looks.what}s`][looks.at]) looks = undefined
-        const it = looks ?? HQ, next = biggerThan(game, it.what, it.at), bigger = next ? [button('bigger', lookOfGood(it.what, it.at), `${icon(it.what)}<span>${nameOfBigger(it)}</span>${costs(it.what, it.at)}`)] : []
+        const it = yours(), next = it && biggerThan(game, it.what, it.at), bigger = it && next ? [button('bigger', lookOfGood(it.what, it.at), `${icon(it.what)}<span>${nameOfBigger(it)}</span>${costs(it.what, it.at)}`)] : []
         const good = (k: Good) => button(k, `${lookOfGood(k)} ${k === 'age' ? 'next' : ''}`, `${icon(signOf(k))}<span>${wordsOf(k).name}</span>${costs(k)}`), goods = goodsOf(game), has = (...those: Good[]) => those.filter(k => goods.includes(k)).map(good)
-        panel.setAttribute('aria-label', all.length ? 'What they shall be' : isHQ() ? 'Headquarters: what you can buy' : 'What you can do with it')
+        panel.setAttribute('aria-label', all.length ? 'What they shall be' : isHQ() ? 'Headquarters: what you can buy' : it ? 'What you can do with it' : 'Nothing to do here')
         if (all.length) {
-            return writeButtons(panel, group(all.length > 1 ? 'Their role' : all[0] === 'you' ? 'Your role' : `Role of ${nameOf(all[0])}`, roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''} ${asksFor?.role === k && performance.now() < asksFor.until ? 'asks' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`))) +
+            return writeButtons(panel, group(all.length > 1 ? 'Their role' : all[0] === 'you' ? 'Your role' : `Role of ${nameOf(all[0])}`, roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`))) +
                 group('Go', [button('walk', `role walk ${sending ? 'on' : ''}`, `${icon('shoes')}<span>Walk</span>`)]))
         }
         if (!isHQ()) return writeButtons(panel, group('Make it bigger', bigger))
@@ -653,13 +638,29 @@ async function init() {
         sound.play('select')
         select([])
     }
+    /** What one reads about what you look at. People say something themselves */
+    const aboutLook = (): Told | undefined => {
+        if (!looks) return undefined
+        const n = looks.what === 'neighbour' ? game.npcs[looks.at] : undefined
+        if (!n) return told(game, looks)
+        const friend = game.npcs[n.goal?.who ?? -1] as Npc | undefined, words = talk(game, n, true, !!friend && owns(friend, 'computers'))
+        return {name: n.name, has: [['cash', String(cashOf(n))], ...(['desktop', 'computer'] as const).flatMap((k): Told['has'] => amount(n.has, k) ? [[k, String(amount(n.has, k))]] : [])], says: `${day(n, game)}.${words ? ` “${words}”` : ''}`}
+    }
     const showWho = () => {
+        // it is gone, or works for you now
+        if (looks && !(yours() ? game[`${yours()!.what}s`][looks.at] : looks.what === 'neighbour' ? game.npcs[looks.at].doing !== 'works' : told(game, looks))) looks = undefined
+        view.looksAt = !looks ? undefined : looks.what === 'neighbour' || looks.what === 'other' ? looks as typeof view.looksAt : seenOf(game).find(o => isSame(o, looks))?.rect
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
-        // by itself the headquarters is there without many words: on a phone with none
-        $('head').classList.toggle('plain', isNobody() && !looks)
-        $('none').hidden = isHQ()
-        if (isNobody()) {
-            const {what, at} = looks ?? HQ, i = (picture: string, n: number, of: number) => `<i>${icon(picture as RoleId)}${n} of ${of}</i>`
+        const it = yours()
+        $('head').hidden = isNobody() && !looks
+        if (isNobody() && !it) {
+            const o = aboutLook()
+            if (o) write($('who'), `<b>${safe(o.name)}</b>${o.has.map(([k, n]) => `<i>${icon(k)}${safe(n)}</i>`).join('')}`)
+            bar.hidden = true
+            return
+        }
+        if (it) {
+            const {what, at} = it, i = (picture: string, n: number, of: number) => `<i>${icon(picture as RoleId)}${n} of ${of}</i>`
             if (what === 'stand') {
                 const s = game.stands[at], who = team(game).find(u => u.at === at)
                 write($('who'), `<b>${SIZES.stand[s.level].name}</b>${i(game.age ? 'desktop' : 'computer', count(s.shelf), s.shelf.length)}<i>${icon('seller')}${who ? nameOf(who === game.you ? 'you' : (who as Worker).id) : 'nobody'}</i>`)
@@ -677,7 +678,8 @@ async function init() {
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
     }
     const saysOf = (u: Doer) => u.away ? 'At home until the morning.' : u.job ? DOING[u.job] : u.path.length ? u.role ? `On the way. After that the work as a ${ROLES[u.role].name.toLowerCase()} goes on.` : 'On the way.' : u.role ? waitsFor(game, u) : u === game.you ? 'You are free to walk around and find things. Or take a role yourself.' : 'Has no role yet. Tap a picture.'
-    const saysAbout = ({what, at}: NonNullable<typeof looks>) => {
+    const saysAbout = ({what, at, side}: Look) => {
+        if (side || what !== 'stand' && what !== 'office') return aboutLook()?.says ?? ''
         const next = biggerThan(game, what, at)
         if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, and tap Seller. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
         if (!next) return 'It does not get any bigger. For more people buy another office.'
@@ -715,13 +717,6 @@ async function init() {
         place()
         sending = false
     }
-    const put = (el: HTMLElement, p: Point) => {
-        // on the page, whole
-        const half = el.offsetWidth / 2 + 8, x = Math.max(half, Math.min(innerWidth - half, p.x)), y = Math.max(el.offsetHeight + 90, p.y)
-        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
-    }
-    /** The cash of somebody, beside their name */
-    const purse = (p: Person) => `${icon('cash')}${cashOf(p)}`
     const show = (time: number) => {
         const hour = hourOf(game)
         showTeam()
@@ -744,12 +739,10 @@ async function init() {
         // on a phone there is one line: what is new, or what comes next
         document.body.classList.toggle('quiet', isNobody() && !looks && !placing && time * 1000 >= noteUntil)
         $('mapButton').hidden = map.hidden
-        // who you tapped speaks. The others have small signs
-        const speaks = time * 1000 < askedUntil && talk(game, game.npcs[asked], true) ? asked : -1
         game.npcs.forEach((n, i) => {
             const p = view.over(i, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7)
             // who is at your stand: do they buy, or have they too little cash?
-            tags[i].hidden = i === speaks || !view.shows(i) || n.shop !== 0 || n.at < 0 || view.zoom > NEAR || p.x < -80 || p.y < -20 || p.x > innerWidth + 80 || p.y > innerHeight + 60
+            tags[i].hidden = !view.shows(i) || n.shop !== 0 || n.at < 0 || view.zoom > NEAR || p.x < -80 || p.y < -20 || p.x > innerWidth + 80 || p.y > innerHeight + 60
             if (tags[i].hidden) return
             write(tags[i], n.doing === 'thinks' ? `too little${icon('cash')}` : n.doing === 'looks' || n.doing === 'comes' ? '?' : icon(game.age ? 'desktop' : 'computer'))
             tags[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
@@ -771,11 +764,11 @@ async function init() {
             return [
                 ...c.offices.map((_, k) => {
                     const {office} = officesOf(c)[k], n = (place_: InOffice) => placesOf(c, place_, k).filter(p => c.places[place_][p]).length
-                    return {side: c.side, on: mine && looks?.what === 'office' && looks.at === k, x: office.x + office.w / 2, y: office.y, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${STUFF.map(what => icon(what) + n(what)).join('')}${thing}${n('done')}` : icon('office') + name}
+                    return {side: c.side, on: isSame(looks, {what: 'office', at: k, side: c.side}), x: office.x + office.w / 2, y: office.y, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${STUFF.map(what => icon(what) + n(what)).join('')}${thing}${n('done')}` : icon('office') + name}
                 }),
                 ...c.stands.map((o, k) => {
                     const alone = mine && !team(game).some(u => u.at === k)
-                    return {side: c.side, on: mine && looks?.what === 'stand' && looks.at === k, x: o.x, y: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
+                    return {side: c.side, on: isSame(looks, {what: 'stand', at: k, side: c.side}), x: o.x, y: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
                 }),
             ].filter(o => o.seen)
         })
@@ -798,18 +791,6 @@ async function init() {
             el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
             el.hidden = view.zoom > NEAR || !isFound(game, o)
         })
-        bubble.hidden = speaks < 0
-        if (speaks < 0) return
-        const n = game.npcs[speaks], friend = game.npcs[n.goal?.who ?? -1], words = talk(game, n, true, !!friend && owns(friend, 'computers')), now = day(n, game), nowEl = $('day')
-        if (nowEl.textContent !== now) nowEl.textContent = now
-        // to you they talk, and that is enough to read
-        nowEl.hidden = AT_STAND.includes(n.doing)
-        write(bubble.firstElementChild!, n.name + purse(n))
-        if (bubble.lastElementChild!.textContent !== words) bubble.lastElementChild!.textContent = words
-        // at the stand from below, so that one still sees the sign, unless there is no room
-        const feet = view.over(speaks, -0.25), below = n.at >= 0 && feet.y + bubble.offsetHeight + 16 < $('deck').getBoundingClientRect().top
-        bubble.classList.toggle('below', below)
-        put(bubble, below ? {x: feet.x, y: feet.y + bubble.offsetHeight + 12} : view.over(speaks, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7))
     }
     /** What was just earned rises there */
     const rise = (at: Point, text: string) => {
@@ -1112,8 +1093,7 @@ async function init() {
         place()
         $('banner').hidden = true
         queue = []
-        asked = -1
-        askedUntil = noteUntil = 0
+        noteUntil = 0
         had = new Set(BETTER.filter(k => amount(game.you.has, k)))
         phaseWas = phaseAt(hourOf(game))
         report.hidden = true
@@ -1189,9 +1169,9 @@ async function init() {
     const showHint = (time: number) => {
         if (time - hinted < 0.08) return
         hinted = time
-        const p = over, mine = p && !placing ? view.onMine(game, p.x, p.y) : undefined, work_ = p && mine === undefined && !placing && !sending && !isNobody() ? workAt(p) : undefined, work = work_ && isTheirs(work_.role) ? work_ : undefined, who = p && mine === undefined && !work && !placing ? view.onNeighbour(p.x, p.y) : -1
-        const yours = p && mine === undefined && !placing && isNobody() ? yoursAt(p) : undefined
-        const text = mine !== undefined ? view.selected.has(mine) ? '' : `Click: select ${mine === 'you' ? 'yourself' : nameOf(mine)}` : work ? `Click: ${small(work.says)}` : yours ? `Click: look at your ${yours.what}` : who >= 0 ? `Click: talk to ${NPCS[who].name}` : ''
+        const p = over, mine = p && !placing ? view.onMine(game, p.x, p.y) : undefined, work_ = p && mine === undefined && !placing && !sending && !isNobody() ? workAt(p) : undefined, work = work_ && isTheirs(work_.role) ? work_ : undefined
+        const it = p && mine === undefined && !work && !placing && !sending ? lookAtPoint(p) : undefined, name = it && (it.what === 'neighbour' ? game.npcs[it.at].name : isSame(it, HQ) ? 'your headquarters' : !it.side && (it.what === 'stand' || it.what === 'office') ? `your ${it.what}` : told(game, it)?.name)
+        const text = mine !== undefined ? view.selected.has(mine) ? '' : `Click: select ${mine === 'you' ? 'yourself' : nameOf(mine)}` : work ? `Click: ${small(work.says)}` : name ? `Click: look at ${name}` : ''
         hint.hidden = !text
         canvas.style.cursor = placing || sending ? 'crosshair' : text ? 'pointer' : 'default'
         if (!p || !text) return
@@ -1250,7 +1230,8 @@ async function init() {
     const help = $('help'), CONTROLS: [string, string, string][] = [
         ['Select somebody', 'Click them, or their name on the left', 'Tap them, or their name on the left'],
         ['Select several', 'Drag a box around them, or click with shift', 'Press long, then drag a box'],
-        ['Select nobody', 'Click on empty ground, or press Esc', 'Tap empty ground, or Done beside their name'],
+        ['See what something is', 'Click it: a house, a scrap heap, somebody on the way, the other company', 'Tap it: a house, a scrap heap, somebody on the way, the other company'],
+        ['Select nothing', 'Click on empty ground, or press Esc', 'Tap empty ground, or Done beside their name'],
         ['Give them a role', 'Click a picture at the bottom left', 'Tap a picture at the bottom'],
         ['Say where they work', 'Click the place: a scrap heap for a collector, a stand for a seller, a home for a cable layer', 'Tap the place: a scrap heap for a collector, a stand for a seller, a home for a cable layer'],
         ['Send them somewhere', 'Right-click, on a trackpad with two fingers. Or click Walk, and then the place', 'Tap Walk, and then the place'],
@@ -1276,7 +1257,7 @@ async function init() {
     $('nearer').onclick = () => zoomBy(0.8)
     $('further').onclick = () => zoomBy(1.25)
     $('house').onclick = () => {
-        select([])
+        lookInto(HQ)
         sound.play('select')
         home()
     }
@@ -1445,6 +1426,8 @@ async function init() {
     const passes = (dt: number) => {
         if (isHeld) return 0
         const {times} = PHASES[phaseAt(hourOf(game))], fast = game.over ? 0 : menu.screen ? showing ? times : 0 : speed && Math.max(speed, Math.min(40, speed * times))
+        // an order takes effect at once, also in a pause: in one moment of the game
+        if (!speed && queue.length && !menu.screen && !showing && !game.over) ticks()
         owed += dt * fast
         while (owed >= 1 / TICKS) {
             owed -= 1 / TICKS
@@ -1480,7 +1463,7 @@ async function init() {
         game: () => game, view, hold: on => void (isHeld = on), looked: () => void (moved = true),
         room: () => ({top: $('top').getBoundingClientRect().bottom, bottom: innerHeight - $('deck').getBoundingClientRect().top}),
         screen: () => ({
-            ...menu.screen ? {menu: menu.screen} : {}, selected: chosen().map(k => k === 'you' ? k : nameOf(k)), ...looks ? {looksAt: `${looks.what} ${looks.at + 1}`} : {}, ...$('goal').hidden ? {} : {next: $('goal').textContent?.replace(/^Next\s*/, '') ?? ''},
+            ...menu.screen ? {menu: menu.screen} : {}, selected: chosen().map(k => k === 'you' ? k : nameOf(k)), ...looks ? {looksAt: isHQ() ? 'Headquarters' : yours() ? `${looks.what} ${looks.at + 1}` : aboutLook()?.name ?? ''} : {}, ...$('goal').hidden ? {} : {next: $('goal').textContent?.replace(/^Next\s*/, '') ?? ''},
             says: line.textContent ?? '', pointer: isTouch() ? 'touch' : 'mouse',
         }),
     }, document.body)
