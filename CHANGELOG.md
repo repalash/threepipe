@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `TonemapPlugin.contrast` works around the middle grey of the screen instead of linear light: a contrast a little over 1 (1.05 in the previews of the asset catalog) turned everything darker than 44 of 255 black. A contrast other than 1 looks different now: higher ones keep their shadows, lower ones no longer wash them out
 - `EntityComponentPlugin`: an object that is removed from the scene keeps its own UI config. Its whole UI was emptied, not only its Components folder. `removeComponentType` removes the components of that type and leaves the Components folder and `getComponent` of the objects that stay in the scene
 - `SimpleJSONLoader`: a JSON asset whose `parseAsync` fails rejects the load. The load never ended
 - `FragmentClippingExtensionPlugin`: turning the clipping of a material on again, or calling `AddFragmentClipping` with other params, keeps its mode and invert. They went back to Circle and off
