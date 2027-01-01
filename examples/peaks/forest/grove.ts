@@ -8,6 +8,6 @@ export function groveAsset(viewer: ThreeViewer, set: keyof typeof folders, name:
     const tier = pickTier(viewer)
     const override = getUrlQueryParam('groveLod')
     const lod = override === '0' || override === '1' || override === '2' ? Number(override) :
-        tier === 'ultra' ? 0 : tier === 'low' && set !== 'truck' ? 2 : 1
+        tier === 'ultra' ? 0 : tier === 'low' && set !== 'truck' && !name.startsWith('log-') ? 2 : 1
     return `https://files.threepipe.org/a/${folders[set]}/${name}-${set === 'hero' ? 'lod' : 'LOD'}${lod}.glb`
 }
