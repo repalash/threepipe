@@ -116,7 +116,7 @@ export class Sandbox {
     private _card = make('div', 's-card')
     private _said = make('div', 's-said')
     private _marks = new Object3D()
-    private _press: {id: number, x: number, y: number, moved: boolean, what: 'thing' | 'turn' | 'ground' | 'add' | 'plant' | 'shape' | 'none', /** (put down) where, and whether it was turned since */ at?: {x: number, z: number}, turned?: boolean} | null = null
+    private _press: {id: number, x: number, y: number, moved: boolean, what: 'thing' | 'turn' | 'ground' | 'add' | 'plant' | 'shape' | 'none', /** (put down) where, and whether it was turned since */ at?: {x: number, z: number}, turned?: boolean, /** (none) what a finger came down on */ on?: number | null} | null = null
     private _line: number[] = []
     private _saidAt = 0
     /** what was done, to be taken back: the ground, a thing; `both`: what stood in the water went with it */
@@ -224,6 +224,8 @@ export class Sandbox {
             this._d.controls.adopt(id, this._finger.x, this._finger.y)
             return
         }
+        // (two fingers on the view are no tap)
+        if (!e.isPrimary && this._press?.what === 'none') this._press.moved = true
         if (e.isPrimary) this._finger = {x: e.clientX, y: e.clientY}
         // (a name being written is written)
         const writes = document.activeElement as HTMLElement | null
@@ -245,8 +247,9 @@ export class Sandbox {
         // the knob on the ring, then the thing in it, then anything else
         const at = this._picked === null ? null : this._place(this._picked)
         if (at) { const knob = this._knob(at), [kx, ky] = this._dot(knob.x, knob.y, knob.z); if (Math.hypot(e.clientX - kx, e.clientY - ky) < 24) { take('turn'); this._was = this._angle(at); return } }
-        const id = this._at(e)
-        if (id === null) { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what: 'none'}; return }
+        // (a finger that drags moves the land, whatever it came down on; a tap chooses, and only what is chosen goes along with it)
+        const id = this._at(e), finger = e.pointerType !== 'mouse'
+        if (id === null || finger && id !== this._picked) { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what: 'none', on: id}; return }
         take('thing')
         if (id !== this._picked) this._pick(id)
     }
@@ -316,7 +319,7 @@ export class Sandbox {
         if (!p || p.id !== e.pointerId) return
         const g = this._under(e)
         if (p.what === 'thing' && !p.moved) this._twice(e)
-        if (p.what === 'none') { this._press = null; if (!p.moved && g) this._pick(null); return }
+        if (p.what === 'none') { this._press = null; if (!p.moved && (g || typeof p.on === 'number')) { this._pick(p.on ?? null); if (typeof p.on === 'number') this._tap = {t: performance.now(), x: e.clientX, y: e.clientY} } return }
         if (p.what === 'shape') { this._shaper.up(some => { if (some) { this._ordered({ground: true}); this._undoable() } }); this._press = null; this._d.controls.on = true; return }
         if (p.what === 'ground') this._painted()
         else if (p.what === 'add') {
