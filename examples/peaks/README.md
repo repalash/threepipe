@@ -50,7 +50,7 @@ Run the scripts in separate folders with Python 3, NumPy, SciPy and Pillow.
 | --- | --- | --- |
 | Pickup | [build.py](https://files.threepipe.org/a/a8cb50d804657225/build.py) | [stats.json](https://files.threepipe.org/a/a8cb50d804657225/stats.json) |
 | Trail | [hero.py](https://files.threepipe.org/a/c3b908c6ba12e885/hero.py) | [hero.json](https://files.threepipe.org/a/c3b908c6ba12e885/hero.json) |
-| Forest | [generate.py](https://files.threepipe.org/a/5f9acc9bfcf0ef0b/generate.py) | [manifest.json](https://files.threepipe.org/a/5f9acc9bfcf0ef0b/manifest.json) |
+| Forest | [generate.py](https://files.threepipe.org/a/2483ef1ab3dfce26/generate.py) | [manifest.json](https://files.threepipe.org/a/2483ef1ab3dfce26/manifest.json) |
 
 ## Credits
 
