@@ -1,5 +1,5 @@
 import {
-    AViewerPluginEventMap, AViewerPluginSync, IMaterial, IObject3D, Mesh, PhysicalMaterial, RuntimeGeneratorPlugin, ThreeViewer,
+    AViewerPluginEventMap, AViewerPluginSync, IMaterial, IObject3D, Mesh, Object3D2, PhysicalMaterial, RuntimeGeneratorPlugin, ThreeViewer,
 } from 'threepipe'
 import {LookMaterial, PackError, PackItem, PackManifest, parsePack} from './manifest'
 import {isMaterialRole} from './roles'
@@ -60,7 +60,10 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
 
     /** The packs, by name */
     readonly packs = new Map<string, LoadedPack>()
-    /** How large the world is: what is made is scaled by it. Set before making things. */
+    /**
+     * How large the world is. What is made has this size in itself, with its own `scale` at 1: a game can place it, scale it
+     * and take it apart for instances as any model. Set before making things.
+     */
     scale = 1
 
     private _look: LoadedPack | undefined
@@ -141,11 +144,17 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
         const [packName, itemName] = name.split('/'), pack = this.packs.get(packName), item = pack?.manifest.items?.[itemName]
         if (!pack || !item) throw new PackError(name, `there is no such item (${Object.keys(this.items).join(', ') || 'no pack is loaded'})`)
         const url = pack.url + (item.generator ?? item.model)
-        const object = await this._viewer!.import<IObject3D>(url, item.generator ? {fileExtension: 'tpgen', params: {...far ? item.far : {}, ...params}, seed} as any : {})
-        if (!object) throw new PackError(name, 'did not load')
+        const made = await this._viewer!.import<IObject3D>(url, item.generator ? {fileExtension: 'tpgen', params: {...far ? item.far : {}, ...params}, seed} as any : {})
+        if (!made) throw new PackError(name, 'did not load')
+        let object = made
+        if (item.generator) this._size(object)
+        else {
+            object = new Object3D2() as any as IObject3D
+            made.scale.multiplyScalar(this.scale)
+            object.add(made)
+        }
         object.name = item.label ?? itemName
         object.userData.pack = {item: name, version: pack.manifest.version}
-        object.scale.setScalar(this.scale)
         this._made.add(object)
         object.addEventListener('dispose', this._disposed)
         this.dress(object)
@@ -186,9 +195,16 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
         return made
     }
 
-    /** A setting of an item was changed: what it is made of now comes in its own materials */
+    /** Gives what a generator made the size of the world: the part of the object that it builds again with each change */
+    private _size(object: IObject3D) {
+        for (const c of object.children) if (c.userData.generatorOutput) c.scale.setScalar(this.scale)
+        object.updateMatrixWorld(true)
+    }
+
+    /** A setting of an item was changed: what it is made of now comes at real size and in its own materials */
     private _generated = ({object}: {object: any}) => {
         if (!this._made.has(object)) return
+        this._size(object)
         this.dress(object)
         this._redraw()
     }

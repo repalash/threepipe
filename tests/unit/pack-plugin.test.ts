@@ -18,6 +18,7 @@ const FILES: Record<string, any> = {
     [A + 'wood/pack.json']: {...base, name: 'wood', type: 'kit', label: 'Wood', looks: {surfaces: ['M6']}, items: {
         log: {label: 'Log', generator: 'log.js', roles: ['bark', 'leaf'], size: 'medium', triangles: 100, far: {detail: 0.2}},
     }},
+    [A + 'rock/pack.json']: {...base, name: 'rock', type: 'thing', label: 'Rock', items: {rock: {model: 'rock.glb', roles: ['stone'], size: 'medium', triangles: 100}}},
     [A + 'wood2/pack.json']: {...base, name: 'wood', version: '2.0.0', type: 'kit', label: 'Wood', items: {log: {generator: 'log.js', roles: ['bark'], size: 'medium', triangles: 100}}},
     [A + 'painted/pack.json']: {...base, name: 'painted', type: 'look', label: 'Painted', looks: {surfaces: ['M5']}, look: {materials: {bark: {color: '#ff0000', roughness: 0.5}}}},
     [A + 'wet/pack.json']: {...base, name: 'wet', type: 'look', label: 'Wet', look: {materials: {bark: {keep: true, color: '#808080', roughness: 0.1}}}},
@@ -26,10 +27,13 @@ const FILES: Record<string, any> = {
 
 /** A log as a generator makes it: a bark and a moss of its own, which every log shares */
 let own: Record<'bark' | 'moss', any>
+/** What RuntimeGeneratorPlugin gives: an object that stays, and in it what the generator made, another one for each change */
 const fill = (root: any) => {
     root.clear()
-    for (const m of Object.values(own)) root.add(new tp.Mesh(new tp.BoxGeometry(), m))
-    return root
+    const output = new tp.Object3D()
+    output.userData.generatorOutput = true
+    for (const m of Object.values(own)) output.add(new tp.Mesh(new tp.BoxGeometry(), m))
+    return root.add(output)
 }
 
 let viewer: any, generators: any, plugin: InstanceType<typeof packs.PackPlugin>, imported: any[]
@@ -41,7 +45,10 @@ beforeEach(() => {
     generators = Object.assign(new EventDispatcher<any>(), {trustedUrls: [] as string[], isTrusted: (u: string) => generators.trustedUrls.some((t: string) => u.startsWith(t))})
     viewer = Object.assign(new EventDispatcher<any>(), {
         getPlugin: () => generators, scene: {addObject: vi.fn()}, renderManager: {resetShadows: vi.fn()}, setDirty: vi.fn(), console: {warn: vi.fn()},
-        import: async(url: string, options: any) => { imported.push([url, options]); return fill(new tp.Object3D()) },
+        import: async(url: string, options: any) => {
+            imported.push([url, options])
+            return /glb$/.test(url) ? new tp.Object3D().add(new tp.Mesh(new tp.BoxGeometry(), own.bark)) : fill(new tp.Object3D())
+        },
     })
     vi.stubGlobal('fetch', async(url: string) => ({ok: url in FILES, status: 404, json: async() => structuredClone(FILES[url])}))
     plugin = new packs.PackPlugin()
@@ -49,7 +56,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const materials = (o: any) => o.children.map((c: any) => c.material)
+const materials = (o: any) => o.children[0].children.map((c: any) => c.material)
+const sizeOf = (o: any) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3()).x
 const colors = (o: any) => materials(o).map((m: any) => m.color.getHexString())
 
 describe('packs', () => {
@@ -80,11 +88,26 @@ describe('packs', () => {
         expect(viewer.scene.addObject).toHaveBeenCalledTimes(1)
         await expect(plugin.make('wood/leg')).rejects.toThrow('wood/leg: there is no such item (wood/log)')
     })
+    test('the size of the world is in the thing, not in its own scale, also after a change and for a model', async() => {
+        plugin.scale = 25
+        await plugin.add(A + 'wood/', {trust: true})
+        await plugin.add(A + 'rock/')
+        const log = await plugin.make('wood/log'), rock = await plugin.make('rock/rock')
+        expect([log.scale.x, sizeOf(log)]).toEqual([1, 25])
+        expect([rock.scale.x, sizeOf(rock)]).toEqual([1, 25])
+        // a game that takes a model apart leaves out the transform of its root: the size has to stay
+        let mesh: any
+        log.traverse((c: any) => { if (c.isMesh) mesh = c })
+        const local = new tp.Matrix4().copy(log.matrixWorld).invert().multiply(mesh.matrixWorld)
+        expect(new tp.Vector3().setFromMatrixScale(local).x).toBe(25)
+        generators.dispatchEvent({type: 'generate', object: fill(log)})
+        expect(sizeOf(log)).toBe(25)
+    })
     test('a game.json: its scale, its look and its packs, from where it is', async() => {
         await expect(plugin.load(A + 'game/game.json')).rejects.toThrow(/^trust: /)
         await plugin.load(A + 'game/game.json', {trust: true})
         const log = await plugin.make('wood/log')
-        expect(log.scale.x).toBe(25)
+        expect(sizeOf(log)).toBe(25)
         expect(colors(log)).toEqual(['ff0000', '0000ff'])
         // (made for scans, in a look without them: it works, and says so)
         expect(viewer.console.warn).toHaveBeenCalledWith('PackPlugin: wood was made for the surfaces M6, and the look painted is M5')
