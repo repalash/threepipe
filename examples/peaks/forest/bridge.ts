@@ -42,7 +42,7 @@ export const LOG_BRIDGE: LevelDef = {
     name: 'The Log Bridge',
     blurb: 'One stretch of forest, the new look',
     biome: 'bridge',
-    startX: AT - 25,
+    startX: AT - 20,
     finishX: AT + 25,
     // the land of the pictures at the road, and a wall out of view at each end
     knots: [k(-46, 16), k(-40, 6.4), k(-34, 5.94), k(-30, 5.94), k(-26, 6.0), k(-22, 5.9), k(-18, 5.72), k(-15, 5.27), k(-12, 4.85), k(-10, 3.87), k(-8, 2.76), k(-6, 0.4), k(-4, -0.84), k(0, -0.84), k(4, -0.87), k(7, -0.47), k(9, 2.16), k(11, 4.08), k(13, 5.73), k(16, 7.31), k(18, 8.21),
