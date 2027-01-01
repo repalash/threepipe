@@ -34,9 +34,11 @@ import * as kindFiles from '../../../scripts/sample-assets/kind-files.mjs'
  *   file         anything else, to download (code, docs, data, a zip, a video, audio): its format the extension of its url,
  *                metadata.view how a browser shows it (text, markdown, pdf, video, audio, or download: set here from the
  *                format, FILE_VIEWS)
- * The image's and file's rules are in scripts/sample-assets/kind-files.mjs (kindFilesProblem), shared with the scripts.
+ *   preset       settings an app applies to what is open in it (a lighting rig, a film template of Photo Studio): a json file
+ *                the app reads, metadata.preset {app, type} which app and what of it
+ * The image's, file's and preset's rules are in scripts/sample-assets/kind-files.mjs (kindFilesProblem), shared with the scripts.
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file', 'preset'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**
@@ -78,45 +80,6 @@ export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
     ...FACETS as Record<string, readonly string[]>,
     ...Object.fromEntries((OPEN_FACETS as string[]).map(f => [f, null])),
 }
-
-/**
- * The sources (who made the assets): their label and home page. A new source is added here (there is no sources table);
- * the summary and an asset send its label. A source not here shows its name.
- */
-export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
-    'threepipe': {label: 'threepipe', url: 'https://threepipe.org'},
-    'poly-haven': {label: 'Poly Haven', url: 'https://polyhaven.com'},
-    'ambientcg': {label: 'ambientCG', url: 'https://ambientcg.com'},
-    'khronos': {label: 'Khronos glTF samples', url: 'https://github.com/KhronosGroup/glTF-Sample-Assets'},
-    'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
-    'blender': {label: 'Blender', url: 'https://www.blender.org'},
-    'threejs': {label: 'three.js examples', url: 'https://threejs.org'},
-    'sketchfab': {label: 'Sketchfab', url: 'https://sketchfab.com'},
-    'microsoft-rocketbox': {label: 'Microsoft Rocketbox', url: 'https://github.com/microsoft/Microsoft-Rocketbox'},
-    'mcguire': {label: 'McGuire Computer Graphics Archive', url: 'https://casual-effects.com/data/'},
-    'voron': {label: 'Voron Design', url: 'https://vorondesign.com'},
-    'usd-wg': {label: 'USD Working Group assets', url: 'https://github.com/usd-wg/assets'},
-    '3dbenchy': {label: '3DBenchy', url: 'https://www.3dbenchy.com'},
-    'web3d': {label: 'Web3D Consortium', url: 'https://www.web3d.org'},
-    'lsu': {label: 'LSU XYZ scans', url: 'https://xyz.cct.lsu.edu'},
-    'ldraw': {label: 'LDraw', url: 'https://www.ldraw.org'},
-    'plateau': {label: 'Project PLATEAU', url: 'https://www.mlit.go.jp/plateau/'},
-    'cesium': {label: 'Cesium 3D Tiles samples', url: 'https://github.com/CesiumGS/3d-tiles-samples'},
-    'bertt': {label: 'bertt 3D Tiles samples', url: 'https://github.com/bertt/cesium_3dtiles_samples'},
-    'kenney': {label: 'Kenney', url: 'https://kenney.nl'},
-    'quaternius': {label: 'Quaternius', url: 'https://quaternius.com'},
-    'smithsonian': {label: 'Smithsonian 3D', url: 'https://3d.si.edu'},
-    'pixar': {label: 'Pixar One Twenty Eight', url: 'https://renderman.pixar.com/pixar-one-twenty-eight'},
-    'solar-system-scope': {label: 'Solar System Scope', url: 'https://www.solarsystemscope.com/textures/'},
-    'nasa': {label: 'NASA', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'},
-    'physically-based': {label: 'Physically Based', url: 'https://physicallybased.info'},
-    'nidorx-matcaps': {label: 'Matcaps (nidorx)', url: 'https://github.com/nidorx/matcaps'},
-    'texture-ninja': {label: 'Texture Ninja', url: 'https://texture.ninja'},
-    'cgbookcase': {label: 'cgbookcase', url: 'https://www.cgbookcase.com'},
-    'sharetextures': {label: 'ShareTextures', url: 'https://www.sharetextures.com'},
-    'texturecan': {label: 'TextureCan', url: 'https://www.texturecan.com'},
-}
-export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
 
 export const SOURCE = /^[a-z0-9][a-z0-9._-]{0,79}$/
 export const NAME = /^[A-Za-z0-9._-]{1,160}$/
@@ -324,4 +287,40 @@ export function pickFile(files: LinkFile[], want: FileWant): LinkFile | undefine
         for (const k of keys) { const d = k(a.f, b.f); if (d) return d }
         return a.i - b.i
     })[0].f
+}
+
+/** A URL's extension, lower case */
+export const urlExtension = (u: string) => (u.split(/[?#]/)[0].split('/').pop()!.split('.').slice(1).pop() ?? '').toLowerCase()
+
+/** The kinds whose default file may load others next to it (a GLB's textures, a glTF's buffers, a tileset's tiles) */
+export const SIBLING_KINDS: readonly string[] = ['model', 'material', 'animation']
+
+/**
+ * What the path after an asset link's `<source>/<name>/` asks for:
+ * - `<name>.<format>` (`…/khronos/DamagedHelmet/DamagedHelmet.glb`), a format the asset has a file in: that file. The
+ *   asset's name and not its file's, which changes when the file moves (its URL may have a hash);
+ * - anything else: a file next to the default one, which its loader asks for relative to the link (`Textures/colormap.png`).
+ */
+export function linkPath(name: string, path: string, files: {format: string, url: string | null}[]): {format: string} | {sibling: string} {
+    const format = [...new Set(files.filter(f => f.url).map(f => f.format))].find(f => path === linkFileName(name, f))
+    return format ? {format} : {sibling: path}
+}
+/** The file name an asset link ends with: the asset's name and the format, once (a name like `cottage.zip` has it already) */
+export const linkFileName = (name: string, format: string) => name.toLowerCase().endsWith('.' + format) ? name : `${name}.${format}`
+
+/**
+ * The URL of a file next to an asset's default file, for {@link linkPath}'s `sibling`; undefined when it is not one: it
+ * stays in that file's folder (no `..`, no other host), as an asset link never redirects anywhere the catalog doesn't name.
+ */
+export function siblingUrl(defaultUrl: string, path: string): string | undefined {
+    if (path.length > 500 || path.includes('\\') || [...path].some(ch => ch < ' ') || path.split('/').some(s => !s || s === '.' || s === '..')) return undefined
+    try {
+        const file = new URL(defaultUrl)
+        file.search = file.hash = ''
+        const folder = file.href.slice(0, file.href.lastIndexOf('/') + 1)
+        // a file at a host's root has the whole host next to it
+        if (folder === file.origin + '/') return undefined
+        const url = new URL(folder + path.split('/').map(encodeURIComponent).join('/')).href
+        return url.startsWith(folder) && url.length > folder.length ? url : undefined
+    } catch { return undefined }
 }

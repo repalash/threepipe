@@ -18,7 +18,7 @@ import {unknownFacets} from './facets.mjs'
 import {fileView, FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file', 'preset']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
@@ -53,6 +53,8 @@ const TOKEN = /^[a-z0-9][a-z0-9.+-]{0,39}$/
 
 /* ---------- licences ---------- */
 
+// (a licence with terms of its own, LicenseRef-..., alone on an asset gets them from the catalog's table: services/cloud/README.md,
+// Sources and licences. A new one goes there, not here)
 // what each licence allows: commercial 1 yes, 0 no, null not known; attribution 1 when it asks for credit.
 // `neutral` parts don't decide either (a legal mark: a trademark notice for a logo, not a licence of the asset)
 const TERMS = [
@@ -71,6 +73,8 @@ const TERMS = [
     [/^LicenseRef-NASA-Media$/, {commercial: 1, attribution: 1}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
+    // a model bought from a store for threepipe's own pages: nobody else may use it
+    [/^LicenseRef-Bought-Threepipe-Only$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],
 ]
 const termsOf = id => TERMS.find(([re]) => re.test(id))?.[1] ?? {commercial: null, attribution: 1}

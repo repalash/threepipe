@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {authorsProblem, CATALOG_KINDS, fileView, FRAMES_MAX, generatorProblem, httpUrl, kindFilesProblem, metadataUrlProblem, normTag, pickFile, spdxLicense, tagProblem} from '../src/catalogRules.ts'
+import {authorsProblem, CATALOG_KINDS, fileView, FRAMES_MAX, generatorProblem, httpUrl, kindFilesProblem, linkFileName, linkPath, metadataUrlProblem, normTag, pickFile, siblingUrl, spdxLicense, tagProblem} from '../src/catalogRules.ts'
 import {CATALOG_KINDS as SCRIPT_KINDS, assetProblems, toAsset, writeBatches} from '../../../scripts/sample-assets/catalog-tables.mjs'
 import fs from 'node:fs'
 import {FILE_VIEWS as SHARED_VIEWS, IMAGE_FORMATS as SHARED_IMAGES} from '../../../scripts/sample-assets/kind-files.mjs'
@@ -119,6 +119,15 @@ test('kindFilesProblem: an image is a picture in a browser image format', () => 
     assert.equal(kindFilesProblem('animation', [img('a.glb', {is_default: true})], {frames: 120, fps: 30}), '')
 })
 
+test('kindFilesProblem: a preset is a json file for an app', () => {
+    const json = (o = {}) => [{format: 'json', url: 'https://files.threepipe.org/a/x/dark-field.json', is_default: true, ...o}]
+    assert.equal(kindFilesProblem('preset', json(), {preset: {app: 'photo-studio', type: 'lighting'}}), '')
+    assert.match(kindFilesProblem('preset', json({format: 'zip'}), {preset: {app: 'photo-studio', type: 'lighting'}}), /a preset is a json file/)
+    assert.match(kindFilesProblem('preset', json(), {}), /metadata\.preset: \{app, type\}/)
+    assert.match(kindFilesProblem('preset', json(), {preset: {app: 'Photo Studio', type: 'lighting'}}), /metadata\.preset/)
+    assert.match(kindFilesProblem('preset', json(), {preset: {app: 'photo-studio', type: 'lighting', lights: 3}}), /preset\.lights: not a field/)
+})
+
 test('kindFilesProblem: a sequence is its frames in order, metadata.frames {count, fps}', () => {
     assert.equal(kindFilesProblem('image', frames(112), {frames: {count: 112, fps: 24}}), '')
     assert.ok(FRAMES_MAX >= 1000)
@@ -184,4 +193,26 @@ test('writeBatches (the catalog scripts): a request of at most 4,000 files, as t
     assert.deepEqual(batches.map(b => b.reduce((t, a) => t + a.files.length, 0)), [3000, 3000, 1000]) // 800 statements: 3 a request
     const small = Array.from({length: 100}, (_, n) => ({source: 'e2e', name: 's' + n, files: Array.from({length: 45}, () => ({})), tags: [], parts: []}))
     assert.ok(writeBatches(small).every(b => b.reduce((t, a) => t + a.files.length, 0) <= 4000))
+})
+
+test('linkPath: the asset by its name and a format it has, else a file next to it', () => {
+    const files = [f({format: 'glb', url: 'https://x.y/helmet-1a2b.glb'}), f({format: 'gltf', url: 'https://x.y/h.gltf'}), f({format: 'zip', url: null})]
+    assert.deepEqual(linkPath('Helmet', 'Helmet.glb', files), {format: 'glb'})
+    assert.deepEqual(linkPath('Helmet', 'Helmet.gltf', files), {format: 'gltf'})
+    for (const p of ['Helmet.bin', 'Helmet.zip', 'helmet-1a2b.glb', 'Textures/colormap.png', 'Textures/Helmet.glb', 'Helmet'])
+        assert.deepEqual(linkPath('Helmet', p, files), {sibling: p}, p)
+    assert.equal(linkFileName('cottage.zip', 'zip'), 'cottage.zip')
+    assert.deepEqual(linkPath('cottage.zip', 'cottage.zip', [f({format: 'zip'})]), {format: 'zip'})
+})
+
+test('siblingUrl: in the default file\'s folder, never out of it', () => {
+    const u = 'https://files.threepipe.org/a/f7cd/present-a.glb?v=1'
+    assert.equal(siblingUrl(u, 'Textures/colormap.png'), 'https://files.threepipe.org/a/f7cd/Textures/colormap.png')
+    assert.equal(siblingUrl(u, 'wood grain#1.png'), 'https://files.threepipe.org/a/f7cd/wood%20grain%231.png')
+    assert.equal(siblingUrl(u, '%2e%2e/x.png'), 'https://files.threepipe.org/a/f7cd/%252e%252e/x.png')
+    for (const p of ['', '..', '../x.png', 'a/../../x.png', './x.png', '/x.png', '//evil.example/x', 'a//b', 'a\\..\\b', 'a/', 'x\r\ny', 'x'.repeat(501)])
+        assert.equal(siblingUrl(u, p), undefined, p)
+    assert.equal(siblingUrl('https://evil.example/a/https:', 'https:/other.example/x'), 'https://evil.example/a/https%3A/other.example/x')
+    // a file at a host's root: next to it is the whole host
+    assert.equal(siblingUrl('https://example.com/car.glb', 'login'), undefined)
 })

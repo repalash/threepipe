@@ -14,7 +14,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     rgbm: false, // this will make the composer target not use RGBM encoding, and use HalfFloat. Otherwise, its UnsignedByteType
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']})],
 })
 
 async function init() {

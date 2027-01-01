@@ -21,6 +21,7 @@ const COMMANDS = {
     'patch-ambientcg': ['patch-ambientcg-files.mjs', 'add ambientCG\'s single files to rows already in the tables (new builds have them)'],
     'patch-material-parts': ['patch-material-parts.mjs', 'give the materials in the tables their maps as parts (thumbnails uploaded, then the rows written)'],
     'migrate-authors': ['migrate-authors.mjs', 'rewrite rows\' authors as objects (new builds write objects)'],
+    'meshopt': ['meshopt-glb.mjs', 'compress GLB files with EXT_meshopt_compression (the homepage models), checking that names stay'],
 }
 
 const [command, ...args] = process.argv.slice(2)

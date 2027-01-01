@@ -36,7 +36,7 @@ const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: false,
     renderScale: 'auto',
-    plugins: [LoadingScreenPlugin, GBufferPlugin, SSReflectionPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#3f4f90', '#e0503a', '#8fa0d0']}), GBufferPlugin, SSReflectionPlugin],
 })
 viewer.scene.backgroundColor = new Color(0xeef1f4) // first, the loading screen has it too
 

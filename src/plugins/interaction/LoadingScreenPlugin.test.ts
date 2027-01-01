@@ -17,10 +17,17 @@ const doc = (globalThis as any).document
 const createElement = doc.createElement
 /** An element with the members that the plugin uses. */
 function fakeElement(tagName: string) {
+    const classes = new Set<string>(), attributes: Record<string, string> = {}
     return {
-        tagName: tagName.toUpperCase(), id: '', innerHTML: '',
-        style: {setProperty: () => undefined},
-        classList: {add: () => undefined, remove: () => undefined, contains: () => false},
+        tagName: tagName.toUpperCase(), id: '', innerHTML: '', attributes,
+        style: {setProperty(name: string, value: string) {
+            (this as any)[name] = value
+        }},
+        classList: {
+            add: (...names: string[]) => names.forEach(n => classes.add(n)), remove: (n: string) => classes.delete(n), contains: (n: string) => classes.has(n),
+            toggle: (n: string, on = !classes.has(n)) => on ? classes.add(n) : classes.delete(n),
+        },
+        setAttribute: (name: string, value: string) => attributes[name] = value,
         prepend: () => undefined, appendChild: () => undefined, remove: () => undefined,
     }
 }
@@ -422,3 +429,194 @@ describe('LoadingScreenPlugin presets', {timeout}, () => {
         expect(p.loadingElement.innerHTML).not.toContain('<img')
     })
 })
+
+describe('LoadingScreenPlugin enabled', () => {
+    /** A plugin in a scene with one object, and the files that load now */
+    const inScene = (options: Record<string, any> = {}, scene: Record<string, any> = {}) => {
+        const p = new tp.LoadingScreenPlugin({logoMode: '2d', ...options}), state = new Map<string, any>()
+        p._viewer = {...viewer, assetManager: {...viewer.assetManager, processState: state}, scene: {backgroundColor: null, environment: null, modelRoot: {children: [{}]}, ...scene}}
+        return {p, state, update: () => p._updateMainDiv(state)}
+    }
+    test('disabled during a load it stops its loader, and shows again when it is enabled before the end', () => {
+        const {p, state, update} = inScene(), log: string[] = []
+        p.addLoader({name: 'Mine', html: 'a', start: () => {
+            log.push('start')
+            return () => log.push('stop')
+        }})
+        state.set('a.glb', {state: 'downloading', progress: 10})
+        update()
+        expect(log).toEqual(['start'])
+        p.enabled = false
+        expect(log).toEqual(['start', 'stop'])
+        update()
+        p.show()
+        expect([p.visible, p._mainDiv.style.display]).toEqual([false, 'none'])
+        p.enabled = true
+        expect([p.visible, p._mainDiv.style.display]).toEqual([true, 'flex'])
+        expect(log).toEqual(['start', 'stop', 'start'])
+        // nothing loads any more: enabling it does not bring it back
+        p.enabled = false
+        state.clear()
+        p.enabled = true
+        expect([p.visible, p._mainDiv.style.display]).toEqual([false, 'none'])
+    })
+    test('the first load covers a scene without an environment, the next ones are small: the scene was seen', async() => {
+        vi.useFakeTimers()
+        try {
+            const {p, state, update} = inScene({hideDelay: 100}), load = () => {
+                state.set('a.png', {state: 'downloading'})
+                update()
+                return p.isMinimized
+            }
+            p._isHidden = true
+            expect(load()).toBe(false)
+            state.clear()
+            update()
+            await vi.advanceTimersByTimeAsync(700)
+            expect(p.visible).toBe(false)
+            expect(load()).toBe(true)
+            expect(p.visible).toBe(true)
+            // not when the app does not want it small
+            state.clear()
+            update()
+            await vi.advanceTimersByTimeAsync(700)
+            p.minimizeOnSceneObjectLoad = false
+            expect(load()).toBe(false)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+    test('what comes after the download has no number, and the small box goes when nothing is left', () => {
+        const {p, state, update} = inScene()
+        state.set('a.glb', {state: 'processing', progress: 100}).set('b.glb', {state: 'downloading', progress: 100})
+        update()
+        const [a, b] = entries(p.filesElement.innerHTML).map(text)
+        expect(a).not.toContain('%')
+        expect(a).toContain('processing')
+        expect(b).toContain('100%')
+        expect(p._mainDiv.classList.contains('loadingScreenDone')).toBe(false)
+        state.clear()
+        update()
+        expect(p._mainDiv.classList.contains('loadingScreenDone')).toBe(true)
+    })
+    test('a file that failed does not bring it back on each change of the scene, unless errors are to be shown', async() => {
+        vi.useFakeTimers()
+        try {
+            const {p, state, update} = inScene({hideDelay: 100})
+            state.set('a.glb', {state: 'downloading'}).set('missing.png', {state: 'error'})
+            update()
+            expect(p.visible).toBe(true)
+            state.delete('a.glb')
+            update()
+            await vi.advanceTimersByTimeAsync(700)
+            expect(p.visible).toBe(false)
+            for (let i = 0; i < 3; i++) {
+                p._sceneUpdate({hierarchyChanged: true}) // something is added to the scene
+                expect(p.visible).toBe(false)
+                update()
+                expect(p.visible).toBe(false)
+            }
+            // the next file shows it
+            state.set('b.glb', {state: 'downloading'})
+            update()
+            expect(p.visible).toBe(true)
+            state.delete('b.glb')
+            p.hideOnOnlyErrors = false
+            await vi.advanceTimersByTimeAsync(700)
+            update()
+            expect(p.visible).toBe(true)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+    test('over a scene that was seen it is see-through from its first moment, when it is not small', async() => {
+        vi.useFakeTimers()
+        try {
+            const {p, state, update} = inScene({hideDelay: 100, minimizeOnSceneObjectLoad: false}), {children} = p._viewer.scene.modelRoot
+            const [object] = children.splice(0)
+            state.set('a.glb', {state: 'downloading'})
+            update()
+            expect(p._mainDiv.style['--b-opacity']).toBe('1') // the scene is still being made
+            children.push(object)
+            state.clear()
+            update()
+            await vi.advanceTimersByTimeAsync(700)
+            state.set('b.glb', {state: 'processing'})
+            update() // only one, as for work without a progress
+            expect([p.visible, p._mainDiv.style['--b-opacity']]).toEqual([true, '0.5'])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+    test('an app that hides it itself keeps the small box when all is loaded, and can show it', () => {
+        const {p, state, update} = inScene({hideOnFilesLoad: false}), done = () => p._mainDiv.classList.contains('loadingScreenDone')
+        state.set('a.glb', {state: 'downloading'})
+        update()
+        p.minimize()
+        state.clear()
+        update()
+        expect([p.visible, done()]).toEqual([true, false])
+        // and with the default, one that is shown by the app
+        p.hideOnFilesLoad = true
+        update()
+        expect(done()).toBe(true)
+        p._isHidden = true
+        p.show()
+        expect([p.visible, done()]).toEqual([true, false])
+    })
+    test('the loader starts again when it gets small or large: it can be another one there', () => {
+        const {p, state, update} = inScene(), log: boolean[] = []
+        p.addLoader({name: 'Mine', html: 'a', start: () => {
+            log.push(p.isMinimized)
+            return () => undefined
+        }})
+        state.set('a.glb', {state: 'downloading'})
+        update()
+        p.minimize()
+        p.minimize()
+        p.maximize()
+        expect(log).toEqual([false, true, false])
+    })
+    test('a name is without the query of its url', () => {
+        const {p, state, update} = inScene()
+        state.set('https://example.com/a/car.glb?token=1/2#x', {state: 'downloading'})
+        update()
+        expect(text(p.filesElement.innerHTML)).toContain('car.glb downloading')
+    })
+    test('it says its progress to screen readers', () => {
+        const {p, state, update} = inScene({loadingTextHeader: 'Loading the car'})
+        state.set('a.glb', {state: 'downloading', progress: 41.7})
+        update()
+        expect(p._mainDiv.attributes).toMatchObject({'role': 'progressbar', 'aria-label': 'Loading the car', 'aria-valuenow': '41', 'aria-valuemin': '0', 'aria-valuemax': '100'})
+    })
+    test('each logo on a page has its own ids: one refers to a part of itself, which a hidden one would not show', () => {
+        const id = () => {
+            const {p, update} = inScene()
+            update()
+            const html = p.loadingElement.innerHTML as string, found = /<clipPath id="(\w+)">/.exec(html)![1]
+            expect(html).toContain(`url(#${found})`)
+            return found
+        }
+        expect(id()).not.toBe(id())
+    })
+    test('css: the small box stays in the viewer, and the spinner has the color of the text', () => {
+        const css = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
+        expect(rule(css('./LoadingScreenPlugin.css'), '#assetManagerLoadingScreen.minimizedLoadingScreen')).toMatch(/max-width: 9\d%/)
+        expect(rule(css('./LoadingScreenPlugin.css'), '#assetManagerLoadingScreen.minimizedLoadingScreen')).toContain('box-sizing: border-box;')
+        expect(rule(css('./loaders/spinner1.css'), '.loader')).toContain('solid currentColor')
+    })
+    test('a disabled loading screen stays hidden when show() is called (as the scene updates do)', () => {
+        const p = new tp.LoadingScreenPlugin()
+        p._viewer = {...viewer, assetManager: {...viewer.assetManager, processState: new Map()}, scene: {backgroundColor: null, modelRoot: {children: []}}}
+        p.hide()
+        p.enabled = false
+        expect(p._mainDiv.style.display).toBe('none')
+        p.show()
+        expect(p._mainDiv.style.display).toBe('none')
+        // enabled again, it shows
+        p.enabled = true
+        p.show()
+        expect(p._mainDiv.style.display).toBe('flex')
+    })
+})
+

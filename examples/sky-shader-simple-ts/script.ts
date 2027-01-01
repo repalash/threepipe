@@ -72,7 +72,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, SSAAPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Pearl'}), SSAAPlugin],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

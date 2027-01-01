@@ -38,10 +38,10 @@ export const loadingScreenLoaders: LoadingScreenLoader[] = [{
     name: 'Logo',
     styles: logo,
     // the loader starts again when its html changes: with all of the look, so also for one with the same colors
-    html: (_, {look, is3D}) => `<div class="loadingScreenLogo" data-look="${escapeHtml(JSON.stringify([is3D, look.shape, look.material]))}">${logoSvg(look.colors)}</div>`,
+    html: (_, {look, is3D, instance}) => `<div class="loadingScreenLogo" data-look="${escapeHtml(JSON.stringify([is3D, look.shape, look.material]))}">${logoSvg(look.colors, instance)}</div>`,
     start: (element, plugin) => {
-        if (!plugin.is3D) return () => { return }
-        // the svg is there at once
+        // (small, it is the svg: see minimize)
+        if (!plugin.is3D || plugin.isMinimized) return () => { return }
         return showLogo3D(element.firstElementChild as HTMLElement, () => plugin.progress, plugin.look)
     },
 }, {

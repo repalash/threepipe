@@ -1,7 +1,7 @@
 .loader {
     width: 48px;
     height: 48px;
-    border: 5px solid #333;
+    border: 5px solid currentColor;
     border-bottom-color: transparent;
     border-radius: 50%;
     display: inline-block;
@@ -16,8 +16,4 @@
     100% {
         transform: rotate(360deg);
     }
-}
-
-.loadingScreenLoadingElement{
-
 }

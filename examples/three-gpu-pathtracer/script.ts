@@ -28,7 +28,7 @@ async function init() {
                 autoSetBackground: true,
             },
         },
-        plugins: [LoadingScreenPlugin, PickingPlugin, ProgressivePlugin, BaseGroundPlugin, CanvasSnapshotPlugin, ThreeGpuPathTracerPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), PickingPlugin, ProgressivePlugin, BaseGroundPlugin, CanvasSnapshotPlugin, ThreeGpuPathTracerPlugin],
     })
 
     viewer.getPlugin(ProgressivePlugin)!.maxFrameCount = window.TESTING ? 80 : 500

@@ -6,7 +6,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#0f6a80', '#37c5d1', '#d08a35']})],
     })
 
     const interactionPrompt = viewer.addPluginSync(new InteractionPromptPlugin())

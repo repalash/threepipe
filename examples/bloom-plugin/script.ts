@@ -25,7 +25,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, SSAAPlugin, TemporalAAPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#37c5d1', '#8df6ff', '#ffd27a']}), SSAAPlugin, TemporalAAPlugin],
     })
 
     const bloom = viewer.addPluginSync(BloomPlugin)

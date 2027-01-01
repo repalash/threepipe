@@ -22,7 +22,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ffffff', '#c9ccd3', '#8b909b']})],
         dropzone: true,
     })
 

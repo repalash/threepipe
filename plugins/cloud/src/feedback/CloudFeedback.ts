@@ -306,6 +306,8 @@ export class CloudFeedback {
         const logC = check('log', 'Recent warnings and errors (redacted)', true, '…')
         const envC = check('environment', 'Browser, graphics card and threepipe versions', true)
         const sceneC = check('scene', 'The current scene as a .glb', false, 'Off by default: the model goes with the report.')
+        // an app without a viewer (CloudFeedback on its own) has neither to give
+        shot.row.hidden = sceneC.row.hidden = !this._viewer
         const contextRows = h('div')
         const attach = h('fieldset', {class: 'tpc-attach'}, h('legend', {}, 'Send with it'), shot.row, shotImg, logC.row, envC.row, contextRows, sceneC.row)
         const previewPre = h('pre', {'data-tpc-preview-json': true})

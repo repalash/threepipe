@@ -4,8 +4,8 @@ prev:
     link: './loading-files'
 
 next:
-    text: 'Materials Guide'
-    link: './materials'
+    text: 'Shape Grammars'
+    link: './grammars'
 ---
 
 # Sample Asset Catalog
@@ -41,6 +41,7 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
   | `image` | the picture, large and zoomable; a sequence (render frames) plays and scrubs | png, jpg, webp, avif, gif, svg |
   | `file` | what a browser shows of it (text, markdown and code as text, a PDF, video and audio), its Download button and its stable link | any (its extension) |
+  | `preset` | settings an app applies to what is open in it, with a button to open it there (`metadata.preset`: `{app, type}`): a lighting rig of [Photo Studio](https://studio.threepipe.org), `photo-studio` and `lighting` | json |
   | `link` | something you read, watch or download elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo, docs, a tool, a dataset, an asset pack): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`, `type` one of those) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
@@ -64,7 +65,8 @@ The API is at `https://cloud.threepipe.org/api/v1/catalog/`:
 | `GET …/assets/<source>/<name>/files` | `{files}`: only its files |
 | `GET …/parts?kind=texture&role=…` | `{items, next}`: what is inside the assets' files, across assets (below) |
 | `GET …/tags?prefix=…&kind=…&source=…&status=…&order=…&limit=…` | `{items: [{tag, n}], facets}`: the tags in use with how many assets have each, and the facets' vocabulary (below) |
-| `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' labels |
+| `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' names, home pages and notes |
+| `GET …/sources`, `GET …/licenses` | `{items}`: the sources' names, and the licences with terms of their own (`LicenseRef-…`): name, terms, `commercial`, `attribution`. An asset has its own as `license_info` |
 
 Every error of the API (`/api/v1/catalog/…` and the asset links) has one shape, `{code, message, data}`: the HTTP status,
 what went wrong, and what helps (a missing file's answer lists the files there are in `data.files`).
@@ -87,7 +89,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image` or `file` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image`, `file` or `preset` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -112,7 +114,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 | Assets that share a look (facets, below) | `tag=style:cycladic&tag=size:large` |
 | One source, newest first | `source=poly-haven&order=-created` |
 | By name | `q=helmet` |
-| Made with AI | `tag=ai-generated` (only AI authors), `tag=ai-assisted` (with people) |
+| Made with AI | `tag=ai-generated` (only AI authors, or its source says so), `tag=ai-assisted` (with people) |
 | A few assets you know | `key=khronos/DamagedHelmet&key=poly-haven/courtyard` |
 
 Every page of a source or a list, one after the other:
@@ -213,7 +215,7 @@ await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelm
 ```
 
 The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It suits a file that
-holds everything (a GLB, an HDR or EXR, a zip): a glTF whose `.bin` and textures are files next to it (Khronos' glTF
+holds everything (most GLBs, an HDR or EXR, a zip): a glTF or a GLB (Kenney's) whose `.bin` and textures are files next to it (Khronos' glTF
 versions, Poly Haven's material glTFs) loads them relative to the URL it was given, the link's, so load those from
 the file's own `url`. It works anonymously
 and with an access key. Each request through a link is counted, misses too (which assets and files are used: the
@@ -231,7 +233,7 @@ most used are the ones threepipe will host), so prefer the file's own `url` in a
 
 - `role`: `author`, `co-author`, `original` (the asset is a port or a derivative of their work) or `tool` (what
   generated it).
-- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors) or
+- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors, or its source says so) or
   `ai-assisted` (with people).
 - `credit`: the source's own words for the contribution, when it has them (Poly Haven's `All`, `Photography`; the
   year of a copyright line).
@@ -437,6 +439,9 @@ isn't known. A legal mark (`LicenseRef-LegalMark-…`, a trademark notice for a 
 - `LicenseRef-CC-BY`, `LicenseRef-CC-BY-SA`, `LicenseRef-CC-BY-ND`: a Creative Commons licence that its source gives
   without a version (several of Blender's demo files); `metadata.license_note` has the source's words. Use them as
   that licence: credit; share alike (SA); share only unchanged, a format conversion is fine (ND).
+- `LicenseRef-ShareTextures`: [ShareTextures' own licence](https://www.sharetextures.com/p/license), based on CC0 but with rules
+  added: use the textures in anything, commercial too, without credit; don't redistribute the files (on another site, in a
+  plugin, in a collection) without its written permission.
 - An expression with `AND` has parts under each licence; all of them apply.
 - An empty `license` is not known yet: don't use those in public work.
 

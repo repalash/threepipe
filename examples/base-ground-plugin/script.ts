@@ -14,7 +14,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#0f6a80', '#37c5d1', '#d08a35']})],
     })
 
     const ground = viewer.addPluginSync(new BaseGroundPlugin())

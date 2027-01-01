@@ -15,7 +15,7 @@ async function init() {
         },
     })
 
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Paper', colors: ['#e0703a', '#f2b277', '#4f7fa8']}))
 
     const env = 'https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'
     const url = 'https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf'

@@ -24,7 +24,7 @@ async function init() {
         msaa: false,
         rgbm: false,
         debug: true,
-        plugins: [LoadingScreenPlugin, DepthBufferPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#e0202a', '#9a9a9a', '#f2f2f2']}), DepthBufferPlugin, PickingPlugin],
     })
 
     viewer.scene.mainCamera.autoNearFar = false

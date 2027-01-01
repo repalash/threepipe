@@ -38,7 +38,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, UndoManagerPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, UndoManagerPlugin, new LoadingScreenPlugin({preset: 'Enamel pin'})],
     })
     viewer.scene.setBackgroundColor('#30343b') // first, the loading screen has it too
     const hotspot = viewer.addPluginSync(HotspotUVPlugin)

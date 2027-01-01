@@ -20,7 +20,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, Object3DGeneratorPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, Object3DGeneratorPlugin, new LoadingScreenPlugin({preset: 'Gold'})],
     })
     viewer.scene.setBackgroundColor('#2d3436') // first, the loading screen has it too
     const generator = viewer.addPluginSync(GeometryGeneratorPlugin)

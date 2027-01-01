@@ -26,7 +26,7 @@ async function init() {
                 importConfig: true, // import config from file
             },
         },
-        plugins: [LoadingScreenPlugin, PickingPlugin, Rhino3dmLoadPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Cardboard'}), PickingPlugin, Rhino3dmLoadPlugin],
     })
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
