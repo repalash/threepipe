@@ -72,7 +72,7 @@ function unbatched(m: BatchedMesh): [BufferGeometry, Matrix4][] {
         return [[g, m.getMatrixAt(k, new Matrix4())] as [BufferGeometry, Matrix4]]
     })
 }
-export function pieces(o: Object3D): Model {
+export function inPieces(o: Object3D): Model {
     const out: Piece[] = [], whole = new Box3()
     o.updateWorldMatrix(true, true)
     // (from its own middle: the page may have put the same object somewhere to be looked at)
@@ -166,7 +166,7 @@ export class Buildings {
         this._idle = true
         requestIdleCallback(time => {
             this._idle = false
-            for (const p of next.pieces) { if (time.timeRemaining() < 3) return; const far = simpler(p.geometry, 'far'); if (!p.geometry.userData.leaf) { if (time.timeRemaining() < 3) return; coarser(far, COARSE) } }
+            for (const p of next.pieces) { if (time.timeRemaining() < 3) return; const far = simpler(p.geometry, 'far'); if (!p.geometry.userData.leaf) { if (time.timeRemaining() < 3) return; coarser(far, COARSE.off) } }
             this._simple.add(next)
         })
     }
@@ -234,7 +234,7 @@ export class Buildings {
         if (m === undefined && (key === this._first || (spare ? !this._busy && !this._waits : this._busy < 6))) {
             if (key === this._first) this._first = ''
             this._busy++
-            this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => { const yard = bare(o), of = pieces(o); of.yard = yard; return of }).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy--; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
+            this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => { const yard = bare(o), of = inPieces(o); of.yard = yard; return of }).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy--; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
         }
         return null
     }

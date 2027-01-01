@@ -3,7 +3,8 @@ import type {Outline} from './border.js'
 import {Land} from './land.js'
 
 // The land drawn: a mesh in pieces of 32 m, fine where it steps, coarse where it is even, each as fine as its neighbour
-// along the edge they share; and the same heights as a texture, for the grass to stand on. The country beyond is flat.
+// along the edge they share; and the same heights as a texture, for the grass to stand on. The country beyond is flat. From far
+// off the pieces of a large square are drawn as one: together they have no more triangles than they had, in a hundredth of the drawings.
 
 const PIECE = 32
 /** A part of a picture that is on the graphics card already, sent again: a large land's is 46 MB, and a brush changes a corner of it. Whether it could be */
@@ -16,6 +17,19 @@ export function resend(renderer: WebGLRenderer, t: DataTexture, [i0, j0, i1, j1]
     gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1, t.format === RGFormat ? gl.RG : t.format === RedFormat ? gl.RED : gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t.image.data as unknown as ArrayBufferView)
     for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(k, 0)
     return true
+}
+
+/** a large square: so many pieces a side, from so far off (metres, its nearest corner) */
+const WHOLES = [{side: 12, from: 330}, {side: 4, from: 95}] as const
+/** pieces as one geometry, each as it is now */
+export function asOne(all: BufferGeometry[]): BufferGeometry {
+    const g = new BufferGeometry(), corners = all.reduce((n, o) => n + o.attributes.position.count, 0), index = new Uint32Array(all.reduce((n, o) => n + o.index!.count, 0))
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) { const to = new Float32Array(corners * size); let at = 0; for (const o of all) { to.set(o.attributes[name].array as Float32Array, at); at += o.attributes[name].count * size } g.setAttribute(name, new BufferAttribute(to, size)) }
+    let at = 0, from = 0
+    for (const o of all) { const ix = o.index!.array; for (let k = 0; k < ix.length; k++) index[at + k] = ix[k] + from; at += ix.length; from += o.attributes.position.count }
+    g.setIndex(new BufferAttribute(index, 1))
+    g.userData.disposeOnIdle = false
+    return g
 }
 
 export class GroundMesh {
@@ -157,6 +171,39 @@ export class GroundMesh {
             m.geometry = g
             changed = true
         }
+        return this._together(eye) || changed
+    }
+
+    /** large squares that are drawn as one: of which pieces */
+    private _wholes = new Map<string, {mesh: Mesh, of: BufferGeometry[]}>()
+    /** Who of the pieces are far enough off to be drawn with their neighbours; whether that is other than before */
+    private _together(eye: {x: number, y: number, z: number}): boolean {
+        const half = this.land.like.size / 2, many = Math.ceil(this.land.like.size / PIECE), want = new Map<string, [Mesh, BufferGeometry][]>(), gone = new Set<Mesh>()
+        let changed = false
+        for (const {side, from} of WHOLES) for (let b = 0; b < many; b += side) for (let a = 0; a < many; a += side) {
+            const key = side + ' ' + a + ' ' + b, x0 = a * PIECE - half, z0 = b * PIECE - half, away = Math.hypot(Math.max(0, x0 - eye.x, eye.x - x0 - side * PIECE), eye.y, Math.max(0, z0 - eye.z, eye.z - z0 - side * PIECE))
+            // (it does not go to and fro at the border)
+            if (away < (this._wholes.has(key) ? from * 0.94 : from)) continue
+            const all: [Mesh, BufferGeometry][] = []
+            for (let j = b; j < Math.min(many, b + side); j++) for (let i = a; i < Math.min(many, a + side); i++) { const m = this._pieces.get(i + ',' + j); if (m && !gone.has(m) && !this._fine.has(i + ',' + j)) all.push([m, m.geometry as BufferGeometry]) }
+            if (all.length < 2) continue
+            want.set(key, all)
+            for (const [m] of all) gone.add(m)
+        }
+        for (const [key, w] of this._wholes) if (!want.has(key)) { w.mesh.removeFromParent(); w.mesh.geometry.dispose(); this._wholes.delete(key); changed = true }
+        for (const [key, all] of want) {
+            const was = this._wholes.get(key)
+            if (was && was.of.length === all.length && all.every(([, g], k) => was.of[k] === g)) continue
+            const mesh = was?.mesh ?? new Mesh(new BufferGeometry(), this._material)
+            mesh.geometry.dispose()
+            mesh.geometry = asOne(all.map(([, g]) => g))
+            mesh.name = 'Ground whole'
+            mesh.castShadow = mesh.receiveShadow = true
+            if (!was) this.root.add(mesh)
+            this._wholes.set(key, {mesh, of: all.map(([, g]) => g)})
+            changed = true
+        }
+        for (const m of this._pieces.values()) { const on = !gone.has(m); if (m.visible !== on) { m.visible = on; changed = true } }
         return changed
     }
 
@@ -267,6 +314,8 @@ export class GroundMesh {
 
     dispose() {
         for (const m of this._pieces.values()) { m.removeFromParent(); for (const g of this._levels.get(m)?.shapes ?? [m.geometry]) g?.dispose() }
+        for (const w of this._wholes.values()) { w.mesh.removeFromParent(); w.mesh.geometry.dispose() }
+        this._wholes.clear()
         this._levels.clear()
         this.map.dispose()
         this.sand.dispose()

@@ -10,11 +10,11 @@ import type {Land} from './land.js'
 // where the wind leaves seed, in their lee.
 
 /** A tuft of dry grass, 1 m high: stiff blades out of one foot, the outer ones lying over */
-export function dryTuft(seed: number, blades: number): BufferGeometry {
+export function dryTuft(seed: number, blades: number, /** for far off: each so much wider, in so many pieces */ wider = 1, steps = 3): BufferGeometry {
     const r = random(seed), p: number[] = [], n: number[] = [], c: number[] = []
     for (let k = 0; k < blades; k++) {
-        const a = r() * 6.283, out = Math.sqrt(r()), high = (1 - out * 0.45) * (0.6 + r() * 0.4), reach = out * (0.55 + r() * 0.35), bend = 0.15 + out * 0.5, w = 0.012 + r() * 0.01
-        const dx = Math.cos(a), dz = Math.sin(a), sx = -dz * w, sz = dx * w, foot = 0.05 * out, tone = 0.8 + r() * 0.35, steps = 3
+        const a = r() * 6.283, out = Math.sqrt(r()), high = (1 - out * 0.45) * (0.6 + r() * 0.4), reach = out * (0.55 + r() * 0.35), bend = 0.15 + out * 0.5, w = (0.012 + r() * 0.01) * wider
+        const dx = Math.cos(a), dz = Math.sin(a), sx = -dz * w, sz = dx * w, foot = 0.05 * out, tone = 0.8 + r() * 0.35
         const at = (t: number) => [dx * (foot + reach * (t * (1 - bend) + t * t * bend)), high * (t * (1 + bend * 0.6) - t * t * bend * 0.6), dz * (foot + reach * (t * (1 - bend) + t * t * bend))]
         for (let s = 0; s < steps; s++) {
             const A = at(s / steps), B = at((s + 1) / steps), wa = 1 - s / steps * 0.75, wb = s + 1 === steps ? 0 : 1 - (s + 1) / steps * 0.75
@@ -110,8 +110,8 @@ export class Dry {
             dressMaterial(m as unknown as IMaterial, {kind})
             return m
         }
-        const all = (material: PhysicalMaterial, of: (k: number) => BufferGeometry) => Array.from({length: KINDS}, (_, k) => many.kind([[{geometry: of(k), material}]])!)
-        this._kinds = {stone: all(make('Dry stone', KIND.rock), k => block(211 + k * 7)), tuft: all(make('Dry grass', KIND.plain), k => dryTuft(3 + k * 5, 38 + k * 9)), shell: all(make('Shell', KIND.plain), k => shell(5 + k))}
+        const all = (material: PhysicalMaterial, of: (k: number) => BufferGeometry, far = of) => Array.from({length: KINDS}, (_, k) => { const geometry = of(k); return many.kind([[{geometry, material}], [{geometry: far === of ? geometry : far(k), material}]])! })
+        this._kinds = {stone: all(make('Dry stone', KIND.rock), k => block(211 + k * 7)), tuft: all(make('Dry grass', KIND.plain), k => dryTuft(3 + k * 5, 38 + k * 9), k => dryTuft(3 + k * 5, 9 + k * 2, 3.4, 1)), shell: all(make('Shell', KIND.plain), k => shell(5 + k))}
     }
 
     /** put anew on a land */
@@ -125,10 +125,12 @@ export class Dry {
             if (l) l.push(one); else groups.set(key, [one])
         })
         for (const key of this._told) if (!groups.has(key)) this._layer.set(key, [], [])
-        for (const [key, l] of groups) this._layer.set(key, l, [Infinity])
+        for (const [key, l] of groups) this._layer.set(key, l, [FEWER, Infinity])
         this._told = new Set(groups.keys())
     }
     /** whether it is there at all */
     update(on: boolean) { this._layer.on = on && !!this.root.parent }
 }
 const SQUARE = 60
+/** from so far off a tuft has fewer, wider blades (metres) */
+export const FEWER = 95

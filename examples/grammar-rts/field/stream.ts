@@ -4,7 +4,9 @@ import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {type Pond, sheet, shore} from './pond.js'
 import {block} from './block.js'
-import {dryTuft} from './dry.js'
+import {dryTuft, FEWER, SEEN} from './dry.js'
+import type {Kind, Layer, Many, One} from './many.js'
+import {SWAYS} from '../looklab/stuff.js'
 import {Land} from './land.js'
 import {type GroundState, REACH} from './state.js'
 
@@ -222,9 +224,38 @@ export class Streams {
     private _old?: PhysicalMaterial
     private _stone = make('Stream stone', KIND.rock)
     private _plants: PhysicalMaterial[] = []
+    private _far = new Map<BufferGeometry, BufferGeometry>()
     private _shapes = {stone: Array.from({length: 4}, (_, k) => block(241 + k * 5)), reed: Array.from({length: 3}, (_, k) => reed(3 + k)), herb: Array.from({length: 3}, (_, k) => dryTuft(60 + k * 3, 46))}
 
-    constructor(private _water_: Uniforms, private _state: Uniforms, readonly uniforms: StreamUniforms) { this.root.name = 'Streams' }
+    private _layer: Layer
+    /** what has grown stands with all else there is many of (many.ts): by which square of which stream */
+    private _told = new Map<string, {ones: One[], grows: boolean}>()
+    private _n = 0
+    constructor(private _water_: Uniforms, private _state: Uniforms, readonly uniforms: StreamUniforms, private _many: Many) {
+        this.root.name = 'Streams'
+        this._layer = _many.layer('Streams')
+        // (from far off a clump has fewer, wider blades)
+        this._shapes.reed.forEach((g, k) => this._far.set(g, reed(3 + k, 6, 3.2, 1)))
+        this._shapes.herb.forEach((g, k) => this._far.set(g, dryTuft(60 + k * 3, 11, 3.4, 1)))
+    }
+    get any() { return this.root.children.length > 0 || this._told.size > 0 }
+    private _kinds = new Map<BufferGeometry, Kind>()
+    private _kind(geometry: BufferGeometry, material: PhysicalMaterial, far?: BufferGeometry) {
+        let k = this._kinds.get(geometry)
+        if (!k) this._kinds.set(geometry, k = this._many.kind([[{geometry, material}], [{geometry: far ?? geometry, material}]], {sway: far ? SWAYS.reed : SWAYS.none})!)
+        return k
+    }
+    private _tell(key: string, ones: One[], grows: boolean) { if (ones.length) this._told.set(key, {ones, grows}); else this._told.delete(key); this._layer.set(key, ones, [FEWER, Infinity]) }
+    /** whether any of it is there at all */
+    update(on: boolean) { this._layer.on = on && !!this.root.parent }
+    /** those that were only coming stand there now: with all the others */
+    private _settled(m: InstancedMesh) {
+        const {shape, far, grows} = m.userData as {shape: BufferGeometry, far?: BufferGeometry, grows: boolean}, at = new Matrix4(), c = new Color(), kind = this._kind(shape, m.material as PhysicalMaterial, far)
+        this._tell('grown ' + this._n++, Array.from({length: m.count}, (_, k): One => { m.getMatrixAt(k, at); m.getColorAt(k, c); return {kind, at: at.toArray(), tint: [c.r, c.g, c.b], most: Math.max(at.elements[0], at.elements[5]) * SEEN} }), grows)
+        m.removeFromParent()
+        m.geometry.dispose()
+        m.dispose()
+    }
 
     private _material(fresh: boolean) {
         const m = new PhysicalMaterial({color: new Color(0.03, 0.06, 0.06), roughness: 0.12, transmission: 1, thickness: 0})
@@ -244,35 +275,41 @@ export class Streams {
         return m
     }
 
-    /** what grew has all come up: from now on it casts its shadow (one that is not up yet has none). True once */
+    /** What grew has all come up: from now on it casts its shadow (one that is not up yet has none), and is drawn with all else that stands. True once */
     grown(): boolean {
-        const u = this.uniforms, late = this.root.children.filter(o => o.userData.grows && !o.castShadow)
+        const u = this.uniforms, late = this.root.children.filter(o => o.userData.shape) as InstancedMesh[]
         if (!late.length || u.streamAge.value < u.streamRun.value + 7) return false
-        for (const o of late) o.castShadow = true
+        for (const o of late) this._settled(o)
         return true
     }
 
-    clear() { this.courses.length = 0; for (const o of [...this.root.children] as Mesh[]) { o.removeFromParent(); if (o.name === 'Stream') o.geometry.dispose() } }
+    clear() { this.courses.length = 0; for (const o of [...this.root.children] as Mesh[]) { o.removeFromParent(); o.geometry.dispose() } for (const k of [...this._told.keys()]) this._tell(k, [], false) }
 
-    private _put(fresh: boolean, whole: boolean) {
+    private _put(fresh: boolean) {
         const m = new Matrix4(), q = new Quaternion(), UP = new Vector3(0, 1, 0)
-        type Put = <T extends {x: number, z: number}>(all: T[], shapes: BufferGeometry[], material: PhysicalMaterial, each: (o: T) => {x: number, y: number, z: number, turn: number, size: number, high: number, colour: Color, born: number}, shadow: boolean) => void
-        // (a long river: by squares, so that only what is in the picture is drawn)
-        const put: Put = (all, shapes, ...more) => { if (whole) { some(all, shapes, ...more); return } const by = new Map<string, typeof all>(); for (const o of all) { const key = Math.floor(o.x / 44) + ',' + Math.floor(o.z / 44), l = by.get(key); if (l) l.push(o); else by.set(key, [o]) } for (const l of by.values()) some(l, shapes.slice(0, 2), ...more) }
-        const some: Put = (all, shapes, material, each, shadow) => shapes.forEach((shape, k) => {
-            const mine = all.filter((_, i) => i % shapes.length === k)
-            if (!mine.length) return
-            const g = shape.clone(), mesh = new InstancedMesh(g, material, mine.length), born = new Float32Array(mine.length)
-            mine.forEach((o, i) => { const s = each(o); mesh.setMatrixAt(i, m.compose(new Vector3(s.x, s.y, s.z), q.setFromAxisAngle(UP, s.turn), new Vector3(s.size, s.high, s.size))); mesh.setColorAt(i, s.colour); born[i] = s.born })
-            g.setAttribute('born', new InstancedBufferAttribute(born, 1))
-            mesh.name = 'Of the stream'
-            mesh.castShadow = shadow && !(fresh && material !== this._stone)
-            mesh.userData.grows = material !== this._stone
-            mesh.receiveShadow = true
-            mesh.userData.__keepShadowDef = true
-            mesh.userData.userSelectable = false
-            this.root.add(mesh)
-        })
+        type Put = <T extends {x: number, z: number}>(all: T[], shapes: BufferGeometry[], material: PhysicalMaterial, each: (o: T) => {x: number, y: number, z: number, turn: number, size: number, high: number, colour: Color, born: number}) => void
+        const at = (s: {x: number, y: number, z: number, turn: number, size: number, high: number}) => m.compose(new Vector3(s.x, s.y, s.z), q.setFromAxisAngle(UP, s.turn), new Vector3(s.size, s.high, s.size)), put: Put = (all, shapes, material, each) => {
+            const grows = material !== this._stone
+            if (!fresh || !grows) {
+                // (by squares: what is not in the picture is not drawn)
+                const by = new Map<string, One[]>(), n = this._n++
+                all.forEach((o, i) => { const s = each(o), shape = shapes[i % shapes.length], key = `${n} ${Math.floor(o.x / 44)} ${Math.floor(o.z / 44)}`, one: One = {kind: this._kind(shape, material, this._far.get(shape)), at: at(s).toArray(), tint: [s.colour.r, s.colour.g, s.colour.b], most: Math.max(s.size, s.high) * SEEN}, l = by.get(key); if (l) l.push(one); else by.set(key, [one]) })
+                for (const [key, l] of by) this._tell(key, l, grows)
+                return
+            }
+            shapes.forEach((shape, k) => {
+                const mine = all.filter((_, i) => i % shapes.length === k)
+                if (!mine.length) return
+                const g = shape.clone(), mesh = new InstancedMesh(g, material, mine.length), born = new Float32Array(mine.length)
+                mine.forEach((o, i) => { const s = each(o); mesh.setMatrixAt(i, at(s)); mesh.setColorAt(i, s.colour); born[i] = s.born })
+                g.setAttribute('born', new InstancedBufferAttribute(born, 1))
+                mesh.name = 'Of the stream'
+                mesh.castShadow = false
+                mesh.receiveShadow = true
+                Object.assign(mesh.userData, {grows, shape, far: this._far.get(shape), __keepShadowDef: true, userSelectable: false})
+                this.root.add(mesh)
+            })
+        }
         return put
     }
     /** a pond: its sheet, a few stones, and what grows on its shore once the water has come there */
@@ -285,7 +322,7 @@ export class Streams {
         water.castShadow = false
         water.userData.__keepShadowDef = true
         this.root.add(water)
-        const put = this._put(fresh, true), all = shore(p, land), r = random(23 + all.length), reeds: Plant[] = [], herbs: Plant[] = [], stones: Rock[] = [], tint = new Color(), other = new Color('#848d80')
+        const put = this._put(fresh), all = shore(p, land), r = random(23 + all.length), reeds: Plant[] = [], herbs: Plant[] = [], stones: Rock[] = [], tint = new Color(), other = new Color('#848d80')
         for (const {x, z} of all) {
             // (in companies: half of the shore is bare)
             const thick = Math.max(0, Math.sin(x * 0.42 + z * 0.23) * Math.sin(z * 0.37 - x * 0.19 + 1) * 1.6 + 0.25), at = fresh ? Math.min(1, Math.hypot(x - p.from[0], z - p.from[1]) / p.far) * run : -99, off = () => (r() - 0.5) * 0.9
@@ -294,26 +331,26 @@ export class Streams {
             if (r() < 0.05) { const size = 0.3 + r() * r() * 0.7; stones.push({x: x + off(), z: z + off(), size, high: 0.8 + r() * 0.5, turn: r() * 6.28, tone: r(), y: p.level - size * 0.1 - r() * 0.05}) }
         }
         for (const s of stones) state.rock(s.x, s.z, s.size * 0.42)
-        put(stones, this._shapes.stone, this._stone, s => ({...s, high: s.size * s.high, colour: tint.set('#a39c8c').lerp(other, s.tone).clone(), born: -99}), true)
+        put(stones, this._shapes.stone, this._stone, s => ({...s, high: s.size * s.high, colour: tint.set('#a39c8c').lerp(other, s.tone).clone(), born: -99}))
         this._grow(put, land, reeds, herbs)
         const u = this.uniforms
         if (fresh) { u.streamAge.value = 0; u.streamRun.value = run }
     }
     /** what grew where there is water now is gone */
     private _drown(state: GroundState) {
-        const m = new Matrix4(), v = new Vector3()
+        const m = new Matrix4(), v = new Vector3(), under = (x: number, z: number) => { const high = state.waterAt(x, z); return high !== null && high - state.land.height(x, z) > 0.55 }
         for (const o of this.root.children as InstancedMesh[]) if (o.userData.grows) for (let k = 0; k < o.count; k++) {
             o.getMatrixAt(k, m)
             v.setFromMatrixPosition(m)
-            const high = state.waterAt(v.x, v.z)
-            if (high !== null && high - state.land.height(v.x, v.z) > 0.55) { o.setMatrixAt(k, m.makeScale(0, 0, 0).setPosition(v)); o.instanceMatrix.needsUpdate = true }
+            if (under(v.x, v.z)) { o.setMatrixAt(k, m.makeScale(0, 0, 0).setPosition(v)); o.instanceMatrix.needsUpdate = true }
         }
+        for (const [key, {ones, grows}] of [...this._told]) if (grows) { const left = ones.filter(o => !under(o.at[12], o.at[14])); if (left.length < ones.length) this._tell(key, left, grows) }
     }
     private _grow(put: ReturnType<Streams['_put']>, land: Land, reeds: Plant[], herbs: Plant[]) {
         const [reedy, herby] = this._plants.length ? this._plants : this._plants = [make('Reeds', KIND.plain, this.uniforms), make('Bank herbs', KIND.plain, this.uniforms)]
         const plant = (a: string, b: string) => (s: Plant) => ({...s, y: land.height(s.x, s.z) - 0.02, colour: new Color(a).lerp(new Color(b), s.tone)})
-        put(reeds, this._shapes.reed, reedy, plant('#4f8f45', '#a9bf56'), true)
-        put(herbs, this._shapes.herb, herby, plant('#3f8a4c', '#8fb84a'), true)
+        put(reeds, this._shapes.reed, reedy, plant('#4f8f45', '#a9bf56'))
+        put(herbs, this._shapes.herb, herby, plant('#3f8a4c', '#8fb84a'))
     }
     /** one more; `fresh`: its water is only coming */
     add(c: Course, stones: Rock[], state: GroundState, fresh: boolean) {
@@ -329,8 +366,8 @@ export class Streams {
             water.userData.__keepShadowDef = true
             this.root.add(water)
         }
-        const put = this._put(fresh, c.long < 200), tint = new Color(), other = new Color('#848d80')
-        put(stones, this._shapes.stone, this._stone, s => ({...s, high: s.size * s.high, colour: tint.set('#a39c8c').lerp(other, s.tone).clone(), born: -99}), true)
+        const put = this._put(fresh), tint = new Color(), other = new Color('#848d80')
+        put(stones, this._shapes.stone, this._stone, s => ({...s, high: s.size * s.high, colour: tint.set('#a39c8c').lerp(other, s.tone).clone(), born: -99}))
         // the banks: reeds stand in companies at the water's edge, herbs behind them; each when the water has been there a while
         const r = random(17 + Math.round(c.long)), land = state.land, run = c.long / RUNS, reeds: Plant[] = [], herbs: Plant[] = []
         c.points.forEach((p, k) => {
@@ -374,13 +411,13 @@ function make(name: string, kind: number, grows?: StreamUniforms) {
 }
 
 /** A clump of reeds, 1 m high: upright blades, a few brown heads over them */
-function reed(seed: number): BufferGeometry {
+function reed(seed: number, blades = 22, /** for far off: each so much wider, in so many pieces */ wider = 1, steps = 3): BufferGeometry {
     const r = random(seed), p: number[] = [], n: number[] = [], c: number[] = []
     const quad = (a: number[][], tone: number[], out: [number, number]) => { for (const i of [0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]) { p.push(...a[i]); n.push(out[0] * 0.3, 0.9, out[1] * 0.3); const d = 0.62 + 0.5 * Math.min(1, a[i][1] * 1.4); c.push(...tone.map(v => v * d)) } }
-    for (let k = 0; k < 22; k++) {
-        const a = r() * 6.283, far = Math.sqrt(r()) * 0.22, x = Math.cos(a) * far, z = Math.sin(a) * far, high = 0.6 + r() * 0.4, lean = 0.05 + far * (0.6 + r() * 0.7), w = 0.014 + r() * 0.01, face = r() * 3.14, sx = Math.cos(face) * w, sz = Math.sin(face) * w, tone = 0.85 + r() * 0.3
+    for (let k = 0; k < blades; k++) {
+        const a = r() * 6.283, far = Math.sqrt(r()) * 0.22, x = Math.cos(a) * far, z = Math.sin(a) * far, high = 0.6 + r() * 0.4, lean = 0.05 + far * (0.6 + r() * 0.7), w = (0.014 + r() * 0.01) * wider, face = r() * 3.14, sx = Math.cos(face) * w, sz = Math.sin(face) * w, tone = 0.85 + r() * 0.3
         const at = (t: number) => [x + Math.cos(a) * lean * t * t, high * t * (1 - 0.12 * t * lean * 4), z + Math.sin(a) * lean * t * t]
-        for (let s = 0; s < 3; s++) { const A = at(s / 3), B = at((s + 1) / 3), wa = 1 - s / 3 * 0.5, wb = s === 2 ? 0.06 : 1 - (s + 1) / 3 * 0.5; quad([[A[0] - sx * wa, A[1], A[2] - sz * wa], [A[0] + sx * wa, A[1], A[2] + sz * wa], [B[0] + sx * wb, B[1], B[2] + sz * wb], [B[0] - sx * wb, B[1], B[2] - sz * wb]], [tone, tone, tone], [Math.cos(a), Math.sin(a)]) }
+        for (let s = 0; s < steps; s++) { const A = at(s / steps), B = at((s + 1) / steps), wa = 1 - s / steps * 0.5, wb = s === steps - 1 ? 0.06 : 1 - (s + 1) / steps * 0.5; quad([[A[0] - sx * wa, A[1], A[2] - sz * wa], [A[0] + sx * wa, A[1], A[2] + sz * wa], [B[0] + sx * wb, B[1], B[2] + sz * wb], [B[0] - sx * wb, B[1], B[2] - sz * wb]], [tone, tone, tone], [Math.cos(a), Math.sin(a)]) }
         if (k % 7 === 3) { const T = at(1), h = 0.16, b = 0.022; for (const turn of [0, 1.57]) { const ex = Math.cos(turn) * b, ez = Math.sin(turn) * b; quad([[T[0] - ex, T[1] - h * 0.6, T[2] - ez], [T[0] + ex, T[1] - h * 0.6, T[2] + ez], [T[0] + ex, T[1] + h * 0.4, T[2] + ez], [T[0] - ex, T[1] + h * 0.4, T[2] - ez]], [0.85, 0.42, 0.28], [0, 0]) } }
     }
     const g = new BufferGeometry()

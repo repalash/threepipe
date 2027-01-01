@@ -13,7 +13,7 @@ import type {BuildingType} from '../sim/defs.js'
 import {Land as Fine} from '../field/land.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
-import {Buildings, NOT_HERE, pieces} from './buildings.js'
+import {Buildings, inPieces, NOT_HERE} from './buildings.js'
 import {Resting, Stands} from './stands.js'
 import {homeTable, isHome, isTown, PLOT} from './own-home.js'
 import {type Piece, layoutNow} from './plot.js'
@@ -174,7 +174,7 @@ export class Game {
         _field.stands = () => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).map(h => [h.x, h.z, h.wide, h.deep])
         _field.lies = part => { this.shaped(part) }
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z), _field.many)
-        this._first_ = new Resting(new Stands(_field.many, 'First things'), pieces)
+        this._first_ = new Resting(new Stands(_field.many, 'First things'), inPieces)
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
         this.root.add(this.hanging.root, this.things.root)

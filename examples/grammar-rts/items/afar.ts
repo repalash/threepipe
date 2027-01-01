@@ -120,16 +120,16 @@ export function gathered(all: Laid[], plain = false): Part[] {
     for (const [material, l] of by) {
         const sizes = new Map<string, number>(), geometry = new BufferGeometry(), one = l[0][1] >= 0
         let corners = 0, count = 0, from = 0, k = 0
-        for (const [{geometry: g}] of l) { corners += g.attributes.position.count; count += g.index?.count ?? g.attributes.position.count; for (const [name, a] of Object.entries(g.attributes)) if (!one || name === 'position' || name === 'normal') sizes.set(name, a.itemSize) }
+        for (const [{geometry: g}] of l) { corners += g.attributes.position.count; count += g.index?.count ?? g.attributes.position.count; for (const [name, has] of Object.entries(g.attributes)) if (!one || name === 'position' || name === 'normal') sizes.set(name, has.itemSize) }
         const index = new Uint32Array(count), to = [...sizes].map(([name, size]) => [name, size, new Float32Array(corners * size)] as const), stuff = new Float32Array(one ? corners * 4 : 0), uv = new Float32Array(one ? corners * 2 : 0)
         for (const [{geometry: g, matrix, material: own}, row] of l) {
             const many = g.attributes.position.count, x = g.index, ends = x?.count ?? many, turned = matrix.determinant() < 0
             for (const [name, size, into] of to) laid(g, name, size, into, from, matrix.elements)
             if (one) {
-                const {color: c, uv: u} = g.attributes, [a0, b0, c0, d0, e0, f0] = laidBy(own), tint = (own as PhysicalMaterial).vertexColors && c
+                const {color: shade, uv: u} = g.attributes, [a0, b0, c0, d0, e0, f0] = laidBy(own), tint = (own as PhysicalMaterial).vertexColors && shade
                 for (let i = 0; i < many; i++) {
                     const o = (from + i) * 4, w = (from + i) * 2, s = u ? u.getX(i) : 0, t = u ? u.getY(i) : 0
-                    stuff[o] = tint ? c.getX(i) : 1; stuff[o + 1] = tint ? c.getY(i) : 1; stuff[o + 2] = tint ? c.getZ(i) : 1; stuff[o + 3] = row
+                    stuff[o] = tint ? shade.getX(i) : 1; stuff[o + 1] = tint ? shade.getY(i) : 1; stuff[o + 2] = tint ? shade.getZ(i) : 1; stuff[o + 3] = row
                     uv[w] = a0 * s + b0 * t + c0; uv[w + 1] = d0 * s + e0 * t + f0
                 }
             }
@@ -163,13 +163,13 @@ function laid(g: BufferGeometry, name: string, size: number, to: Float32Array, a
     } else if (own) to.set(own.length === many * size ? own : own.subarray(0, many * size), k); else for (let i = 0; i < many; i++) for (let d = 0; d < size; d++) to[k++] = from.getComponent(i, d)
 }
 
-/** nothing smaller is seen from where a home is `off` (metres) */
-export const COARSE = 0.45
-const coarse = new WeakMap<BufferGeometry, BufferGeometry>()
-/** A shape for so far off that no detail as small as `cell` (metres) is seen: corners that lie in one cell are one, the outermost of them, and what
- * falls flat is gone; thin things stay as they are if they are long enough to be seen, else they go */
+/** how large a cell is, the corners in which are one (metres): of a home that is some way off, and of one far off */
+export const COARSE = {far: 0.22, off: 0.6}
+const coarse = new WeakMap<BufferGeometry, Map<number, BufferGeometry>>()
+/** A shape for so far off that hardly a detail as small as `cell` (metres) is seen: corners that lie in one cell are one, the outermost of them,
+ * and what falls flat is gone. A board stays, without its ends and its underside; what is much smaller than a cell goes */
 export function coarser(g: BufferGeometry, cell: number): BufferGeometry {
-    const was = coarse.get(g)
+    const was = coarse.get(g)?.get(cell), least = cell * cell / 3
     if (was) return was
     const p = g.attributes.position, ix = g.index, at = (k: number) => ix ? ix.getX(k) : k, lo = new Vector3(), hi = new Vector3(), mid = new Vector3(), keep_: number[] = [], moved = new Map<number, number>()
     for (const l of apart(g).values()) {
@@ -177,11 +177,12 @@ export function coarser(g: BufferGeometry, cell: number): BufferGeometry {
         hi.setScalar(-Infinity)
         for (const t of l) for (let q = 0; q < 3; q++) { a.fromBufferAttribute(p, at(t * 3 + q)); lo.min(a); hi.max(a) }
         const [long, wide] = b.subVectors(hi, lo).toArray().sort((x, y) => y - x)
-        // (a beam lies aslant: as thick as its triangles are at most)
-        let thick = 0
-        if (l.length <= 12) for (const t of l) { const [i, j, k] = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)], e = a.fromBufferAttribute(p, i).distanceTo(b.fromBufferAttribute(p, j)), f = b.distanceTo(c.fromBufferAttribute(p, k)), d = c.distanceTo(a), big = n.subVectors(b, a).cross(c.sub(a)).length(); thick = Math.max(thick, big / Math.max(e, f, d, 1e-6)) }
-        if (l.length <= 12) { if (Math.hypot(long, wide) * Math.max(thick, 0.02) > cell * cell * 0.9) for (const t of l) keep_.push(t); continue }
-        if (long * wide < cell * cell * 2) continue
+        if (long * wide < least) continue
+        if (l.length <= 12) {
+            const faces = l.map(t => { const [i, j, k] = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)]; n.subVectors(b.fromBufferAttribute(p, j), a.fromBufferAttribute(p, i)).cross(c.fromBufferAttribute(p, k).sub(a)); const big = n.length() / 2; return {t, big, up: n.y / (2 * big || 1)} }), most = Math.max(...faces.map(f => f.big))
+            if (most * 2 > least) for (const f of faces) if (f.big > most * 0.2 && (f.up > -0.5 || l.length < 12)) keep_.push(f.t)
+            continue
+        }
         mid.addVectors(lo, hi).multiplyScalar(0.5)
         const best = new Map<string, number>(), name = (k: number) => [p.getX(k), p.getY(k), p.getZ(k)].map(v => Math.floor(v / cell)).join(), far = (k: number) => a.fromBufferAttribute(p, k).distanceToSquared(mid), done = new Set<string>()
         for (const t of l) for (let q = 0; q < 3; q++) { const k = at(t * 3 + q), m = name(k), o = best.get(m); if (o === undefined || far(k) > far(o)) best.set(m, k) }
@@ -202,6 +203,8 @@ export function coarser(g: BufferGeometry, cell: number): BufferGeometry {
         for (const t of keep_) for (let q = 0; q < 3; q++) { const k = name === 'position' ? moved.get(t * 3 + q) ?? at(t * 3 + q) : at(t * 3 + q); for (let d = 0; d < from.itemSize; d++) to[o++] = from.getComponent(k, d) }
         r.setAttribute(name, new BufferAttribute(to, from.itemSize))
     }
-    coarse.set(g, keep(r))
+    let all = coarse.get(g)
+    if (!all) coarse.set(g, all = new Map())
+    all.set(cell, keep(r))
     return r
 }

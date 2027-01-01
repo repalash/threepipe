@@ -296,7 +296,7 @@ export class Field {
         this.state?.crops.dispose()
         this.state?.levels.dispose()
         this.state = new GroundState(this.land)
-        this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any)
+        this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any, this.many)
         this.streams.clear()
         // (its water first: a stream drawn over it has its own level)
         if (this.land.water) { const {at: [x, z], side, level} = this.land.water; this.state.flood(x, z, side, level) }
@@ -998,7 +998,7 @@ export class Field {
         if (this.state.wet) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
         const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
         this._then = now
-        if (this.streams.root.children.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        if (this.streams.any) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
         const laid = this._now
         while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, o.what ?? 'wall') }
@@ -1062,6 +1062,7 @@ export class Field {
         const on = this.ground.root.visible
         this.crags?.update(on && !!this.land.big)
         this.dry.update(on)
+        this.streams.update(on)
         this.undergrowth?.update(on && this.grass.root.visible, Math.min(1, plain / 800))
         if (this.crops?.update(cam, plain, this.ground.span, this.ground.range)) this._v.viewer.setDirty()
         if (this.grains.update(cam, plain, this.ground.span, this.ground.range) || blades) this._v.viewer.setDirty()

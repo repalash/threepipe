@@ -17,9 +17,13 @@ const v = new Vector3()
 /** how far off a piece is still seen; what reaches highest always */
 const most = (m: Whole, p: Piece) => { const [a, b] = p.box.getSize(v).toArray().sort((x, y) => y - x), big = a * b; return p.box.max.y > m.high * 0.8 || big > LEAST.off ? Infinity : big > LEAST.far ? FROM.off : FROM.far }
 
+/** a piece that stands in many places, from near to far */
+const shapes = (g: BufferGeometry) => g.userData.leaf ? (['near', 'light', 'far', 'off'] as const).map(h => simpler(g, h)) : [g, g, coarser(simpler(g, 'far'), COARSE.far), coarser(simpler(g, 'far'), COARSE.off)]
+
 /** how a whole thing is drawn: what it has for itself, what others have too, and what cannot be drawn so */
 interface Drawn {own: Kind | null, with_: {kind: Kind, matrix: Matrix4, most: number}[], apart: Piece[], high: number}
-const FAR_OWN = [FROM.far, FROM.off, Infinity], FAR_WITH = [FROM.light, FROM.far, FROM.off, Infinity]
+/** in every piece; its boards without cut corners; simpler; its shape alone */
+const FAR_OWN = [55, 120, 300, Infinity], FAR_WITH = [FROM.light, FROM.far, FROM.off, Infinity]
 
 export class Stands {
     private _layer: Layer
@@ -33,7 +37,7 @@ export class Stands {
         let by = this._kinds.get(p.geometry)
         if (!by) this._kinds.set(p.geometry, by = new Map())
         let k = by.get(p.material)
-        if (k === undefined) by.set(p.material, k = Many.can(p) ? this._many.kind((['near', 'light', 'far', 'off'] as const).map(h => [{geometry: simpler(p.geometry, h), material: p.material}])) : null)
+        if (k === undefined) by.set(p.material, k = Many.can(p) ? this._many.kind(shapes(p.geometry).map(geometry => [{geometry, material: p.material}])) : null)
         return k
     }
     /** what it is drawn by: worked out once */
@@ -46,14 +50,13 @@ export class Stands {
             const k = (p.geometry.userData.many || p.geometry.userData.leaf) && p.matrix.determinant() > 0 ? this._kind(p) : null
             if (k) with_.push({kind: k, matrix: p.matrix, most: most(m, p)}); else (Many.can(p) ? own : apart).push(p)
         }
-        // (near as it is; then boards without cut corners, and only what is large enough to be seen; at last its shape alone)
-        const seen = (far: number) => own.filter(p => most(m, p) >= far), make = function* (level: number): Generator<void, Part[]> {
+        const make = function* (level: number): Generator<void, Part[]> {
             if (!level) return own
-            const out: Part[] = [], all = seen(level === 1 ? FROM.off : Infinity)
-            for (const p of all) { out.push({...p, geometry: level === 1 ? simpler(p.geometry, 'far') : coarser(simpler(p.geometry, 'far'), COARSE)}); yield }
+            const out: Part[] = []
+            for (const p of own) { const far = simpler(p.geometry, 'far'); yield; out.push({...p, geometry: level === 1 ? far : coarser(far, level === 2 ? COARSE.far : COARSE.off)}); yield }
             return out
         }
-        d = {own: own.length ? this._many.large(Math.max(...own.map(Many.reach)), 3, make) : null, with_, apart, high: m.high}
+        d = {own: own.length ? this._many.large(Math.max(...own.map(Many.reach)), 4, make) : null, with_, apart, high: m.high}
         this._drawn.set(m, d)
         return d
     }
@@ -70,7 +73,7 @@ export class Stands {
         return ready
     }
     /** what it will look like is laid down before it stands there; whether it is */
-    ahead(m: Whole, away = 0): boolean { const {own} = this.drawn(m); if (!own || Many.has(own)) return true; this._many.want(own, 0, away); return false }
+    ahead(m: Whole, away = 0): boolean { const {own} = this.drawn(m); if (!own || Many.has(own)) return true; this._many.want(own, FAR_OWN.findIndex(f => away < f), away); return false }
     /** it does not stand there any more */
     take(key: string) { const was = this._there.get(key); if (!was) return; this._there.delete(key); this._layer.set(key + ' own', [], []); this._layer.set(key + ' with', [], []); this._gone(was.of, key) }
     /** (its shapes are given back when nobody else looks so) */

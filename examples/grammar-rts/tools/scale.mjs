@@ -25,7 +25,7 @@ async function open(a) {
     const context = await browser.newContext({viewport: {width: w, height: h}, deviceScaleFactor: Number(arg('dpr', 2)), ...arg('touch', false) ? {hasTouch: true, isMobile: true} : {}}), page = await context.newPage(), wrong = []
     await context.route('**/saves/put', r => r.abort())
     page.on('pageerror', e => wrong.push(e.message.slice(0, 200)))
-    page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) wrong.push(m.text().slice(0, 200)) })
+    page.on('console', m => { if (m.text().startsWith('waits')) console.log(m.text()); if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) wrong.push(m.text().slice(0, 200)) })
     const url = /^\d/.test(a) ? `https://files.threepipe.org/p/gablecrown/v/${a}/items/index.html` : a
     await page.goto(`${url}?play=1&sandbox&picture=0${extra ? '&' + extra : ''}`, {timeout: 60000})
     await page.waitForFunction(() => window.__items?.sandbox?.on, null, {timeout: 60000, polling: 250})
@@ -64,7 +64,8 @@ async function settled(page, most = 240000) {
     await page.evaluate(async most => {
         const {game, viewer} = window.__items, b = game.town, until = performance.now() + most, wait = ms => new Promise(r => setTimeout(r, ms))
         let good = 0
-        while (good < 8 && performance.now() < until) { viewer.setDirty(); const all = [...game.play.state.houses, ...game.play.state.theirs].filter(h => h.looks), made = all.every(h => b.has(h)); good = made && !b._busy && (b._dues ? !b._dues.size && !b._afar.waits && !b._making : !window.__items.field.many.waits && ![...window.__items.game._first_._all.values()].some(r => r.sign && !r.hidden.length)) ? good + 1 : 0; await wait(150) }
+        let told = performance.now()
+        while (good < 8 && performance.now() < until) { viewer.setDirty(); if (performance.now() - told > 15000) { told = performance.now(); const m = window.__items.field.many; console.info('waits', JSON.stringify({busy: b._busy, holds: m?.holds, lays: m?.waits, first: [...game._first_?._all.values() ?? []].filter(r => r.sign && !r.hidden.length).length, models: [...game.play.state.houses].filter(h => h.looks && !b.has(h)).length})) } const all = [...game.play.state.houses, ...game.play.state.theirs].filter(h => h.looks), made = all.every(h => b.has(h)); good = made && !b._busy && (b._dues ? !b._dues.size && !b._afar.waits && !b._making : !window.__items.field.many.waits && ![...window.__items.game._first_._all.values()].some(r => r.sign && !r.hidden.length)) ? good + 1 : 0; await wait(150) }
     }, most)
     await page.waitForTimeout(600)
 }
