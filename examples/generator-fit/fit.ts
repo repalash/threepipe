@@ -18,12 +18,20 @@ export function controls(generator: GeneratorInfo) {
     })
 }
 
+// Preserve decimal grids across zero, including values written in scientific notation.
+function decimalPlaces(value: number) {
+    const [base, exponent] = String(value).split('e')
+    return Math.max(0, (base.split('.')[1]?.length ?? 0) - Number(exponent ?? 0))
+}
+
 // Anchor the step grid at the declared minimum. Never clamp to an off-grid upper bound.
 function snap(value: number, {min, max, step}: ReturnType<typeof controls>[number]) {
     if (!step) return value
     const last = Math.floor((max - min) / step + 1e-9)
     const index = Math.min(last, Math.max(0, Math.round((value - min) / step)))
-    return Number((min + index * step).toPrecision(15))
+    const digits = Math.max(decimalPlaces(min), decimalPlaces(step))
+    const snapped = min + index * step
+    return digits <= 100 ? Number(snapped.toFixed(digits)) : snapped
 }
 
 export function calibrate(reference: Reference) {
