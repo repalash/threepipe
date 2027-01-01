@@ -10,6 +10,7 @@ const {MEADOW, meadowMap} = await import('../../../examples/grammar-rts/field/me
 const {Undergrowth} = await import('../../../examples/grammar-rts/field/undergrowth.js')
 const {Many} = await import('../../../examples/grammar-rts/field/many.js')
 const {rock} = await import('../../../examples/grammar-rts/items/general.js')
+const {judged} = await import('../../../examples/grammar-rts/items/pace.js')
 const {fineAt} = await import('../../../examples/grammar-rts/items/strength.js')
 
 const like = {size: 64, cell: 2, hill: 2, terrace: 0, hollow: 0, rolling: 0.5, sand: 0} as any
@@ -66,4 +67,8 @@ test('far ground: pieces as one, each where it was', () => {
 })
 test('the fine shade is there near by, fades, and is gone far off', () => {
     expect([0, 240, 300, 360, 900].map(fineAt)).toEqual([1, 1, 0.5, 0, 0])
+})
+test('a picture that stutters is told from one that flows, though the middle frame is the same', () => {
+    const of = (late: number, n = 45) => Array.from({length: n}, (_, k) => k < late ? 33.4 : 16.7)
+    expect([0, 1, 4, 7, 20, 30].map(k => judged(of(k), 18.3))).toEqual(['good', 'good', 'fair', 'uneven', 'uneven', 'slow'])
 })

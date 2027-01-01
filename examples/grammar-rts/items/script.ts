@@ -374,6 +374,8 @@ async function init() {
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
+        // (an item on show may be a house that stands there: it is itself again)
+        if (on) game.loose()
         if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
         else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }

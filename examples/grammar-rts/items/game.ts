@@ -155,6 +155,8 @@ export class Game {
     private _gone = new Set<number>()
     /** what is built while one plays */
     readonly town: Buildings
+    /** the first things are objects of their own again, until the game is on show */
+    loose() { this._first_.clear() }
     /** the first things, drawn with all others while they rest */
     private _first_: Resting
     private _fight: Fight

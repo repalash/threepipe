@@ -171,7 +171,7 @@ export class Buildings {
         if (!next) return
         this._idle = true
         // (one of a kind that was not drawn by its own pieces yet: it may be pulled)
-        this._warmOwn(next)
+        this.warm(next.pieces, true)
         requestIdleCallback(time => {
             this._idle = false
             const go = this._simplifies?.of === next ? this._simplifies : this._simplifies = {of: next, go: ahead(next)}

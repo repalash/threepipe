@@ -67,7 +67,7 @@ function grown(o: Object3D, crowns: number[][]): Look {
     o.traverse(c => { if ((c as LOD).isLOD) lod = c as LOD; else if ((c as Mesh).isMesh && c.parent !== lod) rest.push({geometry: keep((c as Mesh).geometry), material: (c as Mesh).material as Material}) })
     const light = (lod!.levels[1].object as Mesh).geometry, material = leaves() as Material
     const near = keep(light), mid = thin(light, 3, 1.55), far = thin(light, 18, 2.8)
-    for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35); }
+    for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35) }
     return {levels: [[{geometry: near, material}, ...rest], [{geometry: mesh(mid), material}, ...rest], [{geometry: mesh(far), material}, ...rest], [{geometry: mesh(far), material}]]}
 }
 /** what a thing of the made land looks like: `tree.0` … `ore.2`, or in a way of its own: `stone.ledge.1` (formations.ts) */

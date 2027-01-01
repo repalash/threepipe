@@ -17,6 +17,13 @@ const STEP = 0.86
 /** the view rests when it has not moved for so long; and if it never does, it is done all the same after so long (milliseconds) */
 const STILL = 240, LONGEST = 5000
 
+/** How some frames came, by what each took: `slow`, most of them too late; `uneven`, most in time and more than one in eight late, which one sees as
+ * a stutter although the middle one is fine; `good`, hardly any late; `fair`, between the two */
+export function judged(times: number[], slow = SLOW): 'slow' | 'uneven' | 'fair' | 'good' {
+    const half = [...times].sort((a, b) => a - b)[times.length >> 1], late = times.filter(t => t > slow * 1.36).length / times.length
+    return half > slow ? 'slow' : late > 0.13 ? 'uneven' : half < slow * 0.945 && late < 0.03 ? 'good' : 'fair'
+}
+
 export class Pace {
     private _last = 0
     private _times: number[] = []
@@ -27,6 +34,7 @@ export class Pace {
     private _wait = 8
     /** how often in a row it came too late; not judged before (a page that opens, a town that is built up again, is slow for a while) */
     private _late = 0
+    private _uneven = 0
     private _from = performance.now() + 25000
     constructor(private _viewer: ThreeViewer, private _strength: Strength, private _best = Math.min(2, devicePixelRatio), private _sharp = _best) {
         this.fit()
@@ -66,9 +74,16 @@ export class Pace {
         if (took > 400 || now < this._rest) { this._times.length = 0; return }
         this._times.push(took)
         if (this._times.length < 45) return
-        const half = this._times.sort((a, b) => a - b)[22], m = this._viewer.renderManager
+        const half = [...this._times].sort((a, b) => a - b)[22], how = judged(this._times), m = this._viewer.renderManager
         this._times = []
-        if (half > SLOW) {
+        // (one hitch is no stutter: twice in a row)
+        this._uneven = how === 'uneven' ? this._uneven + 1 : 0
+        if (this._uneven >= 2 && m.renderScale > 1.01) {
+            this._uneven = this._good = 0
+            if (now - this._tried < 12000) this._wait = Math.min(120, this._wait * 3)
+            this._sharp = Math.max(1, m.renderScale * STEP)
+            this._soon(this._sharp, now)
+        } else if (how === 'slow') {
             this._good = 0
             // (it was sharper than this machine can: longer until the next try)
             if (now - this._tried < 6000) this._wait = Math.min(120, this._wait * 3)
@@ -77,7 +92,7 @@ export class Pace {
             this._late++
             if (m.renderScale <= 1.01 && this._late >= 4 && now > this._from && (now - this._looked > STILL || this._late > 12) && this._strength.less()) { this._late = 0; this._rest = now + 1500; return }
             if (m.renderScale > least + 0.01) { this._sharp = Math.max(least, m.renderScale * (half > SLOW * 1.6 ? STEP * STEP : STEP)); this._soon(this._sharp, now) }
-        } else if (this._late = 0, half < SLOW * 0.945 && ++this._good >= this._wait && m.renderScale < this._most() - 0.02) {
+        } else if (this._late = 0, how === 'good' && ++this._good >= this._wait && m.renderScale < this._most() - 0.02) {
             this._good = 0
             this._tried = now
             this._sharp = Math.min(this._most(), m.renderScale / STEP)

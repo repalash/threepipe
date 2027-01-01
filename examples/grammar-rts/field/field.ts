@@ -791,7 +791,7 @@ export class Field {
     private _going: Stroke | null = null
     private _last: [number, number] = [0, 0]
     /** the brush is lifted: that stroke is kept */
-    lift() { if (this._going) { this.strokes.push(this._going); this._kept(this._going) } this._going = null; this._wetAgain(); this._strewn = performance.now(); this._v.viewer.renderManager.resetShadows() }
+    lift() { if (this._going) { this.strokes.push(this._going); this._remember(this._going) } this._going = null; this._wetAgain(); this._strewn = performance.now(); this._v.viewer.renderManager.resetShadows() }
     /** a stream drawn to and fro over the same place: most of it would run over itself, so it is a pond as wide as what was drawn */
     private _zigzag({tool, at, wide}: Stroke): boolean {
         if (tool !== 'stream') return false
@@ -819,7 +819,7 @@ export class Field {
         const far = s.wide * 1.5 + 16
         if (s.tool !== 'shape') this._keeps(this.state.rect(x0 - far, z0 - far, x1 + far, z1 + far))
         const did = this._do(s, fresh)
-        if (did) { this.strokes.push(s); this._kept(s) }
+        if (did) { this.strokes.push(s); this._remember(s) }
         this._wetAgain()
         if (!did) return false
         this._stands()
@@ -851,7 +851,7 @@ export class Field {
     }
     /** (only the last ones are remembered: each may be some megabytes) */
     private _last20: Stroke[] = []
-    private _kept(s: Stroke) { if (this._before) this._olds.set(s, this._before); this._before = null; this._last20.push(s); if (this._last20.length > 20) this._olds.delete(this._last20.shift()!) }
+    private _remember(s: Stroke) { if (this._before) this._olds.set(s, this._before); this._before = null; this._last20.push(s); if (this._last20.length > 20) this._olds.delete(this._last20.shift()!) }
     /** what the land was levelled by since is undone first (items/game.ts) */
     rests: () => void = () => { /* the page's */ }
     /** rock that was painted is there no more */

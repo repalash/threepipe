@@ -1,0 +1,64 @@
+# How so much is drawn at once
+
+A town of hundreds was not possible: 0.3.71 spent 2,700 draw calls on an island with three houses. Now everything that stands costs the same few,
+however much of it there is. Measured with `tools/scale.mjs`, which can be run again at any time.
+
+## Before and after
+One whole picture, its shadows included. *Near*: by the hall; *half*: half way out; *all*: all of the land. Draw calls, and triangles in millions.
+
+| | 0.3.71: near | half | all | now: near | half | all |
+|---|---|---|---|---|---|---|
+| Islands, three houses (1600 × 900) | 1,131 · 4.9 | 1,601 · 6.3 | 2,692 · 5.2 | **143** · 3.9 | **115** · 4.0 | **55** · 1.7 |
+| Big land, 90 homes more (1920 × 876, 2 dots) | 1,994 · 10.9 | 1,745 · 19.7 | 2,971 · 17.3 | **141** · 7.7 | **112** · 6.3 | **57** · 4.0 |
+| Big land, 300 homes more | 2,048 · 14.6 | 1,889 · 34.7 | 3,008 · 31.9 | **148** · 9.7 | **113** · 9.6 | **57** · 5 |
+
+TIMES
+
+## Where the draws went (0.3.71, all of the land in view)
+Everything was drawn three times: its shadow, its depth and which way it looks, its colour. In each of the three:
+ground 313 to 323 pieces, what lies on dry sand 150, far trees 120, crags 63, the hall and the first two cottages 130, a stream 11.
+The processor needed 27 ms for a picture, most of it to go from one draw to the next.
+
+## How it works now
+1. **One material for all that stands** (`looklab/stuff.ts`). A home has some fourteen materials, a wood sixty. In our look they are one shader with other
+   numbers. Those numbers are a row in a table; each corner says which row is its own. Of a photo the look reads only the lights and darks: those
+   lie in one pile of pictures. Three ways remain: seen from outside, seen from both sides, cut out (leaves).
+2. **All shapes in one picture, all places in another** (`field/many.ts`). What is drawn is a list: *the next 32 triangles of this shape, at that place*. So all
+   trees, weeds, stones, crags, reeds, homes, halls and placed things are one draw for each way, and one each for their shadows. How near each
+   thing is, is looked at one by one; of what stands beside the picture only the shadow is drawn, and only if it falls into it.
+3. **Homes** (`items/stands.ts`): what stands in many gardens (a bush, a bed, a barrel) is there once. What a home has for itself has three shapes: every piece;
+   from 105 m corners 22 cm apart are one; from 300 m 60 cm (`items/afar.ts`). Each is laid down when somebody looks from there, and goes when room is needed.
+4. **The first things of a place** stay objects of their own, so they can be moved and bend out of the way. While one rests it is drawn with the others.
+5. **Far ground**: pieces of 32 m are drawn in squares of 128 m from 95 m on, of 384 m from 330 m on. No triangle fewer, a hundredth of the draws.
+6. **From 360 m on** nothing is drawn for the shade in corners and the blur: both fade out from 240 m, where they cannot be seen any more.
+
+Nothing is put together by squares any more, so nothing has to be rebuilt after an edit: a thing that is moved changes its own 64 bytes.
+
+## Edits
+With the mouse, on the big land. Slowest frame (milliseconds), one run each; the screen shows one every 16.7, so 33 is one missed.
+
+| 12 homes, one dot a pixel | 0.3.72 | now |
+|---|---|---|
+| a home put down · picked · pulled · let go | 100 · 33 · 33 · 133 | 67 · 83 · 83 · 33 |
+| taken back | 50 | 17 |
+| a path painted · taken back | 100 · **1,317** | 50 · 17 |
+| dug · taken back | 100 · 83 | 50 · 17 |
+| trees painted · taken back | 50 · 17 | 17 · 17 |
+| zoomed out · in | 83 · 33 | 50 · 17 |
+
+What made it so: the meadow grows again a few milliseconds a picture (`meadow.ts` `going`); a stroke is taken back by putting back the ground as it was there
+(`field.ts` `_put`) instead of making the land anew; only the changed part of a picture goes to the graphics card; simpler shapes are worked out in slices.
+**Still over 25 ms now and then:** the moment a home is put down, picked or pulled. The kit builds the house in one go (30 ms), and the ground is levelled under it.
+
+## What limits it now
+The graphics card, not the processor. At Palash's size near the hall, of some 20 ms: grass 7, smooth edges (4 dots for each) 6, the ground's shader 5, all that
+stands 4. Shadows 1. So the next step for the frame rate is the grass and the ground's shader, not fewer draws.
+
+Triangles with all of the land in view are under 2 million where there are few homes, and 4 with a wood of 3,000 trees and 90 homes. Less would show: a fifth,
+simpler tree from 720 m on saved 0.7 million and one saw it in the crowns. Real impostors (draft PR #463) could do it; they need three draft PRs of threepipe merged.
+
+## To know when working on it
+- A new material joins by itself if it is dressed (`dressMaterial`), lets no light through and has no shader of its own. What cannot is drawn by itself as before.
+- A shape that stands in many places: `geometry.userData.many = true`. Leaves: `userData.leaf` (`looklab/plants.ts`).
+- Room: 12.5 million corners (200 MB), half on a phone. When it is full, what is not in the picture goes first.
+- `node tools/scale.mjs table | times | shots | edits`; `--at 0.3.71,<address>` compares, `--homes 90` builds a town, `--why 30` says what held a frame up.
