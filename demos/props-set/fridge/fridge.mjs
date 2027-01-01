@@ -1,7 +1,8 @@
 /**
- * fridge: a freestanding fridge-freezer, 600 x 1860 x 660 (interior-set.spec.md 1.6; maker sheet sizes only), freezer
+ * fridge: a freestanding fridge-freezer, 600 x 1860, 660 deep with its doors and 700 with the bar handles
+ * (interior-set.spec.md 1.6; maker sheet and drawing sizes only), freezer
  * at the bottom. An enamel cabinet with two real cavities (40 mm walls): glass shelves on liner ribs above, three clear
- * freezer drawers below; a toe grille (slats in a 40 mm deep opening) under the freezer door; two 60 mm doors with
+ * freezer drawers below (the freezer door down to the feet, as the maker's photo shows: no front grille); 62 mm doors on 8 mm gaskets with
  * 12 mm edge radii, a rubber gasket round each door's back, door bins on the fridge door, vertical bar handles on the
  * free edge; plastic hinge covers on top. Doors turn 0..120° about the hinge-side front edge. Centred on its footprint
  * (handles included); front +z. Params: `hinge` ('right' default, 'left').
@@ -12,10 +13,12 @@ import {restsOn} from '../castle/kit.mjs'
 
 export const meta = {id: 'fridge', label: 'Fridge-freezer (freestanding)', colors: {}}
 
-export const W = 0.6, H = 1.86, D = 0.66
-const HANDLE = 35 * MM, DT = 60 * MM, GT = 8 * MM
+export const W = 0.6, H = 1.86, D = 0.7
+// the maker's drawing (KGN36, outer handle): cabinet 590, 660 with the door, 700 with the handle: door and gasket 70
+const HANDLE = 40 * MM, DT = 62 * MM, GT = 8 * MM
 const ZB = -D / 2, ZDF = D / 2 - HANDLE, ZDB = ZDF - DT, ZC = ZDB - GT // door front, door back, cabinet front
-const TOP = 1.85, FEET = 10 * MM, GRILLE = 0.08, SPLIT = 0.88, GAP = 4 * MM
+// the split and the feet measured on the maker's photo with its solved camera (interior/photo): split 776, feet 22
+const TOP = 1.85, FEET = 22 * MM, SPLIT = 0.776, GAP = 4 * MM
 
 export function build(b) {
     const lod = b.lod, p = b.params, hs = p.hinge === 'left' ? -1 : 1, x = W / 2
@@ -24,19 +27,12 @@ export function build(b) {
         b.contact('cabinet', `foot-${i}`)
     }
     b.box('cabinet', 'paint-white', [-x, FEET, ZB], [x, TOP, ZC], {round: lod === 0 ? 3 * MM : 0})
-    const wall = 40 * MM, fc = [[-x + wall, SPLIT + wall, ZB + 0.05], [x - wall, TOP - wall, ZC + 2 * MM]], zc = [[-x + wall, GRILLE + wall, ZB + 0.05], [x - wall, SPLIT - wall, ZC + 2 * MM]]
+    const wall = 40 * MM, fc = [[-x + wall, SPLIT + wall, ZB + 0.05], [x - wall, TOP - wall, ZC + 2 * MM]], zc = [[-x + wall, FEET + wall, ZB + 0.05], [x - wall, SPLIT - wall, ZC + 2 * MM]]
     b.box('fridge-cav', null, ...fc); b.box('freezer-cav', null, ...zc)
     const cuts = ['fridge-cav', 'freezer-cav']
-    // the toe grille: an opening 40 deep under the freezer door, slats in it (LOD 2: the opening only)
-    b.box('grille-cav', null, [-x + 0.02, FEET + 10 * MM, ZC - 0.04], [x - 0.02, GRILLE - 5 * MM, ZC + 2 * MM]); cuts.push('grille-cav')
     b.cut('cabinet', cuts)
-    if (lod < 2) for (let k = 0; k < 4; k++) {
-        const n = `grille-slat-${k}`, y = FEET + 0.018 + k * 0.012
-        b.box(n, 'plastic-hdpe', [-x + 0.02, y, ZC - 0.03], [x - 0.02, y + 4 * MM, ZC - 5 * MM])
-        b.touches(n, 'cabinet', 'spans the grille opening wall to wall')
-    }
     // the doors: freezer below, fridge above, 4 mm apart; each with its gasket, handle (and bins)
-    const doors = [['door-freezer', GRILLE, SPLIT, 0.3], ['door-fridge', SPLIT + GAP, TOP, 0.4]]
+    const doors = [['door-freezer', FEET, SPLIT, 0.2], ['door-fridge', SPLIT + GAP, TOP, 0.2]]
     for (const [n, y0, y1, cen] of doors) {
         b.box(n, 'paint-white', [-x, y0, ZDB], [x, y1, ZDF], {round: 12 * MM, roundSegments: 3})
         const kids = []
@@ -45,8 +41,8 @@ export function build(b) {
         b.box(`${g}-in`, null, [-x + 0.032, y0 + 0.032, ZC - 2 * MM], [x - 0.032, y1 - 0.032, ZDB + 2 * MM])
         b.cut(g, [`${g}-in`])
         b.contact(n, g, 'z'); b.contact(g, 'cabinet', 'z'); kids.push(g)
-        const hx = -hs * (x - 0.035), hy = n === 'door-fridge' ? y0 + 0.3 : y1 - 0.25
-        if (lod < 2) handle(b, `${n}-handle`, 'stainless', {x: hx, y: hy, zf: ZDF, vertical: true, centres: cen, d: 20 * MM})
+        const hx = -hs * (x - 0.035), hy = n === 'door-fridge' ? y0 + 0.177 : y1 - 0.166 // short bars either side of the split (the maker's drawing)
+        if (lod < 2) handle(b, `${n}-handle`, 'stainless', {x: hx, y: hy, zf: ZDF, vertical: true, centres: cen, d: 20 * MM, projection: HANDLE})
         else b.box(`${n}-handle`, 'stainless', [hx - 10 * MM, hy - cen / 2 - 0.04, ZDF], [hx + 10 * MM, hy + cen / 2 + 0.04, ZDF + HANDLE])
         b.contact(`${n}-handle`, n, 'z'); kids.push(`${n}-handle`)
         if (n === 'door-fridge' && lod === 0) for (let k = 0; k < 3; k++) { // door bins inside the gasket ring
@@ -77,7 +73,7 @@ export function build(b) {
     // inside (LOD 0): ribs on the liner walls, four glass shelves on them; three freezer drawers
     if (lod === 0) {
         for (let k = 0; k < 4; k++) {
-            const y = SPLIT + wall + 0.17 + k * 0.17
+            const y = SPLIT + wall + 0.2 + k * 0.2
             for (const [s, rx] of [['l', fc[0][0]], ['r', fc[1][0] - 8 * MM]]) {
                 const r = `rib-${k}-${s}`
                 b.box(r, 'paint-white', [rx, y - 6 * MM, ZB + 0.06], [rx + 8 * MM, y, ZC - 0.1])
@@ -102,7 +98,8 @@ export function build(b) {
     b.envelope([W, H, D])
     b.landmark('1860 high', 'hinge-cover', 'max', 'y', H)
     b.landmark('600 wide', 'cabinet', 'size', 'x', W)
-    b.landmark('door front 625 from the back (+35 handle)', 'door-fridge', 'max', 'z', ZDF)
+    b.landmark('660 deep with the door (maker: c)', 'door-fridge', 'max', 'z', ZB + 0.66)
+    b.landmark('cabinet 590 deep (maker: d)', 'cabinet', 'size', 'z', 0.59)
     b.budget([8000, 2500, 800][lod])
     return b
 }

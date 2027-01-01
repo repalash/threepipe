@@ -1,0 +1,453 @@
+{
+ "name": "threepipe home interior (set 8)",
+ "tag": "kit",
+ "note": "A furnished home at true size: an EU kitchen kit on the 600 mm module (150 plinth, 720 carcass, 38 mm worktop at 908, wall cabinets 1446 to 2166) with its appliances, a dining set, a living room and a bedroom. Sized from EN 1116 (CATAS summary), the Nobilia type list and technical description, Blum and Accuride hardware sheets, the London Housing Design Guide furniture schedule, ANSUR II and maker size sheets (sizes only, no brand). Each GLB is one LOD: one mesh per material slot, doors and drawers as moving parts at their pivots; kitchen pieces are placed in a run frame (x centred, z = 0 the wall, y = 0 the floor), furniture on the floor at the centre of its footprint.",
+ "gallery": "interior-set-sheet.png",
+ "assets": {
+  "kitchen-base": {
+   "name": "kitchen_base_cabinet",
+   "label": "Kitchen base cabinet (600, door)",
+   "doc": "A 600 x 870 x 581 base cabinet of the kit: an 18 mm melamine carcass 720 x 560 on four levelling legs behind a 13 mm plinth set 50 back, two top rails under the worktop, a 3 mm HDF back in a groove, system holes on the 32 mm grid, a shelf on four pins, a 19 mm full overlay door on two cup hinges (cup 35 x 13) with a 128 mm bar handle. Fronts 3 mm apart, 2 mm proud. Placed in the run frame: x centred, z = 0 the wall, y = 0 the floor; runs tile every 600. The door turns 110\u00b0 about its hinge-side front edge.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:metal",
+    "palette:neutral",
+    "kit:threepipe-kitchen"
+   ],
+   "variants": {
+    "drawers": {
+     "name": "kitchen_base_cabinet_drawers",
+     "label": "Kitchen base cabinet (600, three drawers)",
+     "doc": "The base cabinet with three drawers (fronts 141, 285, 285) on three-member full-extension side-mount slides (12.7 mm a side), 500 mm boxes of 16 mm sides and a 12 mm grooved bottom; each drawer slides out 500.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:metal",
+      "palette:neutral",
+      "kit:threepipe-kitchen"
+     ]
+    },
+    "sink": {
+     "name": "kitchen_base_cabinet_sink",
+     "label": "Kitchen sink base cabinet (600)",
+     "doc": "The base cabinet under a sink: no shelf, narrow top rails (50 front, 90 rear) that clear the bowl, the back cut away 350 high for the trap.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:metal",
+      "palette:neutral",
+      "kit:threepipe-kitchen"
+     ]
+    },
+    "shaker": {
+     "name": "kitchen_base_cabinet_shaker",
+     "label": "Kitchen base cabinet (600, shaker door)",
+     "doc": "The base cabinet with a shaker door: the 19 mm front's middle recessed 6 mm inside a 70 mm frame of stiles and rails.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:metal",
+      "palette:neutral",
+      "kit:threepipe-kitchen"
+     ]
+    }
+   }
+  },
+  "kitchen-corner": {
+   "name": "kitchen_corner_cabinet",
+   "label": "Kitchen blind corner base cabinet (1200)",
+   "doc": "A 1200 blind corner base of the kit: the blind part goes behind the return run, closed by a fixed blind panel; a 50 mm filler on its own batten at 581..631 from the blind end lets the return run's door and handle clear this 566 door, hinged at the open end. The plinth returns to the return run's plinth line. Run frame as the base cabinet; `side` says which end is blind.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:metal",
+    "palette:neutral",
+    "kit:threepipe-kitchen"
+   ]
+  },
+  "kitchen-wall": {
+   "name": "kitchen_wall_cabinet",
+   "label": "Kitchen wall cabinet (600)",
+   "doc": "A 600 x 720 x 371 wall cabinet from 1446 to 2166 (538 over the worktop), hung from a 4 x 60 steel rail on the wall by two hangers in the 16 mm space behind its back, two shelves on pins, one door pulled from below. Run frame (y = 0 the floor).",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:metal",
+    "palette:neutral",
+    "kit:threepipe-kitchen"
+   ],
+   "variants": {
+    "glass": {
+     "name": "kitchen_wall_cabinet_glass",
+     "label": "Kitchen wall cabinet (600, glass door)",
+     "doc": "The wall cabinet with a 60 mm frame door glazed with a 4 mm pane in a rebate; the shelves and pins show through it.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:glass",
+      "material:metal",
+      "palette:neutral",
+      "kit:threepipe-kitchen"
+     ]
+    }
+   }
+  },
+  "kitchen-tall": {
+   "name": "kitchen_tall_cabinet",
+   "label": "Kitchen tall cabinet (larder, 600)",
+   "doc": "A 600 x 2166 x 581 larder: a 2016 carcass on the plinth, a fixed shelf on the 1446 joint line (the wall cabinets' bottom), four adjustable shelves, a lower door on three hinges and an upper door on two, 320 mm handles. Run frame.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:metal",
+    "palette:neutral",
+    "kit:threepipe-kitchen"
+   ]
+  },
+  "kitchen-worktop": {
+   "name": "kitchen_worktop",
+   "label": "Kitchen worktop with sink and tap (2400)",
+   "doc": "A 2400 x 38 x 600 worktop at 908 over a run of base cabinets (19 mm past the fronts), with an inset stainless sink: a 860 x 500 rim over an 840 x 480 cut-out, a 340 x 400 x 180 bowl, a pressed drainer and a single-lever mixer whose outlet is 220 over the deck above the bowl's centre. Run frame; length 600..4200 in 300 steps.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:stone",
+    "material:metal",
+    "palette:neutral",
+    "kit:threepipe-kitchen"
+   ]
+  },
+  "fridge": {
+   "name": "fridge_freezer",
+   "label": "Fridge-freezer (freestanding, 60 cm)",
+   "doc": "A 600 x 1860 freestanding fridge-freezer, 660 deep with its doors and 700 with its bar handles (maker's sheet and drawing): freezer door from the feet to 776 (measured on the maker's photo with a solved camera), fridge door above, 62 mm doors on rubber gaskets, glass shelves on liner ribs, door bins and three clear freezer drawers in real cavities. The doors turn 120\u00b0 about their hinge-side front edges and stay within the side at 90\u00b0. Centred on its footprint.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:metal",
+    "material:glass",
+    "palette:white"
+   ]
+  },
+  "stove": {
+   "name": "cooker",
+   "label": "Cooker (freestanding, 60 cm)",
+   "doc": "A freestanding electric cooker, 596 x 908 x 600 with a 40 mm handle, the hob flush with a 908 worktop: an enamel body with a real oven cavity (shelf ladders, a wire shelf), a black glass hob in a stainless frame with four etched zones, five knobs, an oven door with a 400 x 260 window turning down 90\u00b0 about its bottom edge, a storage drawer. Fits a 600 gap in the kitchen kit. Centred on its footprint.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:metal",
+    "material:glass",
+    "palette:white"
+   ]
+  },
+  "dining-table": {
+   "name": "dining_table",
+   "label": "Dining table (four seats, 1200 x 800)",
+   "doc": "A four-seat dining table 1200 x 800 x 750 (LHDG schedule): a 28 mm three-board top with 3 mm rounded edges on 22 x 75 aprons set 15 back, four 70 mm legs tapering to 45 on their inner faces, corner brackets, buttons, glides; 647 under the aprons (thigh clearance), knee room 610 x 457 for two diners a side.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "palette:warm"
+   ],
+   "variants": {
+    "six-seat": {
+     "name": "dining_table_six_seat",
+     "label": "Dining table (six seats, 1500 x 800)",
+     "doc": "The dining table 1500 long (LHDG six-person table).",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "palette:warm"
+     ]
+    }
+   }
+  },
+  "dining-chair": {
+   "name": "dining_chair",
+   "label": "Dining chair (wooden)",
+   "doc": "A wooden side chair, seat 450 high, 420 deep, 430 wide at the front (ANSUR II, LHDG): back legs continuous to an 880 top raked 8\u00b0, tapered front legs, seat rails, corner blocks, an H stretcher, a notched 20 mm seat, three slats between two back rails. Seated 1.8 m figure checked clear. Centred on its footprint.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "palette:warm"
+   ],
+   "variants": {
+    "upholstered": {
+     "name": "dining_chair_upholstered",
+     "label": "Dining chair (upholstered seat)",
+     "doc": "The dining chair with a 12 mm ply base and a crowned, piped 38 mm pad (seat 450).",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:fabric",
+      "palette:warm"
+     ]
+    }
+   }
+  },
+  "sofa": {
+   "name": "sofa_3_seat",
+   "label": "Sofa (three seats, 2000)",
+   "doc": "A three-seat sofa 2000 x 850 x 900: track arms 630 high with piped front panels, a seat base on six legs (120 clear under it), three seat cushions (150, crowned, piped, seat 450, 530 deep) and three back cushions leaning on a back raked 15\u00b0, built as creased subdivision cages. Seated 1.8 m figures checked on each seat. Centred on its footprint.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:fabric",
+    "material:wood",
+    "palette:cool"
+   ],
+   "variants": {
+    "loveseat": {
+     "name": "loveseat",
+     "label": "Loveseat (two seats, 1460)",
+     "doc": "The sofa with two seats, 1460 long.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:fabric",
+      "material:wood",
+      "palette:cool"
+     ]
+    }
+   }
+  },
+  "armchair": {
+   "name": "armchair",
+   "label": "Armchair (900)",
+   "doc": "The sofa builder with one seat: 900 x 850 x 900, track arms, one seat and one back cushion.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:fabric",
+    "material:wood",
+    "palette:cool"
+   ]
+  },
+  "coffee-table": {
+   "name": "coffee_table",
+   "label": "Coffee table (1050 x 500)",
+   "doc": "A coffee table 1050 x 500 x 420 (LHDG): a 25 mm top on 50 mm legs and aprons, an 18 mm lower shelf at 150 on four cleats. Two levels.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "palette:warm"
+   ],
+   "variants": {
+    "glass": {
+     "name": "coffee_table_glass",
+     "label": "Coffee table (glass top)",
+     "doc": "The coffee table with a 10 mm glass top.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:glass",
+      "palette:warm"
+     ]
+    }
+   }
+  },
+  "bookshelf": {
+   "name": "bookcase",
+   "label": "Bookcase (800 x 2020)",
+   "doc": "An 800 x 2020 x 280 bookcase: 18 mm case, a back in a rebate, a fixed shelf at 1010, four adjustable shelves on pins, system holes, a 60 mm kick set back 20. Empty.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "palette:white"
+   ]
+  },
+  "bed": {
+   "name": "bed_double",
+   "label": "Bed (double, 1600 x 2000)",
+   "doc": "A platform bed for a 1600 x 2000 mattress: side rails 25 x 200 20 mm clear of it, head posts to a 1000 headboard, foot legs, ledgers and a centre rail under 28 slats; a 200 mattress (top seam at 500, crowned 12, tape-edge cords) and two 500 x 800 pillows. A lying 1.8 m figure checked clear. Centred on its footprint, the head at -z.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:fabric",
+    "palette:warm"
+   ],
+   "variants": {
+    "single": {
+     "name": "bed_single",
+     "label": "Bed (single, 900 x 2000)",
+     "doc": "The bed for a 900 x 2000 mattress, one pillow.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:fabric",
+      "palette:warm"
+     ]
+    },
+    "double-140": {
+     "name": "bed_double_140",
+     "label": "Bed (double, 1400 x 2000)",
+     "doc": "The bed for a 1400 x 2000 mattress, two 700 pillows.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:fabric",
+      "palette:warm"
+     ]
+    },
+    "us-queen": {
+     "name": "bed_us_queen",
+     "label": "Bed (US queen, 60 x 80 in)",
+     "doc": "The bed for a US queen mattress (1524 x 2032), 20 x 26 in pillows.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:fabric",
+      "palette:warm"
+     ]
+    },
+    "us-king": {
+     "name": "bed_us_king",
+     "label": "Bed (US king, 76 x 80 in)",
+     "doc": "The bed for a US king mattress (1930 x 2032), 20 x 26 in pillows.",
+     "tags": [
+      "category:furniture",
+      "setting:interior",
+      "era:modern",
+      "material:wood",
+      "material:fabric",
+      "palette:warm"
+     ]
+    }
+   }
+  },
+  "wardrobe": {
+   "name": "wardrobe",
+   "label": "Wardrobe (two doors, 1000)",
+   "doc": "A 1000 x 2010 x 600 two-door wardrobe: 18 mm case on a 60 kick, a top shelf at 1750, an oval rail 60 under it (a 900 x 1000 x 500 hanging space checked clear), two doors on four cup hinges each with 320 mm handles; the doors turn 110\u00b0. Its origin is the centre of the carcass.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:metal",
+    "palette:white"
+   ]
+  },
+  "dresser": {
+   "name": "chest_of_drawers",
+   "label": "Chest of drawers (800)",
+   "doc": "An 800 x 780 x 480 chest of three drawers on full-extension slides, a 22 mm top overhanging 10, a 60 kick, 128 mm handles. Its origin is the centre of the carcass.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:metal",
+    "palette:warm"
+   ]
+  },
+  "nightstand": {
+   "name": "nightstand",
+   "label": "Nightstand (400)",
+   "doc": "The chest builder as a 400 x 550 x 400 bedside table: one drawer with a brass knob over an open shelf.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "palette:warm"
+   ]
+  },
+  "tv-stand": {
+   "name": "tv_stand",
+   "label": "TV stand (1500)",
+   "doc": "The chest builder as a 1500 x 500 x 400 TV stand on 100 mm legs: an open compartment 200 high over two drawers either side of a divider.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "palette:warm"
+   ]
+  }
+ },
+ "scenes": {
+  "test-home": {
+   "name": "test_home",
+   "label": "Test home (kitchen, dining, living, bedroom)",
+   "doc": "The set assembled inside building-kit walls: an L-shaped kitchen (blind corner, filler, return run, two worktops meeting at the corner, a cooker slot, a fridge beside a tall cabinet, wall cabinets), a dining table with four chairs, a living corner and a bedroom through a kit door. Checked: every door and drawer swings clear of the room, a 1067 work aisle, 914 walkways, bed-making and dressing spaces, a 1.8 m figure seated and lying. Origin: the dining table's centre.",
+   "tags": [
+    "category:furniture",
+    "setting:interior",
+    "era:modern",
+    "material:wood",
+    "material:fabric",
+    "palette:neutral"
+   ],
+   "uses": [
+    "kitchen_corner_cabinet",
+    "kitchen_base_cabinet",
+    "kitchen_base_cabinet_drawers",
+    "kitchen_base_cabinet_sink",
+    "cooker",
+    "fridge_freezer",
+    "kitchen_tall_cabinet",
+    "kitchen_worktop",
+    "kitchen_wall_cabinet",
+    "dining_table",
+    "dining_chair",
+    "sofa_3_seat",
+    "armchair",
+    "coffee_table",
+    "bookcase",
+    "tv_stand",
+    "bed_double",
+    "nightstand",
+    "wardrobe",
+    "chest_of_drawers"
+   ]
+  }
+ },
+ "newFacets": {}
+}

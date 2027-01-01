@@ -7,14 +7,14 @@
  */
 import {MM} from '../lib.mjs'
 import {PLINTH, CH, CD, T, FT, OFF, GAP, EDGE, TOP_T, TOP_D, CARCASS_TOP, FRONT_Z, PLINTH_SET, PLINTH_T, RAIL, DOOR_H, DRAWERS_H} from '../interior/kitchen.mjs'
-import {carcass, shelf, door, drawer, finishMoves} from '../interior/case.mjs'
+import {carcass, shelf, door, drawer, finishMoves, finishPose} from '../interior/case.mjs'
 import {kitchenLeg, HOLE} from '../interior/hardware.mjs'
 import {legs, plinth} from '../interior/base.mjs'
 
 export const meta = {id: 'kitchen-base', label: 'Kitchen base cabinet', origin: 'wall', colors: {'door-paint': '#d9dbd6'},
-    // no meta.poses: an open door moves the bounds off the run frame's x centre, which run.mjs checks in every pose
-    // (shared-tool need in the spec's As built); the motion checks prove the swing, `open: 1` builds the open look
-    variants: {drawers: {params: {layout: 'drawers'}}, sink: {params: {layout: 'sink'}}}}
+    // posed open: doors at 90°, drawers at full extension (run.mjs no longer checks centring in a pose)
+    poses: [{label: 'open', params: {open: 1}}],
+    variants: {drawers: {params: {layout: 'drawers'}}, sink: {params: {layout: 'sink'}}, shaker: {params: {front: 'shaker'}}}}
 
 export function build(b) {
     const lod = b.lod, p = b.params
@@ -47,7 +47,7 @@ export function build(b) {
             const n = nDoors === 1 ? 'door' : `door-${i}`
             const free = hs === 'l' ? x1 - 40 * MM : x0 + 40 * MM, hy = y1 - 40 * MM - 88 * MM
             door(b, n, {x0, x1, y0, y1, zb, hinge: hs, lod, inner: hs === 'l' ? c.xi0 : c.xi1, innerPart: hs === 'l' ? 'side-l' : 'side-r',
-                plateZ: CD - HOLE.front, handle: lod < 2 ? {x: free, y: hy, vertical: true} : null, open: open ? 90 : 0})
+                plateZ: CD - HOLE.front, handle: lod < 2 ? {x: free, y: hy, vertical: true} : null, open: open ? 90 : 0, shaker: p.front === 'shaker'})
             if (lod === 2) handleBox(b, `${n}-handle`, free, hy, true, n)
             b.landmark(`${n}: front ${((x1 - x0) / MM).toFixed(1)} wide`, n, 'size', 'x', x1 - x0, 0.3 * MM)
             b.landmark(`${n}: front 717 high`, n, 'size', 'y', DOOR_H, 0.3 * MM)
@@ -92,6 +92,7 @@ export function build(b) {
     b.landmark('feet on the floor (min y 0)', 'leg-0', 'min', 'y', 0, 0.1 * MM)
     finishMoves(b)
     b.tile = {step: [W, 0, 0]}
+    if (open) finishPose(b)
     b.budget([layout === 'door' ? 6000 : 5000, 2000, 800][lod])
     return b
 }

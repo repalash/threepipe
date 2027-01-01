@@ -7,12 +7,13 @@
  */
 import {MM, Builder} from '../lib.mjs'
 import {PLINTH, CD, T, FT, OFF, GAP, EDGE, CARCASS_TOP, FRONT_Z, PLINTH_SET, PLINTH_T, RAIL} from '../interior/kitchen.mjs'
-import {carcass, shelf, door, touchesNeighbour, finishNeighbours} from '../interior/case.mjs'
+import {carcass, shelf, door, touchesNeighbour, finishNeighbours, finishPose} from '../interior/case.mjs'
 import {HOLE, kitchenLeg} from '../interior/hardware.mjs'
 import {legXZ} from '../interior/base.mjs'
 import * as base from '../kitchen-base/kitchen-base.mjs'
 
-export const meta = {id: 'kitchen-corner', label: 'Kitchen blind corner base cabinet', origin: 'wall', colors: {'door-paint': '#d9dbd6'}}
+export const meta = {id: 'kitchen-corner', label: 'Kitchen blind corner base cabinet', origin: 'wall', colors: {'door-paint': '#d9dbd6'},
+    poses: [{label: 'open', params: {open: 1}}]}
 
 export function build(b) {
     const lod = b.lod, p = b.params
@@ -70,6 +71,7 @@ export function build(b) {
     // a 600 base on the open side only touches it (the run continues there)
     touchesNeighbour(b, Builder, 'tiles with a 600 base on its open end (only touches)', base, [sg * (W / 2 + 0.3), 0, 0])
     finishNeighbours(b)
+    if (open) finishPose(b)
     b.budget([7000, 2000, 800][lod])
     return b
 }

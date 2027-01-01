@@ -6,11 +6,12 @@
  */
 import {MM} from '../lib.mjs'
 import {PLINTH, CD, T, FT, OFF, GAP, EDGE, FRONT_Z, PLINTH_SET, TALL_Y1, WALL_Y0} from '../interior/kitchen.mjs'
-import {carcass, shelf, fixedShelf, door} from '../interior/case.mjs'
+import {carcass, shelf, fixedShelf, door, finishPose} from '../interior/case.mjs'
 import {HOLE} from '../interior/hardware.mjs'
 import {legs, plinth} from '../interior/base.mjs'
 
-export const meta = {id: 'kitchen-tall', label: 'Kitchen tall cabinet (larder)', origin: 'wall', colors: {'door-paint': '#d9dbd6'}}
+export const meta = {id: 'kitchen-tall', label: 'Kitchen tall cabinet (larder)', origin: 'wall', colors: {'door-paint': '#d9dbd6'},
+    poses: [{label: 'open', params: {open: 1}}]}
 
 export function build(b) {
     const lod = b.lod, p = b.params
@@ -52,6 +53,7 @@ export function build(b) {
     b.landmark('plinth front face 50 behind the fronts (531)', 'plinth', 'max', 'z', FRONT_Z - PLINTH_SET)
     b.landmark('feet on the floor (min y 0)', 'leg-0', 'min', 'y', 0, 0.1 * MM)
     b.tile = {step: [W, 0, 0]}
+    if (open) finishPose(b)
     b.budget([10000, 2000, 800][lod])
     return b
 }

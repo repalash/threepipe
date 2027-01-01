@@ -106,6 +106,27 @@ function finish(b, c) {
     for (const [part, cutters] of c.cuts) b.cut(part, cutters)
 }
 
+/**
+ * A shaker front (question 7): the 19 mm front with its middle recessed 6 mm inside a 70 mm frame of stiles and rails,
+ * the recess's edges square (LOD 0 and 1; LOD 2 keeps the slab). One boolean on the front.
+ */
+export function shakerPanel(b, name, [x0, y0, x1, y1], zf, lod, check = true) {
+    const S = 70 * MM, D = 6 * MM, c = `${name}-panel`
+    b.box(c, null, [x0 + S, y0 + S, zf - D], [x1 - S, y1 - S, zf + 2 * MM])
+    b.cut(name, [c])
+    // measured: a box in the recess (0.5 in from its faces) is clear of the front; one 0.5 under its floor is inside it
+    const box = (n, z0, z1) => ({op: 'primitive', type: 'cube', name: n, width: x1 - x0 - 2 * S - 1 * MM, height: y1 - y0 - 2 * S - 1 * MM, depth: z1 - z0, position: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]})
+    const q = `__sh-${name}`
+    if (check) b.verify(`${name}: shaker panel recessed 6 inside a 70 mm frame`, [
+        box(`${q}-in`, zf - D + 0.5 * MM, zf + 1 * MM), {op: 'boolean', object: `${q}-in`, with: name, operation: 'INTERSECT', cutters: 'keep'}, {op: 'measure', mode: 'topology', object: `${q}-in`},
+        box(`${q}-under`, zf - D - 0.8 * MM, zf - D - 0.5 * MM), {op: 'boolean', object: `${q}-under`, with: name, operation: 'INTERSECT', cutters: 'keep'}, {op: 'measure', mode: 'topology', object: `${q}-under`},
+        {op: 'delete', object: [`${q}-in`, `${q}-under`]},
+    ], r => {
+        const vin = r[2]?.data?.[0]?.volume ?? 0, vun = r[5]?.data?.[0]?.volume ?? 0
+        return {got: `recess ${vin > 1e-9 ? 'blocked' : 'clear'}, under its floor ${vun > 1e-9 ? 'solid' : 'empty'}`, want: 'clear; solid', ok: vin <= 1e-9 && vun > 1e-9}
+    })
+}
+
 /** a moving part's turn: pivot, angles (checked), its attached parts; `open` (degrees) poses it instead */
 export function swing(b, name, kids, pivot, angles, open = 0) {
     b.moves(name, pivot, 'y', angles)
@@ -129,6 +150,7 @@ export function door(b, name, o) {
     const {x0, x1, y0, y1, zb, hinge, lod} = o
     const t = o.t ?? FT, slot = o.slot ?? 'door-paint', s = hinge === 'l' ? 1 : -1
     b.box(name, slot, [x0, y0, zb], [x1, y1, zb + t], {round: o.round ?? 1.5 * MM})
+    if (o.shaker && lod < 2) shakerPanel(b, name, [x0, y0, x1, y1], zb + t, lod, !o.open)
     const kids = []
     if (lod === 0 && o.inner !== undefined) {
         const n = hingeCount(y1 - y0), ys = [...Array(n).keys()].map(i => y0 + 0.1 + (y1 - y0 - 0.2) * i / (n - 1))
@@ -296,3 +318,18 @@ export function touchesNeighbour(b, Builder, label, mod, move, params = {}) {
 }
 /** fill in the neighbour checks once every part exists: call at the end of build */
 export function finishNeighbours(b) { for (const f of b._neighbours ?? []) f() }
+
+/**
+ * A posed build (doors open, drawers out): the checks of the shut state that measure the moving parts' bounds (their
+ * sizes and faces, the gaps between fronts, sections, openings, the envelope, the tile) are the at-rest levels' checks; they go,
+ * and everything else (contacts of the fixed parts, overlaps, real intersections, closed parts) stays.
+ */
+export function finishPose(b) {
+    const moving = n => b.separate.has(n)
+    b.checks.landmarks = b.checks.landmarks.filter(l => !moving(l.object))
+    if (b.checks.sections) b.checks.sections = b.checks.sections.filter(s => !moving(s.object))
+    if (b.checks.gaps) b.checks.gaps = b.checks.gaps.filter(g => !g.names.some(moving))
+    if (b.checks.openings) b.checks.openings = b.checks.openings.filter(o => !moving(o.object))
+    b.checks.envelope = null
+    b.tile = null
+}

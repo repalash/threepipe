@@ -9,7 +9,7 @@
  *
  * Plan (metres, walls on 2 m kit panels, 0.2 thick): the back wall along x on z = 0 (inside face 0.1), the front wall on
  * z = 4.2, the side walls between them: left on x = 0.1, the partition on x = 8.0 (door), right on x = 11.9. Open plan
- * inside x 0.2..7.9, bedroom 8.1..11.8, both 4.0 deep. The origin is the dining table's centre (plan x 2.6, z 2.45).
+ * inside x 0.2..7.9, bedroom 8.1..11.8, both 4.0 deep. The origin is the dining table's centre (plan x 2.6, z 2.47).
  * Variants `fault-*` plant one fault each, to show the checks fail (review.md).
  */
 import {MM} from '../lib.mjs'
@@ -39,7 +39,7 @@ import {seatedBoxes as sofaSeats} from '../interior/sofa.mjs'
 import {seatedBoxes as chairSeat} from '../dining-chair/dining-chair.mjs'
 import {TOP_Y, FRONT_Z, WALL_Y0} from '../interior/kitchen.mjs'
 
-const OX = -2.6, OZ = -2.45 // the origin: the dining table's centre (the wall panels' parts are not symmetric in z)
+const OX = -2.6, OZ = -2.47 // the origin: the dining table's centre (the wall panels' parts are not symmetric in z)
 export const meta = {id: 'test-home', label: 'Test home (the interior set assembled)', lods: [0], originPart: 'table/top',
     poses: [{label: 'chairs pulled out 300, a figure seated on each', params: {chairs: 'out'}}],
     variants: {'fault-chair': {params: {fault: 'chair'}}, 'fault-wall': {params: {fault: 'wall'}}, 'fault-wardrobe': {params: {fault: 'wardrobe'}}, 'fault-fridge': {params: {fault: 'fridge'}}}}
@@ -61,7 +61,8 @@ export function build(b) {
     P(kBase, 'A2', 2.3, zw, 0, {layout: 'drawers'})
     P(stove, 'cooker', 2.9, zw + (stove.D + 40 * MM) / 2)
     P(kBase, 'A3', 3.5, zw, 0, {layout: 'drawers'}) // drawers: a door here would hit the cooker's or the fridge's handle at 110°
-    P(fridge, 'fridge', 4.11 + (fault === 'fridge' ? 0.02 : 0), zw + fridge.D / 2)
+    // the fridge against A3 and 20 from the tall cabinet on its hinge side (maker's installation sheet: min. 20 there for 125°)
+    P(fridge, 'fridge', 4.1 + (fault === 'fridge' ? 0.03 : 0), zw + fridge.D / 2)
     P(kTall, 'tall', 4.72, zw, 0, {hinge: 'right'}) // hinged away from the fridge
     P(kTop, 'top-a', 1.4, zw, 0, {length: 2.4, sink: 0.3})
     P(kTop, 'top-a2', 3.5, zw, 0, {length: 0.6, sink: null})
@@ -69,8 +70,8 @@ export function build(b) {
     P(kBase, 'B1', 0.2, 1.0, 1); P(kBase, 'B2', 0.2, 1.6, 1)
     P(kTop, 'top-b', 0.2, 1.3, 1, {length: 1.2, sink: null})
     // ---- dining: the table's long axis across the room, two chairs a side tucked 100 under its edges
-    P(table, 'table', 2.6, 2.45, 1)
-    const cz = [2.2, 2.7], seatF = 0.2366, tuck = 0.1, pull = out ? 0.3 : 0
+    P(table, 'table', 2.6, 2.47, 1) // its near end 1067 from the fridge's handles (0.801)
+    const cz = [2.22, 2.72], seatF = 0.2366, tuck = 0.1, pull = out ? 0.3 : 0
     const chairs = [['chair-l0', 2.2 + tuck - seatF - pull, cz[0], 1], ['chair-l1', 2.2 + tuck - seatF - pull, cz[1], 1], ['chair-r0', 3.0 - tuck + seatF + pull, cz[0], 3], ['chair-r1', 3.0 - tuck + seatF + pull, cz[1], 3]]
     for (const [n, x, z, q] of chairs) P(chair, n, x, n === 'chair-l0' && fault === 'chair' ? z - 0.3 : z, q)
     // ---- living: the sofa against the partition, the coffee table 450 in front, the TV stand facing it (its drawers clear
@@ -106,13 +107,13 @@ export function build(b) {
     // ---- clearances (probes 2.0 m high that must be clear)
     const y0 = 0.001, y1 = 2.0, pr = (label, mn, mx, opts) => probe(b, label, [X(mn[0]), mn[1], Z(mn[2])], [X(mx[0]), mx[1], Z(mx[2])], opts)
     const noChairs = {names: b.checks.closed.filter(n => !n.startsWith('chair-'))}
-    pr('kitchen work aisle >= 1067 (NKBA 6): counter fronts to the table', [0.817, y0, 0.761], [5.02, y1, 0.761 + 1.067])
+    pr('kitchen work aisle >= 1067 (NKBA 6): counter fronts to the table', [0.817, y0, 0.801], [5.02, y1, 0.801 + 1.067])
     if (!out) { // the walkways with the chairs tucked in
         pr('walkway >= 914 from the bedroom door along the front (NKBA 7)', [3.45, y0, 2.64], [7.85, y1, 2.64 + 0.914])
-        pr('walkway >= 914 down to the kitchen (NKBA 7)', [3.45, y0, 0.761], [3.45 + 0.914, y1, 3.554])
+        pr('walkway >= 914 down to the kitchen (NKBA 7)', [3.45, y0, 0.801], [3.45 + 0.914, y1, 3.554])
     }
-    pr('edge past a seated diner, right: 914 from the table edge (NKBA 8a)', [3.0, y0, 1.85], [3.914, y1, 3.05], noChairs)
-    pr('edge past a seated diner, left: 914 from the table edge (NKBA 8a)', [2.2 - 0.914, y0, 1.85], [2.2, y1, 3.05], noChairs)
+    pr('edge past a seated diner, right: 914 from the table edge (NKBA 8a)', [3.0, y0, 1.87], [3.914, y1, 3.07], noChairs)
+    pr('edge past a seated diner, left: 914 from the table edge (NKBA 8a)', [2.2 - 0.914, y0, 1.87], [2.2, y1, 3.07], noChairs)
     pr('bed-making space 400, left of the bed (LHDG)', [9.105 - 0.4, y0, 0.52], [9.104, y1, 0.1 + 2.125])
     pr('bed-making space 400, right of the bed (LHDG)', [10.796, y0, 0.52], [10.795 + 0.4, y1, 0.1 + 2.125])
     const wz = fault === 'wardrobe' ? 2.7 : 3.0

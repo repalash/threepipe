@@ -769,15 +769,16 @@ see 11.5.
 
 | Asset (variant) | LOD 0 | LOD 1 | LOD 2 | Result |
 | --- | --- | --- | --- | --- |
-| kitchen-base | 4056 | 684 | 220 | ALL PASS |
+| kitchen-base (+ pose open; each variant too) | 4056 | 684 | 220 | ALL PASS |
+| kitchen-base (shaker, phase 3) | 4072 | 700 | 220 | ALL PASS |
 | kitchen-base (drawers) | 2536 | 988 | 268 | ALL PASS |
 | kitchen-base (sink) | 1968 | 704 | 240 | ALL PASS |
-| kitchen-corner | 4552 | 924 | 292 | ALL PASS |
-| kitchen-wall | 3532 | 368 | 240 | ALL PASS |
-| kitchen-wall (glass) | 3632 | 488 | 360 | ALL PASS |
-| kitchen-tall | 9486 | 824 | 232 | ALL PASS |
+| kitchen-corner (+ pose open) | 4552 | 924 | 292 | ALL PASS |
+| kitchen-wall (+ pose open) | 3530 | 368 | 240 | ALL PASS |
+| kitchen-wall (glass, + pose) | 3630 | 488 | 360 | ALL PASS |
+| kitchen-tall (+ pose open) | 9486 | 824 | 232 | ALL PASS |
 | kitchen-worktop | 2452 | 592 | 128 | ALL PASS |
-| fridge | 1552 | 600 | 264 | ALL PASS |
+| fridge (phase 3: photo-fixed split, 700 deep) | 1488 | 536 | 248 | ALL PASS |
 | stove | 3552 | 772 | 472 | ALL PASS |
 | dining-table (and six-seat) | 1860 | 620 | 220 | ALL PASS |
 | dining-chair | 1764 | 756 | 324 | ALL PASS |
@@ -821,8 +822,8 @@ everywhere (largest LOD 1 / LOD 0: 0.43, the dining chair and the glass coffee t
   shelf pins clear it) and runs to the filler line (631); the filler is on a 20 mm batten; the plinth returns to the return
   run's plinth line. Wall cabinet: the sides are notched where the continuous rail runs behind them. Worktop: the rim is a
   4 mm sheet with rounded edges, the bowl's vertical and bottom edges are rounded 18, the tap reaches 230 (spec 200) so its
-  outlet is over the bowl's centre. Fridge: the handles' 35 mm are inside the 660 depth; at 90° the door body stays within
-  the side (0.0 mm) and the bar handle on its outer face stands 35 past it. Cooker: 600 body and door plus a 40 mm handle,
+  outlet is over the bowl's centre. Fridge (phase 3, 11.7): 660 deep with the doors and 700 with 40 mm bar handles (the maker's drawing); at 90°
+  the door body stays within the side (0.0 mm) and the handle on its outer face stands 40 past it (the drawing: 640 wide). Cooker: 600 body and door plus a 40 mm handle,
   centred on that footprint.
 - **Dining.** Table legs are straight at apron height and taper below (so the tenons meet flat faces). Chair: 473 deep overall
   (spec "to 500"), the seat overhangs the rails by 15; the side rails, stretchers and cross stretcher are hexahedra whose ends
@@ -854,10 +855,11 @@ everywhere (largest LOD 1 / LOD 0: 0.43, the dining chair and the glass coffee t
 ### 11.4 Planted faults (test home variants `fault-*`)
 
 Each was run (`run.mjs test-home --variant fault-<x>`) and fails where it should:
-- `fault-fridge` (fridge 10 mm into the tall cabinet's 10 mm gap and past it): no unexpected overlaps, 7 found: FAIL.
+- `fault-fridge` (fridge 30 mm toward the tall cabinet: 10 into it): no unexpected overlaps, 6 found: FAIL.
 - `fault-wall` (W1 50 mm lower): W1 538 over the worktop, 1396.00 against 1446.00: FAIL.
-- `fault-chair` (a chair 300 into the aisle): kitchen work aisle, 4,760,000 mm³ in it: FAIL (and it meets the table).
-- `fault-wardrobe` (300 nearer the bed): wardrobe/door-l at -110°, 214,595 mm³: FAIL; dressing space: FAIL.
+- `fault-chair` (a chair 300 into the aisle): kitchen work aisle, 5,070,000 mm³ in it: FAIL (and it meets the table).
+- `fault-wardrobe` (300 nearer the bed): wardrobe/door-l at -110°, 214,594 mm³: FAIL; dressing space: FAIL.
+(Rerun on the phase 3 kernel and layout: all four still fail, with the numbers above.)
 
 ### 11.5 Not done
 
@@ -869,7 +871,7 @@ Each was run (`run.mjs test-home --variant fault-<x>`) and fails where it should
   One test cushion was rendered at the start of the session (a 4-view sheet): firm box cushions with crisp piped seams;
   its vertical corners were tight, so the sofa's and the bed's cushions use a 50 mm plan support line (60 for pillows).
 - Catalog entries, the test home as a scene, hardware into `@threepipe/modelling-parts` (question 4): later steps.
-- Not built: the shaker front (question 7), photo overlays (question 8), fridge and cooker open looks.
+- Not built (phase 2): the shaker front and photo overlays (both done in phase 3, 11.7); fridge and cooker open looks.
 
 ### 11.6 Shared-tool needs found
 
@@ -878,3 +880,60 @@ Each was run (`run.mjs test-home --variant fault-<x>`) and fails where it should
 - catalog.mjs: the slides' intermediate members are moving parts without a motion entry (axis +z, half the drawer's travel).
 - A `mesh` command (vertices and faces in, with creases) would replace the topology-glTF import of `cage.mjs`.
 - run.mjs prints only 8 unexpected overlaps (a scratch script lists all).
+
+### 11.7 Phase 3 (2027-01-01): the fixed kernel, open poses, the GPU review, the photo comparison
+
+- **Rebuild** on `claude/kernel-fixes` (ec3c4ce9, manifold 4.0.0, the polyfill tessellator): every asset, level, variant
+  and pose ALL PASS again. Triangles unchanged except kitchen-wall (3530, was 3532) and its glass variant (3630, was
+  3632). No workaround of mine was for the two fixed bugs, so none was removed.
+- **Open poses** (run.mjs no longer checks centring in a pose): kitchen-base (and drawers, sink), kitchen-corner,
+  kitchen-wall (and glass) and kitchen-tall pose open (doors at 90°, drawers at full extension). `finishPose` drops the
+  shut-state rows about the moving parts (their sizes, faces, gaps, sections, openings), the envelope and the tile;
+  contacts of the fixed parts, overlaps, real intersections and closed parts stay. All pass.
+- **Photo comparison** (the approved answer to question 8 was "none in this pass"; done now because phase 3 asks for it,
+  where a usable photo exists). Tools: `interior/photo/tools/cmp.py` (OpenCV solvePnP with the focal length and the
+  principal point searched, then refined; the model's outline projected from its GLB; IoU; feature lines against the
+  photo's Canny edges) and `gpu_overlay.py` (a GPU render made with the solved camera, cropped to the photo, blended).
+  - Fridge, against the maker's product photo (Bosch KGN36VWEAG sheet, sizes only): 6 box corners, reprojection 2.2 px,
+    f 2202 px, roll 0.3°, 3.3 mm a pixel. The first score found the door split 90 mm off: the model had a 70 mm toe grille
+    under an 800 freezer door (spec chosen); the photo has none and the split at 776. Fixed: freezer door from the feet
+    (22, measured) to 776. Now **IoU 0.987**; the split line 3.3 mm from the photo's edge (mean, 6.3 max), the front's left
+    edge 3.7 mm. The maker's dimension drawing (table: 590 cabinet, 660 with the door, 700 with an outer handle, 640 wide
+    at 90°) set the depth (doors 62 on 8 mm gaskets, bar handles 40 proud: 700) and the handles' length and place (200
+    centres beside the split).
+  - **Held back as the test:** the same drawing's side elevation (9.7 mm a pixel, scaled by its 1860 dimension): split at
+    789 ±10; the model's 776 (set from the photo) is 13 mm off, under 1.5 px of the drawing.
+  - Sofa: the upholstery catalog's track-arm photos (models 972 and 1048) give only length, depth and height (no arm or
+    seat height), too few known points to solve a camera; the models with arm and seat heights (788, 9347) have rolled or
+    sloped arms. Not scored; compared by eye only (below).
+  - Every other asset: the Commons photos named in section 1 could not be fetched (HTTP 429 all session) and no maker
+    photo is in hand. Not scored.
+- **The test home** moved for the fridge's true depth: the table 20 further from the kitchen (its near end 1067 from
+  the fridge's handles) and the fridge 20 from the tall cabinet on its hinge side (the maker's installation sheet: min.
+  20 there for its 125° swing). Planted faults: see 11.4 (rerun on this kernel).
+- **GPU review** (ANGLE Metal; sheets `interior/gpu1/sheets/*.png`, 131 shots). Views: the 1.8 m figure stands behind
+  and to the right of each footprint, 0.5 m out, clear of the 3/4, front and back cameras; every open pose is shown.
+  Reads as real, per section 1 (yes unless said):
+  - kitchen-base: 3 mm shut lines, the plinth 50 back in shadow, the 128 bar 35 off, the eased front edge; open, the
+    melamine box, the shelf on its pins, the cups in the door. The hole rows are too small to read at the sheet's scale.
+  - kitchen-corner: the filler strip beside a normal door; standing alone the blind panel reads as a door without a handle
+    (in a run it is behind the return run).
+  - kitchen-wall: the underside edge; glass: the shelves through a framed pane. kitchen-tall: the joint on the 1446 line.
+  - kitchen-worktop: the 38 edge and overhang, the rim 4 proud with its drainer ribs, a deep bowl, a gooseneck of true size.
+  - fridge: two doors with a dark shut line, rounded door edges, gaskets, hinge cover; matches the photo (above) but for
+    the bar handles (the photo's are recessed).
+  - stove: the dark hob flush in its frame (the etched zones barely read), knobs with grips, the window onto a shelf.
+  - dining-table: a thin top over a recessed apron, the legs tapering inside; dining-chair: thin legs, the bend of the
+    back legs, the eased seat; upholstered: a crowned, piped pad on a ply base.
+  - sofa, loveseat, armchair: the gap under the base, crowned cushions with piped seams and V-grooves, the back cushions
+    leaning, the arms lower than the back. The cushions' boxing shows faint facet bands (3 cage spans), a look to improve.
+    Against the catalog's track-arm sofa photos by eye: the same parts and proportions; the photos have two seat cushions.
+  - bed: the mattress proud of the rails with its cords, pillows thick in the middle, the gap under the bed, the headboard.
+  - bookcase, wardrobe, chests: thin 18 mm edges, shelves in shadow, even 3 mm gaps, the tops' overhang, open drawers on
+    slides, the wardrobe's rail and shelf.
+  - Three close-up cameras miss their detail (the base's open hinge, the wardrobe's rail, the bookcase's pins): the open
+    views show those parts.
+- **Shaker front** (question 7): `shakerPanel` in case.mjs, a variant `shaker` of kitchen-base (the door's middle recessed
+  6 mm inside a 70 mm frame; a measured check: the recess clear, its floor solid). 4072 / 700 / 220, ALL PASS; reads as a
+  shaker door on the GPU (`interior/gpu3`).
+- Test home (phase 3 kernel, fridge 700 deep): ALL PASS in both states.

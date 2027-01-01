@@ -6,11 +6,11 @@
  */
 import {MM} from '../lib.mjs'
 import {T, FT, OFF, GAP, EDGE, WALL_D, WALL_Y0, WALL_Y1, BACK} from '../interior/kitchen.mjs'
-import {carcass, shelf, door} from '../interior/case.mjs'
+import {carcass, shelf, door, finishPose} from '../interior/case.mjs'
 import {HOLE, CUP} from '../interior/hardware.mjs'
 
 export const meta = {id: 'kitchen-wall', label: 'Kitchen wall cabinet', origin: 'wall', ground: false, colors: {'door-paint': '#d9dbd6'},
-    variants: {glass: {params: {glass: true}}}}
+    poses: [{label: 'open', params: {open: 1}}], variants: {glass: {params: {glass: true}}}}
 
 export function build(b) {
     const lod = b.lod, p = b.params
@@ -87,6 +87,7 @@ export function build(b) {
     b.landmark('fronts\' face at 350 + 21', fronts[0], 'max', 'z', WALL_D + OFF + FT)
     b.landmark('rail on the wall plane (min z 0)', 'rail', 'min', 'z', 0, 0.1 * MM)
     b.tile = {step: [W, 0, 0]}
+    if (open) finishPose(b)
     b.budget([glass ? 7000 : 6000, 1500, 600][lod])
     return b
 }
