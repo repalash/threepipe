@@ -11,13 +11,14 @@ import {FACTORY_BODY_BYTES, FACTORY_LIST_MAX, FACTORY_NODE_BYTES, FACTORY_NODES_
  * (src/projects.ts) with `graph` set is a graph of nodes: a node is one thing that can be made better by itself.
  *
  *   GET    /api/v1/factory                                   who asks, and the projects they may see
- *   POST   /api/v1/factory {slug, name, says, type?, graph?} a new project, with its empty branches (src/factoryStart.ts)
+ *   POST   /api/v1/factory {slug, name, says, type?, graph?, answers?}   a new project, with its empty branches and the first questions
+ *                                                          (src/factoryStart.ts). `answers`: what the person said, {look: '…', play: '…'}
  *   GET    /api/v1/factory/links?target=&type=               what leads to a target, in every project one may see
  *   GET    /api/v1/factory/<project>?since=                  the whole graph; `since` (an answer's `at`): only what changed after it
  *   PATCH  /api/v1/factory/<project> {name?, graph?}         manager, a person: its name, public or private
  *   DELETE /api/v1/factory/<project>                         the owner, a person
  *   PUT    /api/v1/factory/<project>/nodes {nodes, as?}      member: [{id, rev, set: {field: value, or null to take it out}} | {id, rev, remove: true}]
- *   GET    /api/v1/factory/<project>/nodes/<node>            one node with its versions, its history and its workflow
+ *   GET    /api/v1/factory/<project>/nodes/<node>            one node with its versions, its history, its workflow and the tools that may help
  *   POST   /api/v1/factory/<project>/nodes/<node>/events     member: {type, as?, …}, see {@link event}
  *   GET    /api/v1/factory/<project>/events?node=&before=    what happened, newest first
  *   POST   /api/v1/factory/<project>/files                   member: a picture (the body), → {url}
@@ -100,7 +101,8 @@ function links(slug: string, d: Data): {t: string, to: string}[] {
     const at = (v: unknown) => typeof v === 'string' && v ? v.includes('/') ? v : `${slug}/${v}` : undefined
     const plain = (v: unknown) => typeof v === 'string' && v ? v.slice(0, 1000) : undefined
     const all: [string, string | undefined][] = [['in', at(d.in)], ...list(d.uses).map(u => ['uses', at(u)] as [string, string | undefined]), ...list(d.next).map(u => ['next', at(u)] as [string, string | undefined]),
-        ['family', plain(d.family)], ['lead', plain(d.lead)], ['model', isObject(d.now) ? plain(d.now.model) : undefined]]
+        ['family', plain(d.family)], ['lead', plain(d.lead)], ['model', isObject(d.now) ? plain(d.now.model) : undefined],
+        ...isObject(d.now) ? list(d.now.with).map(t => ['with', typeof t === 'string' && t ? `${WORKFLOWS}/${t}` : undefined] as [string, string | undefined]) : []]
     return [...new Map(all.filter(([, to]) => to).map(([t, to]) => [t + ' ' + to, {t, to: to!}])).values()]
 }
 
@@ -225,22 +227,25 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
     throw new HTTPException(503, {message: 'others keep changing the same node: try again'})
 }
 
-/** The workflow for a node, if the user may see the workflows: the one it names, else the one for its kind */
-async function wayOf(c: Context<CloudEnv>, user: CloudUser | undefined, d: Data) {
-    const {results} = await c.env.PRIMARY_DB.prepare(`SELECT n.node, n.data FROM graph_nodes n JOIN projects p ON p.id = n.project_id
-            WHERE p.slug = ?3 AND ${VISIBLE} AND n.data ->> '$.kind' = 'way'`).bind(user?.id ?? null, user && isStaff(user) ? 1 : 0, WORKFLOWS).all<Row>()
-    const ways = results.map(r => ({id: r.node, ...JSON.parse(r.data) as Data}))
-    return ways.find(w => d.way ? w.id === d.way : list((w as Data).for).includes(d.kind)) as Data & {id: string} | undefined
+/**
+ * What the project of the workflows has for a node, if the user may see it: its workflow (the one it names, else the one for its kind),
+ * and the tools that may help with its kind. Tools are only named, never asked for: an agent uses what suits the node, or none.
+ */
+async function helpFor(c: Context<CloudEnv>, user: CloudUser | undefined, d: Data) {
+    const {results} = await c.env.PRIMARY_DB.prepare(`SELECT n.node, n.rev, n.data FROM graph_nodes n JOIN projects p ON p.id = n.project_id
+            WHERE p.slug = ?3 AND ${VISIBLE} AND n.data ->> '$.kind' IN ('way', 'tool') ORDER BY n.created, n.rowid`).bind(user?.id ?? null, user && isStaff(user) ? 1 : 0, WORKFLOWS).all<Row>()
+    const all: (Data & {id: string})[] = results.map(nodeOf), fits = (x: Data) => list(x.for).includes(d.kind)
+    return {all, way: all.find(x => x.kind === 'way' && (d.way ? x.id === d.way : fits(x))), tools: all.filter(x => x.kind === 'tool' && fits(x))}
 }
 
 /**
  * One thing that happened to a node. All but a look are saved over the node as it is at that moment, so an agent needs no `rev`.
  *
- *   version {says, picture?, model?, missing?, where?, used?}  a new version; `used: false`: tried, and the old one stays
+ *   version {says, picture?, model?, missing?, where?, with?, used?}  a new version; `used: false`: tried, and the old one stays; `with`: the tools
  *   use     {v}                                                version v is in use again
  *   state   {state}                                            scratch, not-ready, final
  *   note    {says}
- *   lesson  {says}                                             goes to the workflow of this node, for every project
+ *   lesson  {says, tool?}                                      goes to the workflow of this node, or to a tool, for every project
  *   restore {rev}                                              the whole node as it was after the change `rev`, also one taken out
  *   look    {}                                                 one look, of the person or of their agents
  */
@@ -263,7 +268,7 @@ async function event(c: Context<CloudEnv>) {
         }
         case 'version': {
             needs()
-            const version: Data = {says, ...Object.fromEntries(['picture', 'model', 'missing', 'where', 'date'].filter(k => b[k] !== undefined).map(k => [k, b[k]]))}
+            const version: Data = {says, ...Object.fromEntries(['picture', 'model', 'missing', 'where', 'with', 'date'].filter(k => b[k] !== undefined).map(k => [k, b[k]]))}
             const more: Data = {}
             return save(c, p, by, [id], now => {
                 const v = (the(now).versions as number ?? 0) + 1
@@ -290,8 +295,8 @@ async function event(c: Context<CloudEnv>) {
             const node = await db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node = ?').bind(p.id, id).first<Row>()
             if (!node) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
             // whoever works anywhere may add a lesson, without being in the project of the workflows: it is for all
-            const way = await wayOf(c, p.user, JSON.parse(node.data)), home = way && await db.prepare('SELECT id, slug FROM projects WHERE slug = ?').bind(WORKFLOWS).first<{id: string, slug: string}>()
-            if (!way || !home) throw new HTTPException(404, {message: 'there is no workflow for this kind of node yet'})
+            const help = await helpFor(c, p.user, JSON.parse(node.data)), way = b.tool ? help.all.find(x => x.kind === 'tool' && x.id === b.tool) : help.way, home = way && await db.prepare('SELECT id, slug FROM projects WHERE slug = ?').bind(WORKFLOWS).first<{id: string, slug: string}>()
+            if (!way || !home) throw new HTTPException(404, {message: b.tool ? `no tool ${b.tool}` : 'there is no workflow for this kind of node yet'})
             return save(c, home, by, [way.id], now => [{id: way.id, set: {learned: [...list(now.get(way.id)?.learned), {says, from: `${p.slug}/${id}`}]}}])
         }
         default: throw bad('type is version, use, state, note, lesson, restore or look')
@@ -332,16 +337,20 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
     app.post('/api/v1/factory', async(c) => {
         const user = await requireUser(c)
         assertProjects(c, user)
-        const b = await jsonBody<{slug: string, name: string, says: string, type: string, graph: string, as: string}>(c)
+        const b = await jsonBody<{slug: string, name: string, says: string, type: string, graph: string, answers: Record<string, string>, as: string}>(c)
         const type = b.type ?? 'game', graph = b.graph ?? 'public'
         if (type !== 'game' && type !== 'app') throw bad('type is game or app')
         if (graph !== 'public' && graph !== 'private') throw bad('graph is public or private')
         if (!text(b.name) || !text(b.says)) throw bad('needs a name, and says: one sentence, what it is')
         // `links` is a route (below)
         if (!ID.test(b.slug ?? '') || b.slug === 'links' || BRANCHES[type].some(x => x.id === b.slug)) throw bad('slug: small letters, digits and dashes; not links, and no name of a branch')
+        const answers = isObject(b.answers) ? b.answers as Data : {}, said = (id: string) => Object.hasOwn(answers, id) ? text(answers[id]) : ''
+        const open_ = BRANCHES[type].filter(x => x.question).map(x => x.id), other = Object.keys(answers).filter(k => !open_.includes(k))
+        if (other.length) throw bad(`answers are for ${open_.join(', ')}, not for ${other.join(', ')}`)
         const made = await createProject(c, user, b, graph)
         try {
-            const nodes = [{id: made.slug, set: {kind: type, name: made.name, says: text(b.says)}}, ...BRANCHES[type].map(({id, ...set}) => ({id, set: {...set, in: made.slug}}))]
+            const nodes = [{id: made.slug, set: {kind: type, name: made.name, says: text(b.says)}}, ...BRANCHES[type].map(({id, question, ...set}) => ({id, set: {...set, in: made.slug,
+                ...!question ? {} : said(id) ? {decided: [{says: said(id), who: 'person', name: user.username, why: question}]} : {ask: question}}}))]
             await save(c, made, who({user, person: isPerson(c, user)} as Opened, b.as), nodes.map(n => n.id), () => nodes)
             // its pictures (POST …/files) are in a folder of the owner's, which nobody else can write to
             await c.env.PRIMARY_DB.prepare('INSERT INTO scopes (id, scope, owner_id) VALUES (?, ?, ?)').bind(crypto.randomUUID(), folder(made), user.id).run()
@@ -428,9 +437,9 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
             db.prepare('SELECT node FROM graph_links WHERE target = ? AND type = \'uses\' AND project_id = ? ORDER BY node').bind(`${p.slug}/${id}`, p.id),
         ])
         if (!nodes.results.length) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
-        const node = nodeOf(nodes.results[0]), way = await wayOf(c, p.user, node)
+        const node = nodeOf(nodes.results[0]), {way, tools} = await helpFor(c, p.user, node)
         return c.json({node, versions: versions.results.map(eventOf).map(e => ({...(e as Data).version as Data, by: ((e as Data).version as Data).by ?? (e as Data).by, at: e.at})),
-            history: history.results.map(eventOf), used_in: used.results.map(r => r.node), way: way ?? null}, 200, fresh)
+            history: history.results.map(eventOf), used_in: used.results.map(r => r.node), way: way ?? null, tools}, 200, fresh)
     })
 
     app.post('/api/v1/factory/:project/nodes/:node/events', event)

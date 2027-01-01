@@ -19,8 +19,11 @@ export function all() {
     for (const n of fits) for (const p of path(n)) show.add(p)
     const inside = (n: Node) => parts(n).filter(k => show.has(k))
     const tree = (n: Node, first = false): string => `<li class="${first ? 'tree-li top' : ''}">${line(n)}${inside(n).length ? `<ul class="tree">${inside(n).map(k => tree(k)).join('')}</ul>` : ''}</li>`
-    $('all').innerHTML = inside(top()).map(b => `<section class="panel"><h2><a href="${href(b)}">${E(b.name)}</a></h2><p>${E(b.says)}</p>${parts(b).length ? `<ul class="tree cols">${inside(b).map(k => tree(k, true)).join('')}</ul>` : '<p style="margin:0">Empty.</p>'}</section>`).join('')
-        || '<section class="panel">Nothing like that in it.</section>'
+    // only its branches are there: what comes next
+    const empty = canWork() && [...N.values()].every(n => n === top() || n.kind === 'branch') && !w.length && !only, asks = [...N.values()].filter(n => n.ask)
+    const next = !empty ? '' : `<section class="panel"><div class="new card none"><h2>It is empty so far</h2><p>${asks.length ? `${many(asks.length, 'question')} still open. Answer them here, or let the agent ask you.` : 'All questions are answered.'} The agent then draws the style for you to choose, and fills the graph.</p>${asks.map(n => `<p><b>${E(n.name)}</b>: ${E(n.ask)} <button class="small" data-do="answer" data-n="${E(n.id)}">Answer</button></p>`).join('')}<textarea class="wish" rows="1" aria-label="Anything else" placeholder="Anything else? (optional)"></textarea><div class="act"><button class="do" data-copy="${E(`Fill the new ${top().kind === 'app' ? 'app' : 'game'} ${project.name} in Threepipe factory: it is empty so far. First read ${AGENTS} and do its part "A new project". It is the project "${project.slug}".`)}">Have an agent fill it</button></div><p class="done" role="status"></p></div></section>`
+    $('all').innerHTML = next + (inside(top()).map(b => `<section class="panel"><h2><a href="${href(b)}">${E(b.name)}</a></h2><p>${E(b.says)}</p>${parts(b).length ? `<ul class="tree cols">${inside(b).map(k => tree(k, true)).join('')}</ul>` : '<p style="margin:0">Nothing in it yet.</p>'}</section>`).join('')
+        || '<section class="panel">Nothing like that in it.</section>')
 }
 
 // ---- what was decided, and by whom; what comes when; what happened
@@ -97,10 +100,21 @@ ${same.size ? `<section class="panel"><h2>What they share</h2><p>The same kind o
 // ---- how things are made: one list for all projects
 
 export async function ways(id: string | null) {
-    const nodes = await api<{nodes: Node[]}>('/factory/workflows').then(d => d.nodes, () => []), list = nodes.filter(w => w.kind === 'way')
+    const nodes = await api<{nodes: Node[]}>('/factory/workflows').then(d => d.nodes, () => []), list = nodes.filter(w => w.kind === 'way'), tools = nodes.filter(t => t.kind === 'tool')
     const from = (f: string) => { const [p, n = ''] = f.split('/'); return `<a href="${E(away(p, n))}">${E(p.replaceAll('-', ' '))}, ${E(n.replaceAll('-', ' '))}</a>` }
-    $('ways').innerHTML = `<section class="panel"><h2>Workflows</h2><p>An agent gets the right one by itself, with the node. When it learns something, it writes it here, and every agent after it knows it, in every project.</p><div class="row">${list.map(w => `<a class="chip" href="#way=${E(w.id)}">${E(w.name)}</a>`).join('')}</div></section>${list.map(w => `<section class="panel" id="way-${E(w.id)}"><h2>${E(w.name)}</h2><p>${E(w.says)}${w.for?.length ? ` For: ${w.for.map((k: string) => E((Object.hasOwn(KIND, k) ? KIND[k] : k).replace(/^An? /, '').toLowerCase())).join(', ')}.` : ''}</p><ol class="steps">${(w.steps ?? []).map((t: string) => `<li>${E(t)}</li>`).join('')}</ol>${w.learned?.length ? `<h3 class="sub">Learned</h3><ul class="steps">${w.learned.map((l: any) => `<li>${E(l.says)}${l.from ? ` <span class="muted">${from(String(l.from))}</span>` : ''}</li>`).join('')}</ul>` : ''}</section>`).join('')}`
+    const kinds = (n: Node) => n.for?.length ? ` For: ${n.for.map((k: string) => E((Object.hasOwn(KIND, k) ? KIND[k] : k).replace(/^An? /, '').toLowerCase())).join(', ')}.` : ''
+    const learned = (n: Node) => n.learned?.length ? `<h3 class="sub">Learned</h3><ul class="steps">${n.learned.map((l: any) => `<li>${E(l.says)}${l.from ? ` <span class="muted">${from(String(l.from))}</span>` : ''}</li>`).join('')}</ul>` : ''
+    const chips = (l: Node[]) => `<div class="row">${l.map(w => `<a class="chip" href="#way=${E(w.id)}">${E(w.name)}</a>`).join('')}</div>`
+    $('ways').innerHTML = `<section class="panel"><h2>Workflows</h2><p>An agent gets the right one by itself, with the node. When it learns something, it writes it here, and every agent after it knows it, in every project.</p>${chips(list)}</section>
+${tools.length ? `<section class="panel"><h2>Tools</h2><p>An agent sees the ones that suit its node, and uses them or not. What it used stands with the version it made.</p>${chips(tools)}</section>` : ''}
+${list.map(w => `<section class="panel" id="way-${E(w.id)}"><h2>${E(w.name)}</h2><p>${E(w.says)}${kinds(w)}</p><ol class="steps">${(w.steps ?? []).map((t: string) => `<li>${E(t)}</li>`).join('')}</ol>${learned(w)}</section>`).join('')}
+${tools.map(t => `<section class="panel" id="way-${E(t.id)}"><h2>${E(t.name)}</h2><p>A tool.${kinds(t)}</p><div class="facts"><div><h3>Good for</h3><p>${E(t.says)}</p></div>${t.not ? `<div><h3>Does not help with</h3><p>${E(t.not)}</p></div>` : ''}${U(t.url) ? `<div><h3>Where</h3><p><a href="${U(t.url)}" target="_blank" rel="noopener">Open it</a>${t.status ? `. ${E(t.status)}` : ''}</p></div>` : ''}<div data-with="${E(t.id)}" hidden></div></div>${learned(t)}</section>`).join('')}`
     if (id) document.getElementById('way-' + id)?.scrollIntoView()
+    // what is in use now and was made with it: whether it is worth it shows by itself
+    for (const box of document.querySelectorAll<HTMLElement>('#ways [data-with]')) api<{links: {project: string, project_name: string, node: string, name: string}[]}>(`/factory/links?type=with&target=workflows/${encodeURIComponent(box.dataset.with!)}`).then(({links}) => {
+        box.hidden = !links.length
+        box.innerHTML = `<h3>In use, and made with it</h3><p>${links.slice(0, 12).map(l => `<a href="${away(l.project, l.node)}">${E(l.name)}, ${E(l.project_name)}</a>`).join('; ')}${links.length > 12 ? ` and ${links.length - 12} more` : ''}</p>`
+    }).catch(() => {})
 }
 
 // ---- the start of a project
@@ -136,25 +150,59 @@ const JUDGE = [
     ['Behind the scenes', 'A number, measured before and after'],
 ]
 
-const val = (id: string) => $<HTMLInputElement>(id)?.value.trim() ?? ''
+/** The first questions, after what it is: [the field, the question for a game, for an app, the branch of each, an example] */
+const QUESTIONS = [
+    ['look', 'What should it look and feel like?', 'What should it look and feel like?', 'look', 'look', 'Pictures, links, other games or apps, or words. What is good about each?'],
+    ['minute', 'What does one do in the first minute?', 'What does one come with, and what does one leave with?', 'play', 'actions', ''],
+    ['for', 'Who is it for, and where do they use it?', 'Who is it for, and where do they use it?', 'running', 'running', 'On what device, alone or together, for how long?'],
+    ['limits', 'What must be in it, and what must never be?', 'What must be in it, and what must never be?', 'idea', 'idea', 'And is there something already?'],
+] as const
+const val = (id: string) => $<HTMLInputElement>(id)?.value.trim() ?? '', isApp = () => val('newtype') === 'app'
+/** Pictures chosen for the look, sent once the project is there */
+let pictures: File[] = []
 export const begin = () => {
-    const app = val('newtype') === 'app' ? 'an app' : 'a game', name = val('newname') || '<name>', says = val('newsays') || '<one sentence>'
-    return val('newage') === 'old' ? `Bring a project that exists already into Threepipe factory, as ${app}. Its name: ${name}. What it is: ${says} Where it is: <repository, folder or link>. First read ${AGENTS}, then follow the workflow "bring-in-project" in it. Show me the map before you fill it in.`
-        : `Start ${app === 'an app' ? 'a new app' : 'a new game'} in Threepipe factory. Its name: ${name}. What it is: ${says} First read ${AGENTS} and do its part "A new project".`
+    const what = isApp() ? 'app' : 'game', name = val('newname'), says = val('newsays') || '<one sentence>'
+    if (val('newage') === 'old') return `Bring a project that exists already into Threepipe factory, as ${isApp() ? 'an app' : 'a game'}. Its name: ${name || '<name>'}. What it is: ${says} Where it is: <repository, folder or link>. First read ${AGENTS}, then follow the workflow "bring-in-project" in it. Show me the map before you fill it in.`
+    const answers = QUESTIONS.filter(([id]) => val('new' + id)).map(([id, game, app]) => `${isApp() ? app : game} ${val('new' + id)}`)
+    return `Start a new ${what} in Threepipe factory.${name ? ` Its name: ${name}.` : ''} What it is: ${says} ${answers.map(a => a + ' ').join('')}First read ${AGENTS} and do its part "A new project".`
 }
-/** Makes the empty project, and goes there */
+/** What changes with the kind of project */
+export function asking() {
+    for (const [id, game, app] of QUESTIONS) $('ask' + id).textContent = isApp() ? app : game
+}
+export function pick() {
+    const f = $<HTMLInputElement>('files')
+    f.value = ''
+    f.onchange = () => { pictures = [...f.files ?? []]; $('picked').textContent = pictures.length ? many(pictures.length, 'picture') : '' }
+    f.click()
+}
+/** Makes the empty project with what was answered, and goes there */
 export async function create() {
-    const name = val('newname'), says = val('newsays')
-    if (!name || !says) return toast('It needs a name and one sentence.')
-    const slug = name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 40)
-    await api('/factory', 'POST', {slug, name, says, type: val('newtype'), graph: val('newgraph')})
+    const says = val('newsays'), name = val('newname') || says.split(/\s+/).slice(0, 4).join(' ').replace(/[.,;:!?]+$/, '')
+    if (!says) return toast('One sentence is needed: what is it?')
+    const base = name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 32).replace(/-+$/, '') || 'project'
+    const answers = Object.fromEntries(QUESTIONS.filter(([id]) => val('new' + id)).map(([id, , , game, app]) => [isApp() ? app : game, val('new' + id)]))
+    const make = (slug: string) => api<{slug: string}>('/factory', 'POST', {slug, name, says, type: val('newtype'), graph: val('newgraph'), answers})
+    // the address is taken: the same with a few letters more. The name is as it was written
+    const {slug} = await make(base).catch(e => { if (e.status !== 409 && !(e.status === 400 && /^slug/.test(e.message))) throw e; return make(`${base}-${Math.random().toString(36).slice(2, 6)}`) })
+    if (pictures.length) {
+        toast('Sending the pictures…')
+        const sent = (await Promise.allSettled(pictures.map(async f => ({says: f.name.replace(/\.\w+$/, ''), ...await api<{url: string}>(`/factory/${slug}/files`, 'POST', f)})))).flatMap(r => r.status === 'fulfilled' ? [r.value] : [])
+        const {node} = await api<{node: Node}>(`/factory/${slug}/nodes/look`)
+        if (sent.length) await api(`/factory/${slug}/nodes`, 'PUT', {nodes: [{id: 'look', rev: node.rev, set: {refs: sent}}]})
+        if (sent.length < pictures.length) { toast(`${many(pictures.length - sent.length, 'picture')} could not be sent. Add them on the node Look.`); await new Promise(r => setTimeout(r, 3000)) }
+    }
     location.href = `?project=${slug}`
 }
 export function start() {
     const mine = auth.signedIn
-    $('start').innerHTML = `<section class="panel"><h2>Your sentence</h2><p>It is all you need. ${mine ? '“Make it” makes the empty project. The other button makes a line for Claude, Codex or ChatGPT, and the agent makes the graph with you.' : 'The button makes a line for Claude, Codex or ChatGPT, and the agent makes the graph with you. Sign in to make the empty project here.'}</p>
-<div class="new card none"><input id="newname" placeholder="Name" aria-label="Name of the project"><select id="newtype" aria-label="What it is"><option value="game">A game</option><option value="app">An app</option></select> <select id="newage" aria-label="Is there something already"><option value="new">New</option><option value="old">Exists already</option></select>${mine ? ' <select id="newgraph" aria-label="Who can see it"><option value="public">Anyone can look</option><option value="private">Private</option></select>' : ''}<textarea class="wish" id="newsays" rows="2" aria-label="One sentence" placeholder="One sentence: what does one do in it?"></textarea><div class="act">${mine ? '<button class="do" data-create>Make it</button>' : ''}<button class="${mine ? '' : 'do'}" data-begin data-copy="">${mine ? 'Have an agent start it' : 'Start it'}</button></div><p class="done" role="status"></p></div></section>
-<section class="panel"><h2>Then, step by step</h2><ol class="steps"><li><b>An empty project.</b> The agent makes the graph with its empty branches: eight for a game, six for an app. It is on this page at once.</li><li><b>Goal pictures.</b> ChatGPT draws three or four moments of it. You choose the one that is right. It sets the style.</li><li><b>Everything one sees in them.</b> The agent writes each thing in the picture into the graph: the log, the light, the button. Its goal is cut out of the picture.</li><li><b>Grey boxes.</b> It is made to work with the simplest shapes. You use it, and change it until it is right.</li><li><b>One scene.</b> Agents improve its parts, each one node, until the scene looks like its picture.</li><li><b>The team looks.</b> Everything begins in scratch. Anyone moves to <i>not ready</i> what may be in it, and to <i>final</i> what is done. It says who did.</li><li><b>The next scene.</b> It is faster: half of its parts are there already.</li></ol></section>
+    pictures = []
+    $('start').innerHTML = `<section class="panel"><h2>Five questions</h2><p>Only the first one needs an answer. The others can wait: they stay open in the project, and an agent asks you.${mine ? '' : ' Sign in to make the project here.'}</p>
+<div class="new card none"><label>What is it?<textarea class="wish" id="newsays" rows="2" placeholder="One or two sentences"></textarea></label>
+${QUESTIONS.map(([id, game, , , , hint]) => `<label><span id="ask${id}">${game}</span><textarea class="wish" id="new${id}" rows="2" placeholder="${hint}"></textarea></label>${id === 'look' && mine ? '<div><button class="small" data-pick>Add pictures</button> <span class="muted" id="picked"></span></div>' : ''}`).join('')}
+<label>Its name<input id="newname" placeholder="Can wait" autocomplete="off"></label>
+<div class="form"><select id="newtype" aria-label="What it is"><option value="game">A game</option><option value="app">An app</option></select> <select id="newage" aria-label="Is there something already"><option value="new">New</option><option value="old">Exists already</option></select>${mine ? ' <select id="newgraph" aria-label="Who can see it"><option value="public">Anyone can look</option><option value="private">Private</option></select>' : ''}</div><div class="act">${mine ? '<button class="do" data-create>Make it</button>' : ''}<button class="${mine ? '' : 'do'}" data-begin data-copy="">${mine ? 'Have an agent start it' : 'Start it'}</button></div><p class="done" role="status"></p></div></section>
+<section class="panel"><h2>Then, step by step</h2><ol class="steps"><li><b>A project.</b> It has its empty branches, eight for a game, six for an app. Your answers are its first decisions, and what you did not answer is an open question.</li><li><b>The style.</b> An agent draws one moment of it in three styles. You pick one. That says more than words.</li><li><b>Everything one sees.</b> The agent writes each thing into the graph: the log, the light, the button. Its goal is cut out of the picture. What it had to guess says so, and it shows you the three biggest guesses.</li><li><b>Grey boxes.</b> It is made to work with the simplest shapes. You use it, and change it until it is right.</li><li><b>One scene.</b> Agents improve its parts, each one node, until the scene looks like its picture.</li><li><b>The team looks.</b> Everything begins in scratch. Anyone moves to <i>not ready</i> what may be in it, and to <i>final</i> what is done. It says who did.</li><li><b>The next scene.</b> It is faster: half of its parts are there already.</li></ol></section>
 <section class="panel"><h2>The eight branches of a game</h2><p>Each asks one question. An app has idea, look, screens and running too, and instead of the others: what it does, and what is in it.</p><div class="slate">${SLATE.map(([n, q, f]) => `<div><h3>${n}</h3><p>${q}</p><p>${f}</p></div>`).join('')}</div></section>
 <section class="panel"><h2>What you already have</h2><p>Nothing is made that exists. An agent looks here first.</p><div class="scroll"><table>${HAVE.map(([n, t, u]) => `<tr><th><a href="${u}" target="_blank" rel="noopener">${n}</a></th><td>${t}</td></tr>`).join('')}</table></div></section>
 <section class="panel"><h2>When you press “Improve this”</h2><p>The button copies a line. Paste it into Claude, Codex or ChatGPT. The agent then does this.</p><ol class="steps"><li>It reads the node: its goal, its references, how it looks now, what it is made of and what must not change.</li><li>It makes that one node better, by itself and close up, not in the whole project.</li><li>It puts the new one beside the old one and the goal. Another agent, which did not make it, says which is nearer.</li><li>It puts it back into its scene and looks again. If the scene got worse, the old one stays.</li><li>It writes down the new version and what is still missing, with a picture. The old version is kept.</li></ol></section>

@@ -21,11 +21,13 @@ function key() {
 }
 /** One request. `quiet`: statuses that are returned, not an end */
 async function api(p, method = 'GET', body, type, quiet = []) {
-    const k = key()
+    let k = key()
     if (method !== 'GET' && !k) fail('No TP_CLOUD_KEY in the environment or in ~/.config/threepipe-cloud/.env. The person gives you an access link; its agents.md says how to get the key.')
     for (let i = 0; ; i++) {
         const r = await fetch(API + p, {method, headers: {...k ? {authorization: 'Bearer ' + k} : {}, ...body ? {'content-type': type ?? 'application/json'} : {}}, body: type ? body : body && JSON.stringify(body)}).catch(e => fail(`threepipe cloud cannot be reached: ${e.cause?.message ?? e.message}`))
         if (r.status === 503 && i < 4) { await new Promise(s => setTimeout(s, 1000 * (i + 1))); continue }
+        // a key that no longer works: a public project can be read without one
+        if (r.status === 401 && method === 'GET' && k) { k = undefined; continue }
         const d = await r.json().catch(() => ({}))
         if (!r.ok && !quiet.includes(r.status)) fail(d.message ?? `threepipe cloud answered ${r.status}`)
         return {...d, status: r.status}
@@ -74,7 +76,8 @@ const run = {
         console.log(JSON.stringify({...n, changed: undefined, moved: undefined, goal: n.goal && {...cut(n.goal.picture, n.goal.at), chosen_by: who(n.goal.by)}, now: n.now && {...n.now, ...cut(n.now.picture, n.now.at)}, claim: n.claim && {...n.claim, by: who(n.claim.by)},
             decided: lines(n.decided), notes: lines(n.notes), refs: undefined, references: [...(n.refs ?? []).map(r => r.url ? {...r, by: who(r.by)} : `https://cloud.threepipe.org/api/v1/catalog/assets/threepipe/${r}`), ...tagged],
             tried: d.versions.length > 1 ? d.versions.map(v => ({...v, by: who(v.by), at: undefined})) : undefined, has: nodes.filter(x => x.in === id).map(x => x.id), used_in: d.used_in, in_other_projects: other.length ? other : undefined,
-            ...d.way && d.way.id !== id ? {way: {id: d.way.id, steps: d.way.steps, learned: d.way.learned?.map(l => l.says)}} : {}}, null, 1))
+            ...d.way && d.way.id !== id ? {way: {id: d.way.id, steps: d.way.steps, learned: d.way.learned?.map(l => l.says)}} : {},
+            tools_that_may_help: d.tools?.length ? d.tools.map(t => ({id: t.id, name: t.name, good_for: t.says, not_for: t.not, where: t.url, ...t.learned?.length ? {learned: t.learned.map(l => l.says)} : {}})) : undefined}, null, 1))
         if (key()) await api(at(id) + '/events', 'POST', {type: 'look'}, undefined, [401, 403])
     },
     async claim() {
@@ -87,7 +90,7 @@ const run = {
         if (!text('says') || !text('picture')) fail('A version needs --picture <file.jpg|webp|png> and --says "what is new". --missing "a; b" says what is still not like the goal.')
         mine((await api(at(need()))).node)
         const r = await happen({type: 'version', says: text('says'), picture: await picture(text('picture')), ...text('model') ? {model: text('model')} : {}, ...text('where') ? {where: text('where')} : {},
-            ...text('missing') ? {missing: text('missing').split(';').map(s => s.trim()).filter(Boolean)} : {}, ...opt.worse ? {used: false} : {}})
+            ...text('missing') ? {missing: text('missing').split(';').map(s => s.trim()).filter(Boolean)} : {}, ...text('with') ? {with: text('with').split(/[,;]/).map(s => s.trim()).filter(Boolean)} : {}, ...opt.worse ? {used: false} : {}})
         said(`${id}: version ${r.nodes[0].versions}${opt.worse ? ', tried and not used' : ''}`)
     },
     async use() { await happen({type: 'use', v: Number(third)}); said(`${id}: back to version ${third}`) },
@@ -117,8 +120,8 @@ const run = {
         said(`${id}: line ${third} confirmed`)
     },
     async learned() {
-        // what this work taught goes to the workflow, for every project and every agent after you
-        const r = await happen({type: 'lesson', says: text('says') ?? fail('learned <node> --says "what would have saved you an hour, in one or two sentences"')})
+        // what this work taught goes to the workflow, or with --tool to a tool, for every project and every agent after you
+        const r = await happen({type: 'lesson', says: text('says') ?? fail('learned <node> --says "what would have saved you an hour, in one or two sentences" [--tool <id>]'), ...text('tool') ? {tool: text('tool')} : {}})
         console.log(`${r.nodes[0].id}: learned from ${project}/${id}. ${page('workflows', r.nodes[0].id)}`)
     },
     async forget() {
@@ -167,8 +170,10 @@ const run = {
     },
     async restore() { await happen({type: 'restore', rev: Number(third)}); said(`${id}: as it was after change ${third}`) },
     async new() {
-        if (!text('name') || !text('says')) fail('new --type game|app --name "Age of Internet" --says "one sentence" [--private] --by "you"')
-        await api('/factory', 'POST', {slug: project, name: text('name'), says: text('says'), type: opt.type ?? 'game', graph: opt.private ? 'private' : 'public', as})
+        if (!text('name') || !text('says')) fail('new --type game|app --name "Age of Internet" --says "one sentence" [--look "..."] [--minute "..."] [--for "..."] [--limits "..."] [--private] --by "you"')
+        // what the person answered to the first questions; the others stay open on their branches
+        const answers = Object.fromEntries([['look', 'look'], ['minute', opt.type === 'app' ? 'actions' : 'play'], ['for', 'running'], ['limits', 'idea']].filter(([k]) => text(k)).map(([k, id]) => [id, text(k)]))
+        await api('/factory', 'POST', {slug: project, name: text('name'), says: text('says'), type: opt.type ?? 'game', graph: opt.private ? 'private' : 'public', answers, as})
         console.log(`An empty ${opt.type ?? 'game'}: ${page(project)}`)
     },
 }

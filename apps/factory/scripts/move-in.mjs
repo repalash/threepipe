@@ -55,6 +55,24 @@ async function graph(file, slug = file, more = {}) {
     return {slug, name: more.name ?? d.name ?? 'Peaks', type: d.nodes.find(n => n.id === d.game).kind === 'app' ? 'app' : 'game', nodes}
 }
 
+// What agents can use, each described once. Codex's four are examples in open pull requests: the links are their previews
+const PREVIEW = 'https://files.threepipe.org/b/threepipe', SHAPES = ['thing', 'part', 'stage'], TOOLS = [
+    ['catalog', 'The catalog', 'Finding a model, a material, a sky or an animation that exists already, with its size and licence.', 'Judging whether it looks right in your scene. Put it there and look.', 'https://threepipe.org/guide/asset-catalog.html', ['thing', 'part', 'surface', 'scene', 'stage', 'look']],
+    ['shared-list', 'The shared list', 'Seeing who already makes this kind of thing, in which project, and which version is the best so far.', 'Finding files of other people: that is the catalog.', 'https://files.threepipe.org/p/asset-inventory/board.html', ['thing', 'part', 'surface']],
+    ['shape-grammars', 'Shape grammars', 'Things that repeat or come in many sizes: houses, fences, stairs, furniture. One recipe with settings and a seed.', 'One of a kind, and grown or soft shapes: roots, animals, cloth.', 'https://threepipe.org/guide/grammars.html', SHAPES],
+    ['reference-fit', 'Reference fit', 'Finding the camera of a picture from a few points you mark on it and on the model, so that the model lies exactly over the picture.', 'Drawings whose perspective is not real, and saying whether something looks good.', PREVIEW + '/0f8fdf47f1412ea7a8d1fbc1aded7f63cd5cdac8/examples/reference-fit/index.html', [...SHAPES, 'scene'], 'Pull request 516, not merged yet'],
+    ['generator-fit', 'Generator fit', 'Turning the settings of a generator by itself until its outline matches one or more pictures with known cameras.', 'A shape the generator cannot make. It says so, and then the generator needs the work.', PREVIEW + '/aa3b17133d903b61b547b6a9cdbf7e383617454f/examples/generator-fit/index.html', SHAPES, 'Pull request 519, not merged yet'],
+    ['visual-validation', 'Visual validation', 'Showing where two renders from the same cameras differ, in outline, colour, depth and material: an old version and a new one, or a simpler one for far away.', 'Comparing with a drawn goal, which never fits pixel by pixel. No difference does not mean that it is good.', PREVIEW + '/c585704deb53f234b0f582874db1e82acce64b72/examples/visual-validation/index.html', [...SHAPES, 'surface', 'scene'], 'Pull request 506, not merged yet'],
+    ['photo-cutout', 'Photo cut-out', 'Cutting one object out of a photo with a plain background, and finding its edges, in the browser.', 'Busy backgrounds and hard shadows. Its fitting works only for the toy camera of the example.', PREVIEW + '/7cfc11e942409dcc0eb297b1a4af8557aa46d7ab/examples/photo-fit/index.html', ['thing', 'part'], 'Pull request 517, not merged yet'],
+].map(([id, name, says, not, url, kinds, status]) => ({id, kind: 'tool', name, says, not, url, for: kinds, status, learned: [], in: 'workflows'}))
+async function workflows() {
+    const g = await graph('ways', 'workflows', {name: 'Workflows', kind: 'app'}), model = g.nodes.find(n => n.id === 'model-from-picture')
+    // a step says what has to be true. Which tool helps with it stands with the tool, once
+    const plain = s => s.replace(': the example Reference fit (PR 516) finds the camera. Go on', '. Go on').replace(' (threepipe.org/guide/grammars.html)', '')
+    assert.ok(model.steps.some(s => plain(s) !== s), 'the steps of model-from-picture changed: look at them')
+    return {...g, nodes: [...g.nodes.map(n => n === model ? {...n, steps: n.steps.map(plain)} : n), ...TOOLS]}
+}
+
 // Everytown's own kinds, and where they go: [the branch, the group in it, what the group is, the kind here]
 const KINDS = {
     place: ['world', 'places', 'Places', 'Where things stand.', 'stage'], thing: ['world', 'things', 'Things', 'What one sees in it.', 'thing'], general: ['world', 'general', 'General things', 'What the others are variants of.', 'thing'],
@@ -112,7 +130,7 @@ async function move({slug, name, type, nodes, keepBranches}) {
 }
 
 const ALL = {
-    workflows: () => graph('ways', 'workflows', {name: 'Workflows', kind: 'app'}), peaks: () => graph('peaks'), 'age-of-internet': () => graph('age-of-internet'), 'light-studio': () => graph('light-studio'), everytown,
+    workflows, peaks: () => graph('peaks'), 'age-of-internet': () => graph('age-of-internet'), 'light-studio': () => graph('light-studio'), everytown,
 }
 let ok = true
 await api('/factory') // the factory answers: only then is anything closed

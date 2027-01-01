@@ -109,3 +109,4 @@ header{position:relative}.who{position:absolute;right:max(16px,3vw);top:28px;dis
 #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;max-width:min(560px,92vw);padding:12px 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:15px}#toast:empty{display:none}
 .danger{color:light-dark(#b3261e,#ff9b93)}
 @media(max-width:620px){.who{position:static;margin-top:12px}.feed li{grid-template-columns:1fr auto}.feed time{grid-column:1/-1;padding:0}}
+.new label{display:block;margin-top:16px;font-weight:600}.new label:first-child{margin-top:0}.new label textarea,.new label input{font-weight:400;margin-top:6px}.new .form select{margin-top:0}

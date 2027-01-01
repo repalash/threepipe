@@ -330,7 +330,7 @@ export default {
             ...baseFields,
             {name: 'project_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'projects', column: 'id'}},
             {name: 'node', type: 'text', sqlType: 'text', notNull: true},
-            {name: 'type', type: 'text', sqlType: 'text', notNull: true}, // in | uses | next | family | model | lead,
+            {name: 'type', type: 'text', sqlType: 'text', notNull: true}, // in | uses | next | family | model | lead | with,
             {name: 'target', type: 'text', sqlType: 'text', notNull: true}, // <project>/<node>, or what the type names: a family, a model, a person,
         ],
         indexes: [{fields: ['project_id', 'node', 'type', 'target'], unique: true}, {fields: ['target', 'type']}],

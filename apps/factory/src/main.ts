@@ -2,7 +2,7 @@ import {api, ApiError, auth, follow, type Provider, PROVIDERS, providers, signIn
 import {canWork, happen, load, look, me, N, project, refresh, top} from './graph'
 import {$, E, href, many, toast, U} from './html'
 import {act, AGENTS, apart, lines, one} from './node'
-import {all, begin, counts, course, create, decisions, filter, news, people, projects, setting, start, ways} from './lists'
+import {all, asking, begin, counts, course, create, decisions, filter, news, people, pick, projects, setting, start, ways} from './lists'
 
 const q = new URLSearchParams(location.search)
 // `game`: the name of the parameter before apps were in it; a node without a project: before there were several
@@ -106,7 +106,7 @@ document.addEventListener('click', e => {
         if (at) Object.assign(b.style, {left: at[0] * 100 + '%', top: at[1] * 100 + '%', width: (at[2] - at[0]) * 100 + '%', height: (at[3] - at[1]) * 100 + '%'})
         d.showModal()
     } else if (copy) {
-        const card = copy.closest('.card')!, say = card.querySelector('.done')!, box = card.querySelector<HTMLTextAreaElement>('.wish')!, wish = box.value.trim(), n = N.get(lastNode)
+        const card = copy.closest('.card')!, say = card.querySelector('.done')!, box = card.querySelector<HTMLTextAreaElement>('.wish')!, wish = 'begin' in copy.dataset ? '' : box.value.trim(), n = shown === 'all' ? top() : N.get(lastNode)
         const text = 'begin' in copy.dataset ? begin() : copy.dataset.copy + (wish ? ` What the person wants: ${wish}` : '')
         void navigator.clipboard.writeText(text).then(() => true, () => false).then(async copied => {
             if (copied) say.textContent = 'Copied. Paste it into Claude, Codex or ChatGPT.'
@@ -136,12 +136,14 @@ document.addEventListener('click', e => {
         const n = N.get(does.dataset.n ?? lastNode)
         if (n) void doing(does, () => act(does, n)).then(() => show(true))
     } else if (on('[data-more]')) void doing(on('[data-more]'), () => news(on('[data-more]')!.dataset.more))
+    else if (on('[data-pick]')) pick()
     else if (on('[data-create]')) void doing(on('[data-create]'), create)
     else if (on('[data-set]')) void doing(on('[data-set]'), async() => { await setting(on('[data-set]')!.dataset.set!); await refresh(); show(true) })
     else if (on('[data-out]')) void doing(on('[data-out]'), async() => { await api(`/projects/${project.slug}/members/${encodeURIComponent(on('[data-out]')!.dataset.out!)}`, 'DELETE'); await people() })
     else if (at === $('big')) $<HTMLDialogElement>('big').close()
 })
 document.addEventListener('change', e => {
+    if ((e.target as HTMLElement).id === 'newtype') return asking()
     const s = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-role]')
     if (s) void doing(s, async() => { await api(`/projects/${project.slug}/members`, 'POST', {username: s.dataset.role, role: s.value}); toast('Saved.') })
 })
@@ -158,7 +160,7 @@ new ResizeObserver(() => { lines(); apart() }).observe($('one'))
 
 // ---- what others do meanwhile shows by itself, but not while somebody writes
 
-const busy = () => !!document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '') || [...document.querySelectorAll<HTMLTextAreaElement>('#one .wish')].some(w => w.value)
+const busy = () => !!document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '') || [...document.querySelectorAll<HTMLTextAreaElement>('#one .wish, #all .wish')].some(w => w.value)
 let stale = false
 async function others() {
     if (!SLUG || !N.size || document.hidden) return

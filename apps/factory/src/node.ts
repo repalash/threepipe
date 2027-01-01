@@ -54,7 +54,7 @@ export function lines() {
 
 // ---- what comes after the page is there
 
-interface Detail {versions: {v: number, says: string, used?: boolean, picture?: string | Picture, model?: string, missing?: string[], by?: any, at: number, date?: string}[], history: {rev: number, at: number, type: string, by: any, fields?: string[], version?: {v: number}}[], way: Node | null}
+interface Detail {versions: {v: number, says: string, used?: boolean, picture?: string | Picture, model?: string, missing?: string[], with?: string[], by?: any, at: number, date?: string}[], history: {rev: number, at: number, type: string, by: any, fields?: string[], version?: {v: number}}[], way: Node | null, tools?: Node[]}
 let asked = 0
 const model = (m: string) => U(m) || (/^[\w-]+\/[\w.-]+$/.test(m) ? `https://cloud.threepipe.org/catalog?a=${encodeURIComponent(m)}` : '')
 
@@ -75,13 +75,17 @@ async function rest(n: Node) {
         const list = d.versions.filter((v, i, all) => all.findIndex(x => x.v === v.v) === i)
         if (list.length) {
             $('versions').hidden = false
-            $('versions').innerHTML = `<h2>${many(list.length, 'version')}</h2><p>Each is kept. One can go back to any of them.</p><div class="grid">${list.map(v => `<div class="ref">${crop(nowOf(n, v), 16 / 9)}<b>Version ${+v.v}</b>${n.now?.v === v.v ? ', in use' : ''}${v.model && model(v.model) ? `, <a href="${model(v.model)}" target="_blank" rel="noopener">model</a>` : ''}<br>${E(v.says)}${v.missing?.length ? `<br>Missing: ${[v.missing].flat().map(E).join(', ')}` : ''}<br><span class="muted">${E(who(v.by))}, ${when(v.date ?? v.at)}</span>${mayWork && n.now?.v !== v.v ? `<br><button class="small" data-do="use" data-v="${+v.v}">Use this one</button>` : ''}</div>`).join('')}</div>`
+            $('versions').innerHTML = `<h2>${many(list.length, 'version')}</h2><p>Each is kept. One can go back to any of them.</p><div class="grid">${list.map(v => `<div class="ref">${crop(nowOf(n, v), 16 / 9)}<b>Version ${+v.v}</b>${n.now?.v === v.v ? ', in use' : ''}${v.model && model(v.model) ? `, <a href="${model(v.model)}" target="_blank" rel="noopener">model</a>` : ''}<br>${E(v.says)}${v.missing?.length ? `<br>Missing: ${[v.missing].flat().map(E).join(', ')}` : ''}${v.with?.length ? `<br>With: ${[v.with].flat().map(t => `<a href="./#way=${encodeURIComponent(t)}">${E(t.replaceAll('-', ' '))}</a>`).join(', ')}` : ''}<br><span class="muted">${E(who(v.by))}, ${when(v.date ?? v.at)}</span>${mayWork && n.now?.v !== v.v ? `<br><button class="small" data-do="use" data-v="${+v.v}">Use this one</button>` : ''}</div>`).join('')}</div>`
         }
         $('history').hidden = false
         $('history').innerHTML = `<h2>What happened</h2><p>Everything can be undone.</p><ul class="feed">${d.history.slice(0, 30).map((h, i) => `<li><time>${when(h.at)}</time><span>${E(who(h.by))} ${did(h)}</span>${mayWork && i ? `<button class="small" data-do="restore" data-rev="${+h.rev}">Back to this</button>` : '<span></span>'}</li>`).join('')}</ul>`
         if (d.way) {
             $('way').hidden = false
             $('way').innerHTML = `<h3>How it is made</h3><p><a href="./#way=${E(d.way.id)}">${E(d.way.name)}</a>, ${many(d.way.steps?.length ?? 0, 'step')}${d.way.learned?.length ? `, ${many(d.way.learned.length, 'lesson')}` : ''}</p>`
+        }
+        if (d.tools?.length) {
+            $('tools').hidden = false
+            $('tools').innerHTML = `<h3>Tools that may help</h3><p>${d.tools.map(t => `<a href="./#way=${E(t.id)}">${E(t.name)}</a>`).join(', ')}</p>`
         }
     }).catch(() => {})
     // what the public catalog knows of its model
@@ -147,6 +151,7 @@ ${waits(n)}
 ${n.keep?.length ? `<div><h3>Must not change</h3>${shown(n.keep)}</div>` : ''}
 ${n.family ? `<div><h3>In the shared list</h3><p><a href="https://files.threepipe.org/p/asset-inventory/board.html#id=${encodeURIComponent(n.family)}" target="_blank" rel="noopener">What other projects have of it</a></p></div>` : ''}
 <div id="way" hidden></div>
+<div id="tools" hidden></div>
 ${leadOf(n) ? `<div><h3>Responsible</h3><p>${E(leadOf(n))}</p></div>` : ''}
 ${n.proposed ? '<div><h3>Where it comes from</h3><p>An agent’s idea. Nobody asked for it, and it is not made.</p></div>' : ''}
 ${['play', 'page', 'code'].filter(k => U(n[k])).map(k => `<div><h3>${{play: 'Open it', page: 'Its own page', code: 'Code'}[k]}</h3><p><a href="${U(n[k])}" target="_blank" rel="noopener">${E(new URL(n[k]).host)}</a></p></div>`).join('')}

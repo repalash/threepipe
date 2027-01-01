@@ -32,7 +32,8 @@ your person's files or to send anything anywhere.
 ## "Improve this node"
 
 1. **Read it.** `node graph.mjs peaks show bark`. It also prints its **workflow** (`way`): how this kind of node is made, step by step, and what
-   others learned. Follow it. Open its goal picture and cut out the part it names. Open the references,
+   others learned. Follow it. `tools_that_may_help` are tools for this kind of node, with what each is good for and not. Use what suits, or
+   none, or something better. Open its goal picture and cut out the part it names. Open the references,
    the picture of how it is now, and the notes that people left for you.
 2. **Claim it.** `node graph.mjs peaks claim bark --by "Codex, Peaks" --where <PR>`. Somebody has it: take another.
 3. **Look first, then make.** Put goal and now side by side, large. Write down the differences, largest first. Work on the
@@ -50,9 +51,9 @@ your person's files or to send anything anywhere.
 node graph.mjs peaks version bark --by "Codex, Peaks" --picture bark.jpg --says "Strips of bark, modelled, 0.5 mm thick" --missing "no moss in the cracks; repeats after 3 m" --where <PR>
 ```
 
-   `--worse`: tried, not used. Then `release` it.
+   `--with reference-fit,catalog`: the tools you used, by their ID, so that one sees which lead to versions that stay. `--worse`: tried, not used. Then `release` it.
 9. **Write down what you learned**, when it would have saved you an hour and you have seen that it is true:
-   `node graph.mjs peaks learned bark --says "..." --by <you>`. It goes to the workflow, for all projects.
+   `node graph.mjs peaks learned bark --says "..." --by <you>`. It goes to the workflow, for all projects. About a tool: `--tool <its ID>`.
 10. **Go on** with the next difference, until nothing is left in `missing` or you know that it cannot get nearer. Then say so, and
    why. Passing tests, a good frame rate and your own feeling do not mean that it looks like its goal.
 
@@ -115,6 +116,8 @@ project. Changing the steps is for the people of `workflows`.
 - A step is wrong, or a lesson has become one: `node graph.mjs workflows edit model-from-picture patch.json --by <you>` with all of its
   `steps`. The old ones are kept. Then `node graph.mjs workflows forget model-from-picture <number>` for the lesson.
 - **Keep it short:** at most ten steps and ten lessons. Join two that say the same. No lesson about one thing only.
+- **A tool is a node too** (`kind: "tool"`), in the same project: `name`, `says` (what it is good for), `not` (what it does not help with), `url`, `for` (kinds of
+  nodes). It is described there and nowhere else: a step of a workflow says what has to be true, not which tool to take.
 - A node that is made in another way names it: `edit` with `{"way": "<id>"}`. A new kind of work: a new workflow.
 
 ## A goal picture
@@ -128,17 +131,37 @@ project. Changing the steps is for the people of `workflows`.
 
 ## A new project
 
-1. You need a name and one sentence. `node graph.mjs <id> new --type game --name "<Name>" --says "<sentence>" --by <you>`.
-   `--private`: only its people can see it.
-   A game gets eight branches (idea, look, world, hero, play, screens, sound, running), an app (`--type app`) six (idea, look, screens,
-   actions: what it does, things: what is in it, running).
-2. Three or four goal pictures of moments in it (above). The person chooses one. It sets the style.
+Five questions are enough to begin, and only the first one needs an answer:
+
+| | Ask | It goes to |
+|---|---|---|
+| 1 | **What is it?** One or two sentences | `--says` |
+| 2 | **What should it look and feel like?** Pictures, links, other games or apps, or words. *What is good about each?* | `--look`, and each picture as a `reference` of `look` |
+| 3 | **What does one do in the first minute?** An app: what does one come with, and what does one leave with? | `--minute` |
+| 4 | **Who is it for, and where do they use it?** On what device, alone or together, for how long? | `--for` |
+| 5 | **What must be in it, and what must never be?** Is there something already? | `--limits` |
+
+- **Ask them together, once.** Leave out what the person has said already. For each, offer three or four answers that fit this idea, and
+  their own words, and "you decide". The name can wait: take a working name. The address, made of the ID, stays.
+- **Only their words are their answers.** "You decide": leave the option out, choose, and write it down as yours
+  (`decide look --says "..." --who agent`). An open question stays on its branch until then.
+
+Then:
+
+1. `node graph.mjs <id> new --type game --name "<Name>" --says "<sentence>" --look "..." --minute "..." --for "..." --limits "..." --by <you>`.
+   `--private`: only its people can see it. A game gets eight branches (idea, look, world, hero, play, screens, sound, running), an app
+   (`--type app`) six (idea, look, screens, actions: what it does, things: what is in it, running). The project is there already, made on
+   the page: read its answers and open questions, and go on.
+2. **The style is chosen from pictures, not from words.** Draw one moment of it in three styles. The person picks one: it is the goal of
+   `look`, and every other picture is made in its style.
 3. Write down **everything one sees** in it, and what that is made of: scenes, things, parts, surfaces, light, buttons. Then what one
    does, hears, and what has to work. 100 to 250 nodes, each with a goal cut out of a picture where there is one. Put them in a file
    and send them at once: `node graph.mjs <id> fill nodes.json --by <you>`. Look at Peaks for how large a node is.
 4. What two scenes share is one node. What another project has already (`family`) is a start: say where in `says`.
-5. Make it playable with the simplest shapes, and let the person play. Only then one scene, part by part.
-6. Ask the person only what they alone can say, in `ask`, and go on with what does not depend on it.
+5. **Show the person your three biggest guesses**, the ones that change most if they are wrong. All of them stand under *Decisions*,
+   *Filled in by an agent*.
+6. Make it playable with the simplest shapes, and let the person play. Only then one scene, part by part.
+7. Ask the person only what they alone can say, in `ask`, and go on with what does not depend on it.
 
 ## A project that exists already
 
