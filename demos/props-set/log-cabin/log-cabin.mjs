@@ -17,13 +17,17 @@ import {MM} from '../lib.mjs'
 import {rng, range, add, sub, mul, norm, ringsMesh, tube, importMesh, merge, boxMesh, loft, stone, xform, bounds, inspected, touchAllOverlaps} from '../dwellings/mesh.mjs'
 import {makeLog, logMesh, fitCheck} from '../dwellings/logs.mjs'
 import {restsOn, probe, finishProbes} from '../castle/kit.mjs'
+import {buildTwoStorey} from '../dwellings/hewn-house.mjs'
+import {buildLodge} from '../dwellings/lodge.mjs'
 
 const FT = 0.3048, IN = 0.0254
 export const meta = {id: 'log-cabin', label: 'Log cabin (round logs, saddle notches)', originPart: 'floor', colors: {'wood-raw': '#7a6650', shingle: '#6d6457'}, // origin: the inside's centre (the porch runs on in front)
-    variants: {...(process.env.DW_FAULT ? {fault: {params: {fault: process.env.DW_FAULT}}} : {})},
+    variants: {'two-storey': {params: {type: 'two-storey', notch: 'half-dovetail'}}, 'hunting-lodge': {params: {type: 'lodge', notch: 'saddle'}}, ...(process.env.DW_FAULT ? {fault: {params: {fault: process.env.DW_FAULT}}, 'fault-two-storey': {params: {type: 'two-storey', fault: process.env.DW_FAULT}}, 'fault-lodge': {params: {type: 'lodge', fault: process.env.DW_FAULT}}} : {})},
     poses: [{label: 'door open', params: {door: 95}}]}
 
 export function build(b) {
+    if (b.params.type === 'two-storey') return buildTwoStorey(b) // (dwellings/hewn-house.mjs: hewn logs, half-dovetails)
+    if (b.params.type === 'lodge') return buildLodge(b) // (dwellings/lodge.mjs: the Rustic lodge, an eave-side porch)
     const lod = b.lod, P = b.params, r = rng(P.seed ?? 21)
     const W = 14 * FT, LZ = 16 * FT // inside 4.267 x 4.877 m
     const RM = 0.145, H = 2 * RM + 0.05 // mid radius (Ø 0.29: 10 to 12 in at the top, bigger at the butt); a course: a log and a 50 mm band

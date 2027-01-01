@@ -783,8 +783,72 @@ Phase 4 (2027-01-01, second agent; GPU review of all 21 rows, 148 shots: `scratc
   hung 4 mm off the cover and does not read in the render (open: a pose with it turned aside, or a visible hem).
 - Still open from the review: the bough thatch reads regular (scales); the lean-to sees through between courses from a
   low front view.
-- Not done: log-cabin `two-storey` and `hunting-lodge`, igloo `winter`, the photo comparisons (solved cameras, IoU),
-  the round hut's splash band, the tipi liner, the lean-to `trees` param.
+- Not done in phase 4: log-cabin `two-storey` and `hunting-lodge`, igloo `winter`, the photo comparisons, the round
+  hut's splash band, the tipi liner, the lean-to `trees` param (phase 5 below).
+
+Phase 5 (2027-01-01, third agent). Gate 2 **ALL PASS** for every row below, poses included; planted faults fail their
+checks (`DW_FAULT=log-lifted` on new variants `fault-two-storey`, `fault-lodge`; `block-lifted` on `fault-winter`;
+`beam-lifted` on the lean-to). The default cabin and igloo build byte-identical commands after the refactors (diffed).
+GPU review on the host (ANGLE Metal): `scratchpad/dw/render/p5-*.json`.
+
+| Asset (variant) | LOD 0 | LOD 1 | LOD 2 |
+| --- | --- | --- | --- |
+| log-cabin `two-storey` | 56698 | 16400 | 6896 |
+| log-cabin `hunting-lodge` | 87552 | 33278 | 16326 |
+| igloo `winter` | 40470 | 8084 | 2720 |
+| lean-to (`reflector`; `tarp` unchanged) | 10844 (11844) | 5240 (5816) | 1040 (1376) |
+| tipi (`hide`, `four-pole`) | 12596 (17310, 12606) | 6010 (8314, 6018) | 1884 |
+
+- log-cabin `two-storey` (`dwellings/hewn-house.mjs`): 20 x 18 ft inside (measured 6096 x 5486 ±30); twelve courses of
+  hewn logs 0.15 m thick, heights seeded 0.28 to 0.36 (sills 0.36), wane on their edges (3 points at LOD 0, a chamfer at
+  1, the corner at 2); half-dovetail corners: at each corner the ends stack alternately half a course high (0.191 m),
+  each end's top sloping 1 in 4 (chosen) down towards its end, the end above notched onto that plane (level along its
+  own length), arrises eased 20 mm so the joints show as a V; ends cut flush within 4 mm (checked ±5 mm, no crowns);
+  daub between the logs of a wall, sloped, set back 15 to 30 mm; loft joists 3 x 8 in housed in the eighth course
+  (the ground floor 2.4 m clear); plates 8 x 12 in on the top gable logs' 12 in cantilevers, top at 5.20 m (landmark
+  ±5 mm); rafters 3 x 6 in at 40.00° with a bird's mouth on the plate, tails 0.25 m, fly rafters at 0.15 m verges; laths
+  under riven shingles (24 in, 7½ in to the weather, butts 10 to 16 mm, widths 0.08 to 0.25 m, each course lifted over
+  the one below), two ridge boards cut plumb; gable studs and clapboards (wedge section, 0.125 m to the weather; one
+  panel at LOD 2); a stone chimney (courses of boxed stones round a mortar core, stepped shoulders, a flue; one solid at
+  LOD 1 and 2) 0.9 m over the ridge, free of the verge by 0.03 m; door 3 ft x 6 ft 6 in under the front eaves, six
+  four-light windows. The Trail of Tears guide's stone chinking under the daub is not modelled (hidden); no fireplace
+  opening or stair inside.
+- log-cabin `hunting-lodge` (`dwellings/lodge.mjs`): 28 x 20 ft inside (chosen); round logs Ø 0.375 (seeded), saddle
+  notches scribed (fit ≤ 2 mm at LOD 0), butts and tops alternating course to course (USDA 579; without it the 10.8 m
+  logs' taper closed the 50 mm band); crowns sawn square, 0.90 m at the foot to 0.35 m at the top past the wall (checked:
+  each shorter than the one under it); nine courses over the sills, loft joists Ø 0.24 through the eave walls at the
+  seventh gable course (ends projecting 0.70 m in front), three knee-wall courses; log gables, purlins Ø 0.26 at 35.00°,
+  a 0.6 m rake, shakes in rows between the purlins; the porch 2.40 m deep (axis + radius, ±10 mm) on a shed roof at 18°
+  (chosen): ledger on the joists' ends, nine pole rafters scribed onto the ledger and the beam, four nailers, shakes; the
+  beam on four round log columns Ø 0.28 standing on a plank deck at the door's floor (sleepers on stones) between the
+  gables' crowns; stone chimney as the two-storey's. The lodge's spec budget (35k) was low: 87.6k at LOD 0 (the logs run
+  10.8 m with notch rings at every crossing); the ratio marks hold (0.38, 0.19).
+- igloo `winter`: the builder is refactored into `domeBlocks` / `domeChecks` (the default's commands unchanged). Main dome
+  R 2.0, H 3.05 (measured 3996 x 3050, catenary within 3.8 mm over 720 outline points), a 72-step lattice with each
+  block's step count fitted to its own mid-height (lengths 0.9 to 1.2 m), 12 blocks in the first ring; the outer dome
+  R 1.125, H 1.83 (Boas "about six feet"), 56 steps, 7 in the first ring, a 0.30 m key, its catenary within 3.8 mm; the
+  passage a barrel of blocks in 7 courses (1.0 m long, broken half a block), its outer section a semi-ellipse 1.85 m wide
+  (fig. 491) and 1.60 m high (chosen: under the outer dome, fig. 492 c), its ends cut by each dome's solid (true face grown
+  1 mm past its own chords), so it meets the domes with a gap of at most a chord and a groove; doors: 0.70 x 0.91 m into
+  the main room (probed ±5 mm), 0.60 x 1.20 m passage to outer dome (chosen), 0.60 x 0.76 m outer door with the sliding
+  block; main floor 0.23 m (landmark), the bank 0.76 m over it (landmark), the trench 1.52 x 1.83 m (probes 5 mm
+  inside clear, 5 mm over blocked); window 0.45 x 0.50 m (chosen) over the passage with an 80 mm ice slab mid-wall; head
+  joints that a doorway cuts away are reported, not checked (4 of the 57 + 21 blocks). LOD 1 and 2 are smooth shells (the
+  15 mm joints are 0.6 px at 28 m), the bank dropped at LOD 2. Deviation: fig. 491 draws the passage's plan as an
+  ellipse; it is built as a straight barrel (a long dome would stand too low at the main door). Store vaults not built.
+- lean-to look fixes: the boughs are seeded (width 0.92 to 1.15 of 0.75 m, place, butt set, thickness 0.78 to 1.22 of
+  45 mm, widest point) and soft: each bough's underside is draped on the highest thing under its grid point's
+  neighbourhood (the saplings, the courses below, the boughs it laps), 4 mm clear, so no air lies between the courses;
+  stems and sides thin. The overlap check now measures the lower edges down the slope on the courses' vertices (a draped
+  course moves out along the roof's normal, not along z). GPU: from the low front no sky shows through but a few specks
+  of under 1 cm; from outside the thatch still reads as smooth domed mats (open: needle tufts or a texture).
+- tipi door: the door cover is now sewn on a willow hoop (Ø 12 mm, chosen) round its rim, which moves with it; the oval
+  reads on the GPU. LOD 0 and 1 only.
+- Photo comparisons (solved cameras, IoU, feature lines): **not done** in phase 5 (out of time). Downloaded and kept:
+  the NPS Palmer-Epard cabin photo (a hewn-log cabin with a framed gable: it matches `two-storey`'s construction, not the
+  default's round logs), Boas figs. 491 to 493, and HES Case Study 22's photos (Downie's Cottage under corrugated iron):
+  `scratchpad/dw/photos/`. The solver used by the town set (`scratchpad/town/photos/solve.py`) fits these.
+- Not done: photo comparisons; the round hut's splash band, the tipi liner, the lean-to `trees` param; catalog previews.
 
 Shared: `dwellings/mesh.mjs` (computed meshes: tube with rotation-minimising frames, sheet, gridSolid, stone, lashLoop,
 touchAllOverlaps: every pair of computed parts whose boxes overlap is checked by real intersection, none allowed by
@@ -798,7 +862,7 @@ Deviations from the spec, and why:
   spec's 2.0 m tarp edge equals the 2 m support spacing and leaves no rope for the drip sticks. Reflector stakes stand
   1.2 m (1.5 m, 0.3 driven). Param `trees` not done.
 - igloo: blocks on a 48-step lattice with even spans so LOD 1 keeps the same blocks; joints cut 15 x 10 mm; the bed
-  joints are cones through the floor's centre (flat facets, shared exactly). Variant `winter` **not done**.
+  joints are cones through the floor's centre (flat facets, shared exactly). Variant `winter`: phase 5.
 - tipi: the frame poles are the rulings of one hyperboloid (waist 0.18 m), so the bundle never clashes; the tie 0.15 m
   behind the centre (back steeper). Poles steeper than the cover's slant are cut to the 6.69 m tip height (spec: tips
   ≤ 6.70 m) rather than all 25 ft. Liner (param) and the lash rope's run down to the stake not done. No lap strip at the
@@ -817,7 +881,7 @@ Deviations from the spec, and why:
   spec's sentence is reversed). Gable courses are 0.37 m (chosen so the fourth gable purlin is the ridge on the 1/3
   pitch); purlins 0.67 to 0.73 m apart along the slope, shakes 32 to 35 in. Shakes have 3 mm side gaps (no side lap);
   at LOD 1 and 2 each shake row is one strip. End-log crowns under the eaves are sawn short where they would meet the
-  shakes. Seasoning checks (cracks) not done. Variants `two-storey` and `hunting-lodge` **not done**.
+  shakes. Seasoning checks (cracks) not done. Variants `two-storey` and `hunting-lodge`: phase 5.
 - stone-cottage / ruined-house: the removed wall volume is counted on a 5 cm grid over the cutters (not measured by
   booleans); rubble stones are counted at one resolution and at LOD 1 and 2 are volume-matched blocks. The rear break,
   lost corner and window Vs are fixed in place (seeded span and height). No fireplace inside the gables.

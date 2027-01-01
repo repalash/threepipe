@@ -15,7 +15,7 @@ export function makeLog(o) {
     const L = o.s1 - o.s0, sm = (o.s0 + o.s1) / 2
     const bowL = o.straight ? 0 : range(r, -0.012, 0.012), bowV = o.straight ? 0 : range(r, -0.006, 0.006)
     const oval = o.straight ? 0 : range(r, -0.04, 0.04), taper = o.taper ?? (o.straight ? 0 : 0.005) // radius per metre (10 mm a metre on the diameter); purlins even
-    const dirTaper = r() < 0.5 ? 1 : -1 // which end is the butt
+    const dirTaper = o.butt ?? (r() < 0.5 ? 1 : -1) // which end is the butt (o.butt: set by the builder, as a course alternates them)
     const wedge = {phi: range(r, 0, Math.PI), k0: range(r, 0.5, 0.9), k1: range(r, 0.5, 0.9)}
     const log = {...o, L, sm, rnd: r,
         centre(s) { const t = (s - sm) / (L / 2); return [this.y + bowV * (1 - t * t), this.w + bowL * (1 - t * t)] }, // [y, lateral]
@@ -47,6 +47,7 @@ export function logMesh(log, {sides = 16, step = 0.3, notchRings = 8, wedgeLen =
         for (let k = 0; k <= notchRings; k++) ss.add(+(at - rl + 2 * rl * k / notchRings).toFixed(5))
         void wc; void wcc
     }
+    for (const s of log.stations ?? []) ss.add(+s.toFixed(5)) // (extra stations a builder asks for: where a hewn face ends)
     ss.add(log.s0); ss.add(log.s1) // (the ends exactly: the stations above are rounded)
     const S = [...ss].filter(s => s >= log.s0 && s <= log.s1).sort((p, q) => p - q)
     // keep rings apart by more than the import's weld (0.1 mm)

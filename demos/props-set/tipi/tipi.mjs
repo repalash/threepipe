@@ -15,7 +15,7 @@
  * cuts it, its touch check must fail).
  */
 import {MM} from '../lib.mjs'
-import {rng, range, add, sub, mul, dot, cross, norm, len, lerp, tube, sheet, lashLoop, importMesh, merge, bounds, inspected, xform, cellPt} from '../dwellings/mesh.mjs'
+import {rng, range, add, sub, mul, dot, cross, norm, len, lerp, tube, sheet, lashLoop, importMesh, merge, bounds, inspected, xform, cellPt, frames, outward} from '../dwellings/mesh.mjs'
 import {restsOn, probe, finishProbes} from '../castle/kit.mjs'
 
 const FT = 0.3048, IN = 0.0254
@@ -218,6 +218,20 @@ export function build(b) {
             m.V = m.V.map(([x, y, z]) => [x, cy + (y - cy) * Math.cos(a) - (z - cz) * Math.sin(a), cz + (y - cy) * Math.sin(a) + (z - cz) * Math.cos(a)])
         }
         part('door-cover', hideV ? 'hide' : 'fabric-b', m, {smooth: 30})
+        // the door cover's frame: a willow hoop (Ø 12 mm, chosen) sewn round its rim on the outside, so the cover hangs
+        // taut over the door and its outline shows (the Laubins' door covers: canvas stretched on a hoop or on sticks)
+        if (lod < 2) {
+            const rh = 0.006, rim = []
+            for (let i = 0; i < nu; i++) rim.push([i / nu, 0]); for (let j = 0; j < nv; j++) rim.push([1, j / nv]); for (let i = nu; i > 0; i--) rim.push([i / nu, 1]); for (let j = nv; j > 0; j--) rim.push([0, j / nv])
+            // each rim point 8 mm in from the canvas's edge (in the oval's own grid) and out on the canvas by the hoop's radius
+            const k = 1 - 0.008 / Math.min(ax, ay)
+            let path = rim.map(([u, v]) => at2(0.5 + (u - 0.5) * k, 0.5 + (v - 0.5) * k, gapD + T * 1.2 + rh + 0.002))
+            if (P.door) { const a = P.door * Math.PI / 180, [cy, cz] = [dPin[1], dPin[2]]; path = path.map(([x, y, z]) => [x, cy + (y - cy) * Math.cos(a) - (z - cz) * Math.sin(a), cz + (y - cy) * Math.sin(a) + (z - cz) * Math.cos(a)]) }
+            const n = path.length, sides = [8, 6][lod], fr = frames([...path, path[0], path[1]], [0, 1, 0]).slice(0, n)
+            const V = fr.flatMap(f => Array.from({length: sides}, (_, j) => { const a = 2 * Math.PI * j / sides; return add(f.p, add(mul(f.u, rh * Math.cos(a)), mul(f.v, rh * Math.sin(a)))) })), F = []
+            for (let i = 0; i < n; i++) for (let j = 0; j < sides; j++) { const i1 = (i + 1) % n; F.push([i * sides + j, i * sides + (j + 1) % sides, i1 * sides + (j + 1) % sides, i1 * sides + j]) }
+            part('door-hoop', 'wood-raw', outward({V, F}), {smooth: 40})
+        }
     }
     // the smoke flaps: each a sheet 0.55 m wide beside the smoke hole, from its foot to 0.3 m over the cover's top, turned
     // out 20° (param flaps) about its inner edge; the flap pole's tip in the pocket at its upper outer corner
@@ -333,8 +347,9 @@ export function build(b) {
     if (hideV && lod < 2) { b.touches('seams', 'pole-*', 'outside the cover'); b.touches('seams', 'pin-*', 'clear of the pins'); b.touches('seams', 'flap-*', 'clear of the flaps'); b.touches('seams', 'door-cover', 'clear'); b.touches('seams', 'loop-*', 'clear'); b.touches('seams', 'peg-*', 'clear') }
     for (const s of ['l', 'r']) { b.touches(`flap-${s}`, 'cover', 'beside the smoke hole, turned out'); b.touches(`flap-pole-${s}`, 'cover', 'outside the canvas'); b.touches(`flap-pole-${s}`, 'pole-*', 'clear of the frame'); b.touches(`flap-${s}`, 'pole-*', 'clear of the frame') }
     b.moves('door-cover', sh(dPin), 'x', P.door ? [] : [-30, -60, -80])
+    if (lod < 2) { b.attach('door-hoop', 'door-cover'); b.touches('door-hoop', 'door-cover', 'sewn on its rim'); b.touches('door-hoop', 'cover', 'outside the cover'); b.touches('door-hoop', 'pin-*', 'clear of the pins'); b.touches('door-hoop', 'pole-*', 'outside the cover') }
     void dpn
     finishProbes(b)
-    b.budget((hideV ? [17000, 8000, 2000] : [14000, 6000, 2000])[lod]) // spec 3: 12k, 5k, 1.5k estimated; as built (spec 5)
+    b.budget((hideV ? [17600, 8600, 2000] : [14000, 6400, 2000])[lod]) // spec 3: 12k, 5k, 1.5k estimated; as built (spec 5)
     return b
 }

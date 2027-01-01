@@ -10,7 +10,7 @@
  * Param `fault` plants a fault to prove a check: 'beam-lifted' (a beam 10 mm off the ridge).
  */
 import {MM} from '../lib.mjs'
-import {rng, range, add, sub, mul, dot, cross, norm, frames, tube, sheet, stone, lashLoop, ellipsePts, merge, bounds, importMesh, boxMesh, xform, gridSolid} from '../dwellings/mesh.mjs'
+import {rng, range, add, sub, mul, dot, cross, norm, frames, tube, sheet, stone, lashLoop, ellipsePts, merge, bounds, importMesh, boxMesh, xform, gridSolid, inspected} from '../dwellings/mesh.mjs'
 import {restsOn} from '../castle/kit.mjs'
 
 const RIDGE_Y = 1.2, SPAN = 2.0, RIDGE_L = 2.4, R_R = 0.0125 // FM 21-76: poles 2.5 cm, 2 m apart, the ridge waist to chest high (1.2 chosen)
@@ -94,46 +94,61 @@ export function build(b) {
             const p0 = add(add(c, mul(n, lift)), [-COVER - 0.1, 0, 0]), p1 = add(p0, [2 * COVER + 0.2, 0, 0])
             saps.push(part(`sapling-${k}`, 'bark', tube([p0, p1], SAP_R, sides, {up: n, phase: -Math.PI / 2})))
         }
-        // the bough thatch: courses from the bottom up, each over half the one below and staggered half a bough. Each
-        // bough is a fan of foliage, butt up and tips down (as they are shingled, to shed rain): narrow at the butt,
-        // widest two thirds down, its lower edge in needle tips and its sides ragged, its top domed (45 mm at the
-        // middle, thinning to its edges) over a flat bed. In a course the boughs lap their neighbours at the sides: every
-        // other one lies over the two beside it (lifted by their depth), so the course is two boughs deep. Each course's
-        // bed is tilted, 2D higher at its lower edge than its upper edge (D the course's depth, as shingles lie), so its
-        // lower half lies on the upper half of the course below and its upper edge on the saplings.
+        // the bough thatch: courses from the bottom up, each over half the one below and staggered. Each bough is a fan of
+        // foliage, butt up and tips down (as they are shingled, to shed rain): narrow at the butt, widest two thirds down,
+        // its lower edge in needle tips and its sides ragged, its top domed (35 to 55 mm at the middle, thinning to its
+        // edges). Boughs are cut as they come: each one's width, length, set and thickness seeded, so the thatch is not
+        // a pattern of scales. In a course every other bough lies over the two beside it, so the course is two boughs deep.
+        // Boughs are soft: each one lies on what is under it (the saplings, the course below, the boughs it laps), its
+        // underside draped on their tops point by point (3 mm clear), so no air lies between the courses.
         const base = add([0, RIDGE_Y, 0], mul(n, off))
         const sLow0 = BEAM_L - TOP - 0.1, nC = Math.ceil((sLow0 - MAT.l + 0.1) / COURSE) + 1
         const top = Math.max(...SAPS.map(s => rAt(s))) + 2 * SAP_R // one plane for the bed of the boughs (the thickest sapling top)
-        const [nu, nv] = [[6, 6], [4, 2], [3, 2]][lod] // (nv even: the course above's edge falls on a grid line, v = 0.5)
-        const D = 2 * MAT.t + 0.002 // a course's depth (LOD 2: one strip a course, as deep)
+        const [nu, nv] = [[6, 6], [4, 4], [3, 2]][lod] // (LOD 1: rows 0.15 m, so the boughs drape as at LOD 0)
+        const D = 0.065 // LOD 2: one strip a course, 65 mm deep (on the one below: its top as high as the draped boughs')
+        const laid = [] // every bough laid so far: {xa, xb, sHi, sLo, wv, L: underside lifts [i][j], H: top lifts [i][j]}
+        // a laid bough's top (its lift over the bed plane) at (x, s), or -Infinity off it
+        const topOf = (q, x, s) => {
+            const v = (s - q.sHi) / (q.sLo - q.sHi)
+            if (v < 0 || v > 1) return -Infinity
+            const hw = (q.xb - q.xa) / 2 * q.wv(v), xm = (q.xa + q.xb) / 2
+            if (Math.abs(x - xm) > hw) return -Infinity
+            const fu = Math.min(nu - 1e-9, Math.max(0, ((x - xm) / hw + 1) / 2 * nu)), fv = Math.min(nv - 1e-9, v * nv), i = Math.floor(fu), j = Math.floor(fv), a = fu - i, c2 = fv - j
+            return q.H[i][j] * (1 - a) * (1 - c2) + q.H[i + 1][j] * a * (1 - c2) + q.H[i][j + 1] * (1 - a) * c2 + q.H[i + 1][j + 1] * a * c2
+        }
         for (let c = 0; c < nC; c++) {
-            const sLo = sLow0 - c * COURSE, sHi = sLo - MAT.l, stagger = c % 2 ? MAT.w / 2 : 0
-            const boughs = []
-            const pieces = lod === 2 ? [{xa: -COVER, xb: COVER, lift: 0, flat: true}] : (() => {
-                const out = []
-                for (let k = 0, xc = -COVER - stagger + MAT.w / 2; xc - MAT.wb / 2 < COVER - 0.1; xc += MAT.w, k++) {
-                    const xa = Math.max(xc - MAT.wb / 2, -COVER + 0.003), xb = Math.min(xc + MAT.wb / 2, COVER - 0.003)
-                    if (xb - xa > 0.15) out.push({xa, xb, lift: (k + c) % 2 ? MAT.t + 0.001 : 0})
-                }
-                return out
-            })()
-            for (const pc of pieces) {
-                const teeth = Array.from({length: nu + nv + 2}, () => range(r, 0, 1))
-                const mid = Math.floor(nu / 2) | 1 // the longest tip, the same in every bough (the course's lower edge)
-                const pt = (u, v, h) => {
-                    // u across, v down the slope (0 at the butt, 1 at the tips); the lower edge in needle tips
-                    const iu = Math.round(u * nu), jv = Math.round(v * nv)
-                    const tip = pc.flat ? 0 : v > 0.999 && iu % 2 === 1 ? -(iu === mid ? 0.06 : 0.03 + 0.025 * teeth[iu]) : 0
-                    const wv = pc.flat ? 1 : 0.55 + 0.45 * Math.min(1, v / 0.65) ** 0.6 // narrow at the butt
-                    const side = pc.flat || (iu > 0 && iu < nu) ? 0 : (jv % 2 ? 0.03 : 0.008) * (0.5 + teeth[nu + 1 + jv]) // ragged sides, inward only
-                    const xm = (pc.xa + pc.xb) / 2, hw = (pc.xb - pc.xa) / 2 * wv - side
-                    const s = sHi + (sLo - sHi) * v + tip
-                    const ride = 2 * D * Math.min(1, v) // the course's bed tilt
-                    return add(add(base, mul(d, s)), add([xm + (2 * u - 1) * hw - base[0], 0, 0], mul(n, top + ride + pc.lift + 0.0005 + h)))
-                }
-                const th = (u, v) => pc.flat ? D : MAT.t * (0.3 + 0.7 * Math.sin(Math.PI * u)) * (v > 0.8 ? 1 - 0.55 * (v - 0.8) / 0.2 : 1)
-                // the top face domed; the under face flat on the course's bed
-                boughs.push(sheet((u, v) => pt(u, v, th(u, v)), nu, nv, D, {inner: (u, v) => pt(u, v, 0)}))
+            const sLo = sLow0 - c * COURSE, boughs = []
+            // the boughs of this course: widths and places seeded; every other one laps over its neighbours (laid after them)
+            const pieces = lod === 2 ? [{xa: -COVER, xb: COVER, over: false, sHi: sLo - MAT.l, thick: D, widest: 1e-9, anchor: true, strip: true}] : [] // (LOD 2: one strip a course, draped as the boughs)
+            for (let k = 0, x = -COVER - (c % 2 ? range(r, 0.25, 0.45) : range(r, 0, 0.15)); lod < 2 && x < COVER - 0.1; k++) {
+                const w = MAT.wb * range(r, 0.92, 1.15), xc = x + MAT.w * range(r, 0.45, 0.55) // (seeded, but always lapping: no holes)
+                x += MAT.w * range(r, 0.9, 1.05)
+                const xa = Math.max(xc - w / 2, -COVER + 0.003), xb = Math.min(xc + w / 2, COVER - 0.003)
+                if (xb - xa < 0.15) continue
+                pieces.push({xa, xb, over: k % 2 === 1, sHi: sLo - MAT.l + range(r, 0, 0.08), thick: MAT.t * range(r, 0.78, 1.22), widest: range(r, 0.55, 0.75), anchor: false})
+            }
+            if (lod < 2) pieces[Math.floor(pieces.length / 2)].anchor = true // one bough's middle tip on the course's line (its lower edge, checked)
+            for (const pc of [...pieces.filter(q => !q.over), ...pieces.filter(q => q.over)]) {
+                const teeth = Array.from({length: 14}, () => range(r, 0, 1)), mid = Math.floor(nu / 2) | 1 // (as many draws at every level: the same boughs)
+                pc.sLo = sLo
+                pc.wv = v => 0.55 + 0.45 * Math.min(1, v / pc.widest) ** 0.6 // narrow at the butt
+                const tipOf = iu => pc.strip || (iu === mid && pc.anchor) ? 0 : iu % 2 === 1 ? -(0.02 + 0.04 * teeth[iu]) : -0.02 * teeth[iu] // needle tips: ragged, never past the line
+                const sideOf = (iu, jv) => pc.strip || (iu > 0 && iu < nu) ? 0 : (jv % 2 ? 0.03 : 0.008) * (0.5 + teeth[nu + 1 + jv]) // ragged sides, inward only
+                const xsAt = (i, j) => { const u = i / nu, v = j / nv, xm = (pc.xa + pc.xb) / 2, hw = (pc.xb - pc.xa) / 2 * pc.wv(v) - sideOf(i, j); return [xm + (2 * u - 1) * hw, pc.sHi + (sLo - pc.sHi) * v + (j === nv ? tipOf(i) : 0)] }
+                const th = (u, v) => pc.strip ? pc.thick * Math.max(0.09, Math.min(1, v / 0.25)) : pc.thick * (0.1 + 0.9 * Math.sin(Math.PI * u)) * Math.max(0.09, Math.min(1, v / 0.25)) * (v > 0.8 ? 1 - 0.55 * (v - 0.8) / 0.2 : 1) // (thin at the stem end and the sides: no steps to hang on)
+                // the underside: on the highest thing under each grid point's neighbouring cells (so the faces between clear it too)
+                const under = laid.filter(q => q.c >= c - 2 && q.sLo > pc.sHi - 0.05 && q.sHi < sLo + 0.05 && q.xb > pc.xa - 0.2 && q.xa < pc.xb + 0.2)
+                const cw = (pc.xb - pc.xa) / nu, cs = (sLo - pc.sHi) / nv
+                const L = [], Hh = []
+                for (let i = 0; i <= nu; i++) { L.push([]); Hh.push([]); for (let j = 0; j <= nv; j++) {
+                    const [x, s] = xsAt(i, j)
+                    let hi = 0
+                    for (const dx of [-0.5, -0.25, 0, 0.25, 0.5]) for (const ds of [-0.5, -0.25, 0, 0.25, 0.5]) for (const q of under) hi = Math.max(hi, topOf(q, x + dx * cw, s + ds * cs) + 0.004)
+                    L[i].push(hi); Hh[i].push(hi + th(i / nu, j / nv))
+                } }
+                const pt = (u, v, h) => { const i = Math.round(u * nu), j = Math.round(v * nv), [x, s] = xsAt(i, j); return add(add(base, mul(d, s)), add([x - base[0], 0, 0], mul(n, top + 0.0005 + L[i][j] + h))) }
+                boughs.push(sheet((u, v) => pt(u, v, th(u, v)), nu, nv, 0, {inner: (u, v) => pt(u, v, 0)}))
+                laid.push({...pc, c, L, H: Hh})
             }
             courses.push(part(`bough-${c}`, 'foliage', merge(boughs), {smooth: 35}))
         }
@@ -209,7 +224,7 @@ export function build(b) {
         const al = (a1 - a2) / L, be = Math.sqrt(1 - al * al), nn = [al * e[0] + be * ep[0], al * e[1] + be * ep[1]]
         const t1 = [c1[0] + a1 * nn[0], c1[1] + a1 * nn[1]], t2 = [c2[0] + a2 * nn[0], c2[1] + a2 * nn[1]]
         const ext = (p, q, k) => [p[0] + (p[0] - q[0]) / L * k, p[1] + (p[1] - q[1]) / L * k]
-        const [za, ya] = ext(t1, t2, 0.06), [zc, yc2] = ext(t2, t1, 0.10)
+        const [za, ya] = ext(t1, t2, 0.03), [zc, yc2] = ext(t2, t1, 0.10)
         for (const [k, x] of [-0.45, 0.15, 0.75].entries()) {
             part(`rack-${k}`, 'bark', tube([[x, ya, za], [x, yc2, zc]], RP, sides, {phase: -Math.PI / 2}))
             b.touches(`rack-${k}`, 'bough-*', 'under the top courses\' edge, clear'); b.touches(`rack-${k}`, 'ridge', 'laid on the ridge'); b.touches(`rack-${k}`, `log-0-${wall.n - 1}`, 'laid on the wall\'s top log')
@@ -256,17 +271,21 @@ export function build(b) {
             return {label: beams[k], got: (L / MM).toFixed(1), want: `${(BEAM_L / MM).toFixed(0)} ±10`, ok: Math.abs(L - BEAM_L) <= 10 * MM}
         }))
         for (let c = 0; c + 1 < courses.length; c++) b.touches(courses[c + 1], courses[c], 'shingled: the course above lies on the one below')
+        for (let c = 0; c + 2 < courses.length; c++) b.touches(courses[c + 2], courses[c], 'its tips over the butts two courses down, clear')
         for (const c of courses) for (const s of saps) b.touches(c, s, 'the mats lie on the saplings')
         for (const c of courses) b.touches(c, 'beam-*', 'the mats lie over the beams, clear')
         b.touches('sapling-*', 'bipod-*', 'the saplings end clear of the bipods')
         b.touches('bough-*', 'ridge', 'the top courses run over the ridge, clear')
         b.touches('bough-*', 'bipod-*', 'clear of the bipods')
         // each course's lower edge below the one above's, by half a mat (the courses overlap by half)
-        b.verify('bough courses overlap by half', [{op: 'measure', mode: 'bounds', object: courses}], res => {
-            const bs = res[0]?.data ?? [], out = []
+        // (measured down the slope, on the courses' own vertices: a course draped higher on the one below moves out along
+        // the roof's normal, not along the slope)
+        b.verify('bough courses overlap by half (lower edges along the slope)', [{op: 'measure', mode: 'bounds', object: courses}, ...courses.map(cn => ({op: 'inspect', object: cn, detail: true, limit: 1000000}))], res => {
+            const bs = res[0]?.data ?? [], items = inspected(res.slice(1)), out = []
+            const edge = k => Math.max(...items[k].V.map(v => dot(v, d)))
             for (let c = 0; c + 1 < bs.length; c++) {
-                const a = bs[c], u = bs[c + 1], half = MAT.l / 2 * Math.cos(th), step = u.min[2] - a.min[2]
-                out.push({label: `${courses[c + 1]} over ${courses[c]}`, got: `lower edge ${(step / MM).toFixed(1)} further up (z)`, want: `half a mat: ${(half / MM).toFixed(1)} ±5, and higher`, ok: Math.abs(step - half) <= 5 * MM && u.min[1] > a.min[1]})
+                const half = MAT.l / 2, step = edge(c) - edge(c + 1)
+                out.push({label: `${courses[c + 1]} over ${courses[c]}`, got: `lower edge ${(step / MM).toFixed(1)} further up the slope`, want: `half a mat: ${(half / MM).toFixed(1)} ±5, and higher`, ok: Math.abs(step - half) <= 5 * MM && bs[c + 1].min[1] > bs[c].min[1]})
             }
             return out
         })
@@ -289,7 +308,7 @@ export function build(b) {
         for (const [a, c] of restsOnLater.splice(0)) { restsOn(b, a, c); b.touches(a, c, 'stacked: the log above rests on the one below') }
         b.landmark('reflector stakes 1.2 m above the ground (1.5 m, 0.3 driven)', 'stake-0-0', 'max', 'y', 1.2, 10 * MM)
     }
-    b.budget((P.reflector ? [13000, 5500, 1700] : tarp ? [4000, 1500, 500] : [12000, 5000, 1500])[lod]) // spec 3: 10k, 4k, 1.2k estimated; as built (spec 5)
+    b.budget((P.reflector ? [13000, 6500, 1700] : tarp ? [4000, 1500, 500] : [12000, 5600, 1500])[lod]) // spec 3: 10k, 4k, 1.2k estimated; as built (spec 5)
     return b
 }
 
