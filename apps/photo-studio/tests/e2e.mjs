@@ -468,6 +468,21 @@ const scenarios = {
         await edited(false) // what is selected now is what is seen
         await click(page, '#undo')
         equal((await tiles())[0], '01  Front', 'the deleted shot is back')
+        // Compare takes the first look back, with the mouse; and the labels in the set choose their light
+        const rig = () => page.$eval('#rigPick', e => e.selectedOptions[0].text), first = await rig()
+        await click(page, '#compare')
+        await page.$eval('#rigPick', e => { e.value = [...e.options].find(o => o.text === 'Soft wrap').value; e.dispatchEvent(new Event('change')) })
+        await page.waitForSelector('#beforeTag button')
+        await page.click('#beforeTag button')
+        equal([await rig(), await page.$eval('#wipe', e => e.hidden)], [first, true], 'the pinned look again')
+        await click(page, '[data-mode=set]')
+        await page.waitForTimeout(3000)
+        // the labels of the lights: a press on one goes to the set, which finds the light
+        const label = page.locator('#badges [data-fixture="1"]'), box = await label.boundingBox()
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        await page.waitForFunction(() => document.querySelector('#fixtures .on')?.id === 'lamp1', null, {timeout: 15000})
+        await click(page, '[data-mode=shot]')
+        await click(page, '#shots button:nth-child(1)')
         // one light for all, and back
         await setPower(page, -1.5)
         await edited(true)

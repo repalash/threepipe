@@ -51,7 +51,7 @@ export function navigation(node, {begin, move, finish, zoom, reset, pan, pinch})
     }
     node.oncontextmenu = e => e.preventDefault()
     node.onpointerdown = e => {
-        if (e.button > 2 || points.size >= 2 || e.target.closest('#seam,#byline,button')) return
+        if (e.button > 2 || points.size >= 2 || e.target.closest('#seam,#byline,#wipe button')) return
         e.preventDefault()
         node.setPointerCapture(e.pointerId)
         points.set(e.pointerId, {x: e.clientX, y: e.clientY})
