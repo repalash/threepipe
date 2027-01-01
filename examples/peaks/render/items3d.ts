@@ -238,7 +238,7 @@ export class ItemsView {
     private _sparkled = new WeakSet<object>()
     private _lastTime = NaN
 
-    constructor(readonly viewer: ThreeViewer, readonly items: TrackItems, readonly profile: TrackProfile) {
+    constructor(readonly viewer: ThreeViewer, readonly items: TrackItems, readonly profile: TrackProfile, markers?: {checkpoints: Set<number>, finish: boolean}) {
         // all coins in one instanced mesh, the value as the instance colour and size (one draw call per pass)
         const mat = new PhysicalMaterial({color: '#ffffff', metalness: 1, roughness: 0.17, clearcoat: 0.6, clearcoatRoughness: 0.08})
         mat.envMapIntensity = 2.2
@@ -262,8 +262,10 @@ export class ItemsView {
         this._cans.frustumCulled = false
         this._cans.name = 'Fuel cans'
         viewer.scene.addObject(this._cans as any)
-        if (profile.finishX !== undefined) this._gate = this._buildGate(profile.finishX)
-        for (const x of items.checkpoints) this._flags.push(this._buildFlag(x))
+        if (profile.finishX !== undefined) this._gate = this._buildGate(profile.finishX, !markers?.finish)
+        for (const x of items.checkpoints) {
+            if (!markers?.checkpoints.has(x)) this._flags.push(this._buildFlag(x))
+        }
     }
 
     /** A checkpoint: a pole behind the road with a pennant, orange until the car passes it, then green. */
@@ -307,14 +309,16 @@ export class ItemsView {
     }
 
     /** The finish: a chequered banner on two poles behind the road, facing the camera, and a chequered line across it. */
-    private _buildGate(x: number) {
+    private _buildGate(x: number, overhead: boolean) {
         const b = new Batch()
-        const pole = new PhysicalMaterial({color: new Color('#e6e6e6'), roughness: 0.3, metalness: 0.8})
         const banner = new PhysicalMaterial({color: new Color('#ffffff'), roughness: 0.6})
         banner.map = checkerTexture()
         const y = this.profile.height(x)
-        for (const dx of [-2.2, 2.2]) b.add(new CylinderGeometry(0.07, 0.08, 4.6, 12), pole, [dx, 2.3, -3.2])
-        b.add(new BoxGeometry(4.6, 1, 0.05), banner, [0, 3.9, -3.2])
+        if (overhead) {
+            const pole = new PhysicalMaterial({color: new Color('#e6e6e6'), roughness: 0.3, metalness: 0.8})
+            for (const dx of [-2.2, 2.2]) b.add(new CylinderGeometry(0.07, 0.08, 4.6, 12), pole, [dx, 2.3, -3.2])
+            b.add(new BoxGeometry(4.6, 1, 0.05), banner, [0, 3.9, -3.2])
+        }
         b.add(new BoxGeometry(0.8, 0.03, 3.4), banner, [0, 0.02, 0])
         const g = b.build('Finish gate')
         g.position.set(x, y, 0)
@@ -396,4 +400,3 @@ export class ItemsView {
         return this._gate
     }
 }
-

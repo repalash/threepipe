@@ -265,7 +265,7 @@ async function init() {
         run = new Run(sim, items, w.profile.finishX)
         run.levelEvery = w.levelEvery
         if (itemsView) itemsView.dispose()
-        itemsView = new ItemsView(viewer, items, w.profile)
+        itemsView = new ItemsView(viewer, items, w.profile, w.trail.markers)
         const p = sim.vehicle.chassis.getPosition()
         camera.reset(p.x, p.y)
         // build the ground around the start before the first frame (in slices with yields: the page stays live)

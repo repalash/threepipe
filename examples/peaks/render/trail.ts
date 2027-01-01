@@ -14,12 +14,19 @@ export class Trail {
     private _parts: {x: number, reach: number, o: Object3D}[] = []
     private _wind: ((t: number) => void)[] = []
     private _gone = false
+    /** Only suppress an item marker when its replacement actually loaded. */
+    readonly markers = {checkpoints: new Set<number>(), finish: false}
 
     constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly ground: GroundBand) {}
 
     async init(mode?: string) {
         const {viewer, profile} = this
         const grove = await plantForest(viewer, this.ground, mode, (x, reach, mesh) => this._add(x, reach, mesh))
+        for (const {what, x} of profile.places ?? []) {
+            if (!grove.replaced.has(what)) continue
+            if (what === 'flag') this.markers.checkpoints.add(x)
+            if (what === 'checkers') this.markers.finish = true
+        }
         const bare = await bark(viewer, 'bark_brown_02', [0.62, 0.5, 0.4], 1.8)
         const originals = (profile.logs ?? []).filter(log => !grove.logs.has(log))
         if (originals.length) {
