@@ -24,6 +24,7 @@ import {
     extrudeFaceRegion,
     faceSelectSet,
     joinMeshes,
+    meshFlipFaces,
     Mat4,
     removeDoubles,
     mirrorGeometry,
@@ -116,7 +117,8 @@ export const transformCommand: CommandDefinition = {
         + 'untouched. With either, it edits the mesh in place - which is what you want for tapering '
         + 'a roof or flaring a bracket, and what you do not want for placing a part.\n\n'
         + '`pivot` is the point everything happens about; it defaults to the object origin, and '
-        + '`pivot: "center"` uses the bounding-box centre.',
+        + '`pivot: "center"` uses the bounding-box centre. An `[x, y, z]` pivot is a world point when the object '
+        + 'moves, and a point in the object\'s own space when `verts` or `faces` move.',
     mutates: true,
     schema: schema({
         object: S.objectRef('Objects to transform. A name, a list, `prefix*` or `*`.'),
@@ -131,8 +133,8 @@ export const transformCommand: CommandDefinition = {
             oneOf: [{type: 'array', items: {type: 'number'}, minItems: 3, maxItems: 3},
                 {type: 'string', enum: ['center', 'origin']}],
         },
-        verts: S.array('Vertex indices to move instead of the whole object.', {type: 'integer'}),
-        faces: S.array('Face indices; their vertices are moved.', {type: 'integer'}),
+        verts: S.indices('Vertex indices to move instead of the whole object.'),
+        faces: S.indices('Face indices; their vertices are moved.'),
     }),
 
     run(p: Record<string, unknown>, ctx) {
@@ -146,7 +148,7 @@ export const transformCommand: CommandDefinition = {
 
         const changed: string[] = []
         for (const entry of targets) {
-            const pivot = resolvePivot(p.pivot, entry)
+            const pivot = resolvePivot(p.pivot, entry, !elementEdit)
             const matrix = transformMatrix({move, rotate, scale, pivot})
 
             if (elementEdit) {
@@ -169,9 +171,17 @@ function axisAngleToEuler(axis: 'x' | 'y' | 'z', angle: number): Vec3Tuple {
     return axis === 'x' ? [angle, 0, 0] : axis === 'z' ? [0, 0, angle] : [0, angle, 0]
 }
 
-function resolvePivot(value: unknown, entry: {mesh: import('@threepipe/mesh-kernel').MeshData}): Vec3Tuple {
-    if (value === 'center') return meshBounds(entry.mesh).center
-    if (value === 'origin' || value === undefined) return [0, 0, 0]
+/**
+ * The pivot in the space the transform happens in: the parent's (world) space when the object moves, the mesh's own
+ * space when its vertices move. `origin` (the default) is the object origin and `center` its bounds centre in either.
+ */
+function resolvePivot(value: unknown, entry: import('../document').ModellingEntry, objectMode: boolean): Vec3Tuple {
+    if (value === 'center' || value === 'origin' || value === undefined) {
+        const local = value === 'center' ? meshBounds(entry.mesh).center : [0, 0, 0] as Vec3Tuple
+        if (!objectMode) return local
+        entry.object.updateMatrix()
+        return new Vector3(...local).applyMatrix4(entry.object.matrix).toArray() as Vec3Tuple
+    }
     return readVec3(value, [0, 0, 0], 'pivot')
 }
 
@@ -196,7 +206,8 @@ export const arrayCommand: CommandDefinition = {
             + 'copy as it turns (a rise, when along `axis`).'),
         angle: S.number('Total sweep in radians for a radial array. Defaults to a full turn.'),
         axis: S.enum('Rotation axis for a radial array. Default `y`.', AXES),
-        pivot: S.vec3('Centre of a radial array.'),
+        pivot: S.vec3('Centre of a radial array, in the object\'s own space (its origin is [0, 0, 0]), as Blender\'s '
+            + 'Array modifier turns about the object; for a world point, `applyTransform` the object first.'),
         path: S.array('Path for a curve array.', S.vec3('A point.')),
         closed: S.boolean('Treat the path as a closed loop.'),
         merge: S.boolean('Weld vertices where neighbouring copies meet. Default true.'),
@@ -321,7 +332,10 @@ function arrayAsObjects(
         } else {
             m.makeTranslation(step[0] * i, step[1] * i, step[2] * i)
         }
-        transformObject(copy, m)
+        // the copies land where the baked array's would: the per-copy matrix is in the object's own space
+        entry.object.updateMatrix()
+        const world = entry.object.matrix.clone().multiply(m).multiply(entry.object.matrix.clone().invert())
+        transformObject(copy, world)
         made.push(copy.name)
     }
     return made
@@ -438,7 +452,7 @@ export const extrudeCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to extrude.'),
         objects: S.objectRef('Alias for `object`.'),
-        faces: S.array('Face indices to extrude, as a region.', {type: 'integer'}, {minItems: 1}),
+        faces: S.indices('Face indices to extrude, as a region.', {minItems: 1}),
         distance: S.number('How far to move the new cap. Default 0.1.'),
         direction: S.vec3('Direction to move the cap. Default the averaged face normal.'),
         scale: S.vec3('Scale the cap about its own centre after moving - taper or flare.'),
@@ -537,6 +551,16 @@ export const joinCommand: CommandDefinition = {
         })
 
         const joined = joinMeshes(inputs)
+        // a part joined through a mirroring transform (negative determinant) comes in inside out: turn its faces
+        // back over, as applying that transform would (meshFlipFaces, Blender's corrective flip)
+        let faceStart = 0
+        for (const input of inputs) {
+            const n = input.mesh.facesNum
+            if (new Matrix4().fromArray(input.matrix).determinant() < 0) {
+                meshFlipFaces(joined, Array.from({length: n}, (_, i) => faceStart + i))
+            }
+            faceStart += n
+        }
         ctx.doc.record(primary)
         primary.modifiers.length = 0   // the stack was baked into `evaluated` by the join
         ctx.doc.setMesh(primary, joined)
@@ -569,7 +593,7 @@ export const separateCommand: CommandDefinition = {
         objects: S.objectRef('Alias for `object`.'),
         mode: S.enum('`loose` by connected component, `faces` by an explicit list.',
             ['loose', 'faces']),
-        faces: S.array('Face indices, for `faces` mode.', {type: 'integer'}),
+        faces: S.indices('Face indices, for `faces` mode.'),
         name: S.string('Base name for the new objects. Defaults to the source name.'),
     }),
 
@@ -639,8 +663,7 @@ export const weldCommand: CommandDefinition = {
         objects: S.objectRef('Alias for `object`.'),
         distance: S.number('Merge distance. Default 0.0001, as in Blender.', {minimum: 0}),
         connected: S.boolean('Only merge along edges and face corners.'),
-        verts: S.array('Restrict the search to these vertex indices. Default all of them.',
-            {type: 'integer'}),
+        verts: S.indices('Restrict the search to these vertex indices. Default all of them.'),
     }),
 
     run(p: Record<string, unknown>, ctx) {
@@ -731,9 +754,9 @@ export const deleteElementsCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to delete from.'),
         objects: S.objectRef('Alias for `object`.'),
-        verts: S.array('Vertex indices, for `VERT`.', {type: 'integer'}),
-        edges: S.array('Edge indices, for `EDGE` and `EDGE_FACE`.', {type: 'integer'}),
-        faces: S.array('Face indices, for `FACE` and `ONLY_FACE`.', {type: 'integer'}),
+        verts: S.indices('Vertex indices, for `VERT`.'),
+        edges: S.indices('Edge indices, for `EDGE` and `EDGE_FACE`.'),
+        faces: S.indices('Face indices, for `FACE` and `ONLY_FACE`.'),
         type: S.enum('What to delete, as Blender\'s `mesh.delete`.', Object.keys(DELETE_TYPES)),
     }),
 
@@ -833,12 +856,12 @@ export const applyTransformCommand: CommandDefinition = {
                 which.rotation ? o.quaternion.clone() : new Quaternion(),
                 which.scale ? o.scale.clone() : new Vector3(1, 1, 1),
             )
-            if (matrix.determinant() < 0) {
-                ctx.warn(`"${entry.name}" has a negative scale: applying it mirrors the mesh and turns its faces inside out`)
-            }
             ctx.doc.record(entry)
             const mesh = entry.mesh.clone()
             transformMeshVerts(mesh, matrix, null)
+            // a negative scale mirrors the mesh: turn its faces back over so it stays outward-facing, as Blender's
+            // Apply Transform does by default (corrective_flip_normals, object_transform.cc)
+            if (matrix.determinant() < 0) meshFlipFaces(mesh)
             ctx.doc.setMesh(entry, mesh)
             if (which.location) o.position.set(0, 0, 0)
             if (which.rotation) o.quaternion.identity()

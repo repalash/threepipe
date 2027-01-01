@@ -181,7 +181,7 @@ describe('redo of a rotated object', () => {
     it('restores the exact quaternion the command set (array into objects, radial)', async() => {
         const m = makePlugin()
         await must(m, {op: 'primitive', type: 'cube', name: 'link', position: [2, 0, -2]})
-        await must(m, {op: 'array', object: 'link', count: 3, angle: Math.PI * 2, pivot: [2, 0, -1],
+        await must(m, {op: 'array', object: 'link', count: 3, angle: Math.PI * 2, pivot: [0, 0, 1],
             into: 'objects', name: 'link-r'})
         const quats = () => ['link-r', 'link-r.001'].map(n => m.document.find(n)!.object.quaternion.toArray())
         const set = quats()

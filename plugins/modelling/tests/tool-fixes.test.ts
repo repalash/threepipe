@@ -1,0 +1,126 @@
+import {describe, expect, it} from 'vitest'
+import {Object3D} from 'threepipe'
+import {measureMesh} from '@threepipe/mesh-kernel'
+import {ModellingPlugin} from '../src/ModellingPlugin'
+
+/**
+ * Tool bugs the rts-set agents hit (threepipe bug log T151-T155), each with the repro they reported.
+ */
+function makePlugin(): ModellingPlugin {
+    const root = new Object3D()
+    const viewer = {
+        scene: {modelRoot: root, addObject: (o: Object3D) => root.add(o)},
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        forPlugin: () => undefined,
+        assetManager: {registerGltfExtension: () => undefined, unregisterGltfExtension: () => undefined},
+        setDirty: () => undefined,
+        getPlugin: () => undefined,
+        renderManager: {webglRenderer: undefined},
+    }
+    const plugin = new ModellingPlugin()
+    plugin.onAdded(viewer as never)
+    return plugin
+}
+
+async function must(plugin: ModellingPlugin, command: Record<string, unknown>) {
+    const result = await plugin.run(command as never)
+    expect(result.error).toBeUndefined()
+    expect(result.ok).toBe(true)
+    return result
+}
+
+const volume = (m: ModellingPlugin, name: string) => measureMesh(m.document.find(name)!.mesh).volume
+const pos = (m: ModellingPlugin, name: string) => m.document.find(name)!.object.position.toArray().map(v => Math.round(v * 1e6) / 1e6 + 0)
+
+describe('T153 transform turns about the object origin by default', () => {
+    it('a cube at [5, 0, 0] turned about y stays at [5, 0, 0]; "center" likewise; a world pivot still works', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'b', position: [5, 0, 0]})
+        await must(m, {op: 'transform', object: 'b', angle: Math.PI / 2, axis: 'y'})
+        expect(pos(m, 'b')).toEqual([5, 0, 0])
+        await must(m, {op: 'transform', object: 'b', rotate: [0, 1.2, 0], pivot: 'origin'})
+        expect(pos(m, 'b')).toEqual([5, 0, 0])
+        await must(m, {op: 'transform', object: 'b', angle: Math.PI / 2, axis: 'y', pivot: 'center'})
+        expect(pos(m, 'b')).toEqual([5, 0, 0])
+        await must(m, {op: 'transform', object: 'b', angle: Math.PI / 2, axis: 'y', pivot: [0, 0, 0]})
+        expect(pos(m, 'b')).toEqual([0, 0, -5])
+    })
+})
+
+describe('T154 a negative scale keeps solids outward', () => {
+    it('applyTransform of a mirrored cube flips its faces back (Blender\'s corrective flip)', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'c', position: [3, 0, 0]})
+        await must(m, {op: 'transform', object: 'c', scale: [-1, 1, 1], pivot: [0, 0, 0]})
+        await must(m, {op: 'applyTransform', object: 'c'})
+        expect(volume(m, 'c')).toBeCloseTo(1)
+        const v = (await must(m, {op: 'validate', object: 'c'})).data as {objects: {verdict: string}[]}
+        expect(v.objects[0].verdict).toBe('PASS')
+    })
+
+    it('join of a mirrored cube into another keeps both outward (volume adds up)', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'a'})
+        await must(m, {op: 'primitive', type: 'cube', name: 'b', position: [4, 0, 0]})
+        await must(m, {op: 'transform', object: 'b', scale: [-1, 1, 1]})
+        await must(m, {op: 'join', object: ['a', 'b']})
+        expect(volume(m, 'a')).toBeCloseTo(2)
+    })
+})
+
+describe('T151 closed lathes and sweeps come out outward whichever way the profile winds', () => {
+    it('a lathe written top-down', async() => {
+        const m = makePlugin()
+        const r = await must(m, {op: 'lathe', name: 'cap', profile: [[0, 0.44], [0.2, 0.3], [0.2, 0.17], [0, 0.17]]})
+        expect(volume(m, 'cap')).toBeGreaterThan(0)
+        expect((r.data as {flipped?: string}).flipped).toBeDefined()
+        const up = await must(m, {op: 'lathe', name: 'cap2', profile: [[0, 0.17], [0.2, 0.17], [0.2, 0.3], [0, 0.44]]})
+        expect(volume(m, 'cap2')).toBeCloseTo(volume(m, 'cap'))
+        expect((up.data as {flipped?: string}).flipped).toBeUndefined()
+    })
+
+    it('a sweep with a custom profile in the other winding', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'sweep', name: 'p', path: [[0, 0, -1.5], [0, 0, 1.5]], profile: [[-1.1, 0], [1.1, 0], [0, -2]]})
+        expect(volume(m, 'p')).toBeGreaterThan(0)
+    })
+
+    it('validate fails an inside-out closed mesh', async() => {
+        const m = makePlugin()
+        // mirroring the vertices in place (as edit mode does, in Blender too) turns the faces inward
+        await must(m, {op: 'primitive', type: 'cube', name: 'inv'})
+        await must(m, {op: 'transform', object: 'inv', faces: {from: 0, to: 5}, scale: [-1, 1, 1]})
+        const name = 'inv'
+        expect(volume(m, name)).toBeLessThan(0)
+        const v = (await must(m, {op: 'validate', object: name})).data as {objects: {verdict: string, checks: {id: string, verdict: string}[]}[]}
+        expect(v.objects[0].checks.find(c => c.id === 'orientation')?.verdict).toBe('FAIL')
+        expect(v.objects[0].verdict).toBe('FAIL')
+    })
+})
+
+describe('T152 index lists take {from, to}', () => {
+    it('bevel edges and transform faces as ranges; a bad range is refused', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'l', size: 1})
+        await must(m, {op: 'bevel', object: 'l', edges: {from: 0, to: 11}, offset: 0.03})
+        expect(m.document.find('l')!.mesh.facesNum).toBe(26)
+        await must(m, {op: 'primitive', type: 'cube', name: 'k', size: 1})
+        await must(m, {op: 'transform', object: 'k', faces: {from: 0, to: 0}, move: [0, 0.5, 0]})
+        const bad = await m.run({op: 'bevel', object: 'k', edges: {from: 0}} as never)
+        expect(bad.ok).toBe(false)
+        expect(bad.error).toContain('"edges"')
+    })
+})
+
+describe('T155 a radial array turns about a pivot in the object\'s own space, into a mesh or into objects alike', () => {
+    it('objects land where the baked copies do', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'link', size: 0.4, position: [2, 0, -2]})
+        await must(m, {op: 'array', object: 'link', count: 4, angle: Math.PI * 2, pivot: [0, 0, 1], into: 'objects', name: 'r'})
+        // the copy a quarter turn on: the origin's offset from the pivot, [0, 0, -1], turned 90 degrees about y
+        expect(pos(m, 'r')).toEqual([1, 0, -1])
+        expect(pos(m, 'r.001')).toEqual([2, 0, 0])
+        expect(pos(m, 'r.002')).toEqual([3, 0, -1])
+    })
+})

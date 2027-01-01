@@ -97,6 +97,31 @@ export interface CommandDefinition {
 
 // region schema helpers - terse declarations, real JSON Schema out
 
+/** Marks a schema property as an element index list ({@link S.indices}). */
+export const INDEX_LIST = 'x-indexList'
+
+/** The most indices one `{from, to}` range may expand to. */
+const MAX_RANGE = 10_000_000
+
+/**
+ * `{from, to}` ranges of index-list parameters ({@link S.indices}) as the plain lists the commands read. Run after
+ * {@link validateParams}; returns a new params object when something was expanded.
+ */
+export function expandIndexRanges(def: CommandDefinition, params: Record<string, unknown>): Record<string, unknown> {
+    let out = params
+    for (const [key, spec] of Object.entries(def.schema.properties)) {
+        const v = params[key] as {from?: unknown, to?: unknown} | undefined
+        if (!(spec as Record<string, unknown>)[INDEX_LIST] || !v || typeof v !== 'object' || Array.isArray(v)) continue
+        const from = v.from as number, to = v.to as number
+        if (to - from + 1 > MAX_RANGE) throw new Error(`"${key}" range ${from}..${to} is too large`)
+        const list: number[] = []
+        for (let i = from; i <= to; i++) list.push(i)
+        if (out === params) out = {...params}
+        out[key] = list
+    }
+    return out
+}
+
 export const S = {
     number: (description: string, extra: Record<string, unknown> = {}) =>
         ({type: 'number', description, ...extra}),
@@ -113,6 +138,19 @@ export const S = {
         ({type: 'array', description, items: {type: 'number'}, minItems: 3, maxItems: 3}),
     array: (description: string, items: unknown, extra: Record<string, unknown> = {}) =>
         ({type: 'array', description, items, ...extra}),
+    /**
+     * A list of element indices (vertices, edges, faces): `[1, 2, 3]`, or `{from, to}` for every index from `from` to
+     * `to` inclusive. The range is expanded to the list before the command runs ({@link expandIndexRanges}).
+     */
+    indices: (description: string, extra: Record<string, unknown> = {}) => ({
+        description: description + ' A list, or `{from, to}` for a range (inclusive).',
+        [INDEX_LIST]: true,
+        oneOf: [
+            {type: 'array', items: {type: 'integer'}, ...extra},
+            {type: 'object', properties: {from: {type: 'integer', minimum: 0}, to: {type: 'integer', minimum: 0}},
+                required: ['from', 'to'], additionalProperties: false},
+        ],
+    }),
     /** One object reference, or several. Accepts a name, an id, a uuid, `name*` or `*`. */
     objectRef: (description: string) => ({
         description,
@@ -159,6 +197,13 @@ export function validateParams(def: CommandDefinition, params: Record<string, un
 
 function checkType(key: string, value: unknown, spec: Record<string, unknown>): string | null {
     if (value === undefined || value === null) return null
+    const alternatives = spec.oneOf as Record<string, unknown>[] | undefined
+    if (alternatives && spec.type === undefined) {
+        // valid when one alternative takes it; otherwise the first alternative's message, with the choices named
+        const errors = alternatives.map(a => checkType(key, value, a))
+        if (errors.some(e => e === null)) return null
+        return `${errors[0]} (or one of the other forms: ${alternatives.map(a => a.type ?? 'value').join(', ')})`
+    }
     const type = spec.type as string | undefined
     if (type === 'number' || type === 'integer') {
         if (typeof value !== 'number' || !isFinite(value)) return `"${key}" must be a finite number`
@@ -177,6 +222,22 @@ function checkType(key: string, value: unknown, spec: Record<string, unknown>): 
         }
     } else if (type === 'boolean') {
         if (typeof value !== 'boolean') return `"${key}" must be true or false`
+    } else if (type === 'object') {
+        if (typeof value !== 'object' || Array.isArray(value)) return `"${key}" must be an object`
+        const props = spec.properties as Record<string, Record<string, unknown>> | undefined
+        for (const r of (spec.required as string[] | undefined) ?? []) {
+            if ((value as Record<string, unknown>)[r] === undefined) return `"${key}" needs "${r}"`
+        }
+        if (props) {
+            for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+                if (!props[k]) {
+                    if (spec.additionalProperties === false) return `"${key}" has no "${k}" (it takes ${Object.keys(props).join(', ')})`
+                    continue
+                }
+                const err = checkType(`${key}.${k}`, v, props[k])
+                if (err) return err
+            }
+        }
     } else if (type === 'array') {
         if (!Array.isArray(value)) return `"${key}" must be an array`
         const min = spec.minItems as number | undefined

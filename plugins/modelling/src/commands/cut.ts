@@ -62,9 +62,9 @@ export const bisectCommand: CommandDefinition = {
         clearInner: S.boolean('Remove the geometry behind the plane.'),
         clearOuter: S.boolean('Remove the geometry in front of the plane (the side the normal points to).'),
         threshold: S.number('Vertices this close to the plane are on it. Default 0.0001.', {minimum: 0}),
-        verts: S.array('Vertex indices to cut (the selection). Default: the whole object.', {type: 'integer'}),
-        edges: S.array('Edge indices to cut (the selection).', {type: 'integer'}),
-        faces: S.array('Face indices to cut (the selection).', {type: 'integer'}),
+        verts: S.indices('Vertex indices to cut (the selection). Default: the whole object.'),
+        edges: S.indices('Edge indices to cut (the selection).'),
+        faces: S.indices('Face indices to cut (the selection).'),
     }),
 
     run(p: Record<string, unknown>, ctx) {

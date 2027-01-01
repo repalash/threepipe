@@ -60,7 +60,7 @@ export const insetCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to inset.'),
         objects: S.objectRef('Alias for `object`.'),
-        faces: S.array('Face indices. Default every face.', {type: 'integer'}),
+        faces: S.indices('Face indices. Default every face.'),
         thickness: S.number('How far in to inset. Default 0.05.'),
         depth: S.number('Push the new face along its normal. Negative recesses it.'),
         individual: S.boolean('Inset each face separately instead of as one region.'),
@@ -127,7 +127,7 @@ export const solidifyCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to solidify.'),
         objects: S.objectRef('Alias for `object`.'),
-        faces: S.array('Face indices. Default every face.', {type: 'integer'}),
+        faces: S.indices('Face indices. Default every face.'),
         thickness: S.number('Shell thickness. Default 0.05. Negative flips which side it grows.'),
         offset: S.number('Placement in -1..1. Default -1, which grows inward.',
             {minimum: -1, maximum: 1}),
@@ -189,9 +189,8 @@ export const bevelCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to bevel.'),
         objects: S.objectRef('Alias for `object`.'),
-        edges: S.array('Edge indices to bevel. Default every edge.', {type: 'integer'}),
-        verts: S.array('Vertex indices, for a corner bevel. Use instead of `edges`.',
-            {type: 'integer'}),
+        edges: S.indices('Edge indices to bevel. Default every edge.'),
+        verts: S.indices('Vertex indices, for a corner bevel. Use instead of `edges`.'),
         offset: S.number('How far to bevel. Default 0.1.'),
         offsetType: S.enum('What `offset` measures.', OFFSET_TYPES),
         segments: S.integer('Segments across the bevel. 1 is a flat chamfer. Default 1.',
@@ -286,7 +285,7 @@ export const pokeCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to poke.'),
         objects: S.objectRef('Alias for `object`.'),
-        faces: S.array('Face indices. Default every face.', {type: 'integer'}),
+        faces: S.indices('Face indices. Default every face.'),
         offset: S.number('Move the centre along the face normal. Default 0.'),
         centerMode: S.enum('How the centre is found. Default `meanWeighted` (corners weighted by '
             + 'their edge lengths), as in Blender.', POKE_CENTER_MODES),
@@ -336,7 +335,7 @@ export const wireframeCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to wireframe.'),
         objects: S.objectRef('Alias for `object`.'),
-        faces: S.array('Face indices. Default every face.', {type: 'integer'}),
+        faces: S.indices('Face indices. Default every face.'),
         thickness: S.number('Strut thickness. Default 0.01.', {minimum: 0}),
         offset: S.number('Placement in -1..1. Default 0.01, as in Blender.'),
         replace: S.boolean('Remove the original faces. Default true.'),

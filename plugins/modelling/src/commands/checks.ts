@@ -74,6 +74,18 @@ export function structuralChecks(mesh: MeshData, prefix = ''): Check[] {
         checks.push({id: prefix + 'bake', verdict: 'FAIL', evidence: 'structural', source: 'bakeGeometry',
             errors: [(e as Error).message]})
     }
+    // a closed solid whose faces point inward (negative enclosed volume) renders and booleans wrong; open surfaces
+    // have no inside, so they get no orientation check
+    if (!structure.length) {
+        const m = measureMesh(mesh)
+        if (m.closed) {
+            checks.push({
+                id: prefix + 'orientation', verdict: m.volume < 0 ? 'FAIL' : 'PASS', evidence: 'measured',
+                source: 'measureMesh - signed volume of a closed mesh',
+                errors: m.volume < 0 ? [`the faces point inward (volume ${m.volume.toPrecision(6)}); flip them or reverse the profile`] : undefined,
+            })
+        }
+    }
     return checks
 }
 

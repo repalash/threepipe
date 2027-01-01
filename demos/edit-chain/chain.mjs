@@ -520,7 +520,7 @@ const arrays = {
         {
             n: 3, title: 'array x3 radial into objects', target: 'link',
             claimText: 'two new objects, each an exact copy of link\'s mesh; link itself untouched',
-            command: {op: 'array', object: 'link', count: 3, angle: Math.PI * 2, pivot: [2, 0, -1], axis: 'y', into: 'objects', name: 'link-r'},
+            command: {op: 'array', object: 'link', count: 3, angle: Math.PI * 2, pivot: [0, 0, 1], axis: 'y', into: 'objects', name: 'link-r'},
             claim: {creates: ['link-r', 'link-r.001']},
             expect: {check: c => {
                 const made = c.post.entries.filter(e => e.name.startsWith('link-r'))

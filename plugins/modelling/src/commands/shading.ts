@@ -68,8 +68,8 @@ export const creaseCommand: CommandDefinition = {
     schema: schema({
         object: S.objectRef('The object to crease.'),
         objects: S.objectRef('Alias for `object`.'),
-        edges: {description: 'Edge indices, or "all".', oneOf: [{type: 'array', items: {type: 'integer'}}, {type: 'string', enum: ['all']}]},
-        verts: S.array('Vertex indices for a vertex crease.', {type: 'integer'}),
+        edges: {...S.indices('Edge indices, or "all".'), oneOf: [...S.indices('').oneOf, {type: 'string', enum: ['all']}]},
+        verts: S.indices('Vertex indices for a vertex crease.'),
         value: S.number('Crease 0..1 for the edges. Default 1.', {minimum: 0, maximum: 1}),
         vertexValue: S.number('Crease 0..1 for the vertices. Default 1.', {minimum: 0, maximum: 1}),
     }),
@@ -121,7 +121,7 @@ export const uvCommand: CommandDefinition = {
         mode: S.enum('Projection. Only `cube` for now.', ['cube']),
         size: S.number('World size of one UV unit (Blender\'s Cube Size). Default 1.', {minimum: 0}),
         center: S.vec3('Projection centre, object space. Default the origin.'),
-        faces: S.array('Only these faces. Default all.', {type: 'integer'}),
+        faces: S.indices('Only these faces. Default all.'),
     }),
 
     run(p: Record<string, unknown>, ctx) {

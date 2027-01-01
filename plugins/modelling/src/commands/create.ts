@@ -23,6 +23,8 @@ import {
     primitiveGrid,
     primitiveIcoSphere,
     primitiveLathe,
+    measureMesh,
+    meshFlipFaces,
     primitiveSweep,
     primitiveTorus,
     primitiveUVSphere,
@@ -258,6 +260,7 @@ export const latheCommand: CommandDefinition = {
             closed: p.closed as boolean | undefined,
             capEnds: p.capEnds as boolean | undefined,
         })
+        const flipped = outward(mesh)
         const entry = place(ctx, mesh, p, 'lathe')
         return {
             objects: [entry.name],
@@ -265,6 +268,7 @@ export const latheCommand: CommandDefinition = {
                 name: entry.name,
                 verts: mesh.vertsNum, edges: mesh.edgesNum, faces: mesh.facesNum,
                 bounds: meshBounds(mesh),
+                ...flipped ? {flipped: 'the profile wound inward; its faces were turned outward'} : {},
             },
         }
     },
@@ -282,6 +286,19 @@ export const latheCommand: CommandDefinition = {
  * with the inverse of {@link axisMatrix}`('y')`, and the mesh comes back out through it. Both are
  * rotations, so lengths, radii and face winding are unchanged; only which way is up.
  */
+/**
+ * A closed lathe or sweep whose profile winds the other way comes out inside out (negative volume): Blender's Spin
+ * and Curve to Mesh do the same and leave it to the user. Agents write profiles in either direction and a boolean
+ * on an inside-out solid goes wrong silently, so a closed result is turned outward here. Open surfaces keep the
+ * winding they were given. Returns whether it flipped.
+ */
+function outward(mesh: MeshData): boolean {
+    const m = measureMesh(mesh)
+    if (!m.closed || !(m.volume < 0)) return false
+    meshFlipFaces(mesh)
+    return true
+}
+
 export function sweepYUp(opts: SweepOptions): MeshData {
     const toZUp = (p: Vec3): Vec3 => [p[0], -p[2], p[1]]
     const mesh = primitiveSweep({...opts, path: opts.path.map(toZUp)})
@@ -342,12 +359,14 @@ export const sweepCommand: CommandDefinition = {
             capEnds: p.capEnds === undefined ? true : p.capEnds as boolean,
             normalMode: p.normalMode as 'minimumTwist' | 'zUp' | undefined,
         })
+        const flipped = outward(mesh)
         const entry = place(ctx, mesh, p, 'sweep')
         return {
             objects: [entry.name],
             data: {
                 name: entry.name,
                 verts: mesh.vertsNum, edges: mesh.edgesNum, faces: mesh.facesNum,
+                ...flipped ? {flipped: 'the profile wound inward; its faces were turned outward'} : {},
                 bounds: meshBounds(mesh),
             },
         }
