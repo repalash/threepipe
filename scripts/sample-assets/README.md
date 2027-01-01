@@ -122,6 +122,8 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   - `link: true`, to keep the source's URL (nothing is copied);
   - `alt_files`, the other files of the asset (`format`, `variant`, `url`, `size`, `label`);
   - `wip`, `broken`, `hidden`: the reason, which sets the status;
+  - for a linked GLB: `metadata`, facts that go on the row (`environment`, `license_check`); `preview`, a picture's URL, the
+    thumbnail until our render; `parts: false`, when its textures are baked for it and no use on their own;
   - `links`, `changes`, `tags`.
 - The list's `tag` goes on every row.
 
