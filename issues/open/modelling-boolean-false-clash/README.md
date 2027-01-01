@@ -1,5 +1,12 @@
 # modelling: INTERSECT of a sound union with a part it does not touch gives a false piece
 
+> **Fixed** on `modelling-editor` in `59f22349` (2027-01-01). Two causes. (1) The kernel's ear clipper
+> (`bake.ts` `tessellatePolygon`) fanned faces with collinear or coincident corners, covering more than the face;
+> it now uses the `BLI_polyfill_calc` port, as Blender does. (2) `manifold-3d` 3.5.3 and 3.5.5 changed a closed
+> wall while building the Manifold (an edge flip moved a corner 6 cm out of its face's plane, +4300 cm³); 4.0.0
+> keeps it. After both, `shop-corner --variant right` passes. Test: `manifoldBoolean.test.ts` (fixture
+> `tests/fixtures/manifold-wall.json`) fails on 3.5.3. The multicut report did not reproduce.
+
 Branch: `modelling-editor` (the `boolean` command). Found 2026-12-31 by the town set (set 10) of
 demos/props-set; reproduced 2027-01-01.
 

@@ -1,5 +1,10 @@
 # modelling: INTERSECT is not symmetric when two parts share a long curved coplanar face
 
+> **Fixed** by the same commit as `modelling-boolean-false-clash` (`59f22349` on `modelling-editor`). On parts
+> rebuilt with the fixed kernel (roundabout `ko1-edge`, `ko1-fw-sub`) the INTERSECT is 11 mm³ (a film on the shared
+> face) one way and empty the other, instead of 57 cm³ and -7 cm³. The repro files here import the parts as the old
+> kernel built them, so they still show a small negative volume.
+
 Branch: `modelling-editor` (the `boolean` command). Found 2026-12-31 by the roads set (set 7) of
 demos/props-set; reproduced 2027-01-01.
 

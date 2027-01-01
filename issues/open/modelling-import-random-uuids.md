@@ -1,5 +1,10 @@
 # modelling: `import` keeps random UUIDs, so a replay is not byte-identical
 
+> **Fixed** on `modelling-editor` in `ec3c4ce9` (2027-01-01). `import` gives a file's objects UUIDs derived
+> from the document (`ModellingDocument.deriveImportedUuids`); a glTF keeps the ones it was saved with. The
+> material UUIDs were already stable through the document's material library. Test: `modelling-cli`
+> `tests/import.test.ts`.
+
 Branch: `modelling-editor` (plugins/modelling). Found 2026-12-31 while checking set 12 (boats) of demos/props-set.
 
 ## What happens
