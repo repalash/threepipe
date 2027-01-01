@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `TonemapPlugin.contrast` works around the middle grey of the screen instead of linear light: a contrast a little over 1 (1.05 in the previews of the asset catalog) turned everything darker than 44 of 255 black. A contrast other than 1 looks different now: higher ones keep their shadows, lower ones no longer wash them out
 - `GLTFWriter2`: objects with `userData.excludeFromExport` (helpers such as the physics debug lines, or what a plugin adds to the scene for the editor) are left out of the exported glTF with their children. They were written hidden, so other viewers showed them and the file carried them. An excluded object that is itself the one exported is still written
 - `EntityComponentPlugin`: an object that is removed from the scene keeps its own UI config. Its whole UI was emptied, not only its Components folder. `removeComponentType` removes the components of that type and leaves the Components folder and `getComponent` of the objects that stay in the scene
 - `SimpleJSONLoader`: a JSON asset whose `parseAsync` fails rejects the load. The load never ended
