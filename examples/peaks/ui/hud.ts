@@ -44,6 +44,7 @@ const CSS = `
 .pk-panel button.alt{background:rgba(244,239,228,.14);color:#f4efe4}.pk-panel button.alt:hover{background:rgba(244,239,228,.24)}
 .pk-panel p{font-size:14px;font-weight:600;opacity:.75;margin:12px 0 0}
 .pk-hide{display:none!important}
+@media (min-width:760px){.pk-panel.pk-side{left:auto;right:calc(env(safe-area-inset-right,0px) + 5vw);top:44%;transform:translateY(-50%);width:min(380px,40vw)}}
 .pk-panel.pk-menu{width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px 18px}
 .pk-section{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin:12px 0 4px;text-align:left}
 .pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -204,7 +205,7 @@ export class Hud {
         this._helpEl = undefined
         const p = this._$('#pk-panel')
         p.innerHTML = html
-        p.classList.remove('pk-hide', 'pk-menu')
+        p.classList.remove('pk-hide', 'pk-menu', 'pk-side')
         return p
     }
 
@@ -281,6 +282,8 @@ ${row('Distance', `${Math.floor(o.distance)} m${o.newBest && o.reason !== 'finis
 ${row('Acorns', o.total ? `${o.coins} of ${o.total}` : String(o.coins))}${o.respawns ? row('Back to a checkpoint', `${o.respawns}×`) : ''}
 ${flips.length ? row('Tricks', flips.slice(0, 4).join(', ')) : ''}
 <button id="pk-again">Drive again</button><button class="alt" id="pk-menu">Menu</button>`)
+        // home: the door stays in view beside it
+        p.classList.toggle('pk-side', o.reason === 'finish')
         p.querySelector('#pk-again')!.addEventListener('click', restart)
         p.querySelector('#pk-menu')!.addEventListener('click', menu)
     }

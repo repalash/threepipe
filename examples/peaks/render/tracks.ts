@@ -64,7 +64,12 @@ export class TyreTracks {
         }
         g.setDrawRange(0, o)
         g.index!.needsUpdate = true
-        for (const name of ['position', 'uv', 'color']) g.attributes[name].needsUpdate = true
+        for (const [name, size] of [['position', 12], ['uv', 8]] as const) {
+            const a = g.attributes[name] as BufferAttribute
+            a.addUpdateRange(i * size, size)
+            a.needsUpdate = true
+        }
+        g.attributes.color.needsUpdate = true
     }
 
     clear() {

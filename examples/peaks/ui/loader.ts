@@ -23,8 +23,8 @@ export class Loader {
         if (tip) {
             const touch = matchMedia('(pointer: coarse)').matches
             tip.innerHTML = touch
-                ? 'Hold the <b>right pedal</b> for gas, the <b>left pedal</b> to brake.<br>In the air, gas tilts the jeep back, brake tilts it forward.'
-                : '<kbd>Right</kbd> / <kbd>D</kbd> gas &nbsp; <kbd>Left</kbd> / <kbd>A</kbd> brake &nbsp; <kbd>R</kbd> restart<br>In the air, gas tilts the jeep back, brake tilts it forward.'
+                ? 'Hold the <b>right pedal</b> for gas, the <b>left pedal</b> to brake.<br>In the air, gas lifts the nose and brake drops it.'
+                : '<kbd>Right</kbd> / <kbd>D</kbd> gas &nbsp; <kbd>Left</kbd> / <kbd>A</kbd> brake &nbsp; <kbd>R</kbd> restart<br>In the air, gas lifts the nose and brake drops it.'
         }
         // downloads: each file's progress within the current step
         viewer.assetManager.addEventListener('processStateUpdate', () => {
@@ -73,7 +73,7 @@ export class Loader {
      * The end of a load: shaders compiled (in parallel where the browser can), then a few frames rendered with the
      * game camera in place (the TAA and GI history settle), then the fade. `quick` skips the waits (a scripted film).
      */
-    async finish(quick = false) {
+    async finish(quick = false, warm?: (on: boolean) => void) {
         if (!this.visible || !this.el) return
         if (!quick) {
             this.begin('Compiling shaders', 0.86, 0.94)
@@ -88,7 +88,11 @@ export class Loader {
                 } else r.compile(this.viewer.scene, cam)
             } catch { /* the first frames compile what is left */ }
             this.begin('Warming up', 0.94, 1)
-            await this._frames(10, 4000)
+            // everything of the track drawn once, for the shaders of each pass, the textures and the buffers
+            warm?.(true)
+            await this._frames(3, 4000)
+            warm?.(false)
+            await this._frames(8, 4000)
         }
         this._set(1)
         this.visible = false

@@ -12,6 +12,7 @@ const n = new Noise2(47)
 export class Trail {
     private _parts: {x: number, reach: number, o: Object3D}[] = []
     private _wind: ((t: number) => void)[] = []
+    private _lights: Object3D[] = []
     private _gone = false
 
     constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly ground: GroundBand) {}
@@ -34,6 +35,9 @@ export class Trail {
             o.scale.setScalar(k)
             o.traverse((m: any) => { if (m.userData.wind) this._wind.push(m.userData.wind) })
             this._add(p.x, 30, o)
+            const lights: Object3D[] = []
+            o.traverse((l: any) => { if (l.userData.always) lights.push(l) })
+            for (const l of lights) { o.updateMatrixWorld(true); viewer.scene.attach(l); this._lights.push(l) }
         }))
         if (this._gone) this.dispose()
     }
@@ -76,7 +80,9 @@ export class Trail {
     dispose() {
         this._gone = true
         for (const p of this._parts) { p.o.removeFromParent(); p.o.traverse((m: any) => m.geometry?.dispose()) }
+        for (const l of this._lights) l.removeFromParent()
         this._parts = []
+        this._lights = []
         this._wind = []
     }
 }
