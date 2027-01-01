@@ -3,7 +3,7 @@
  * (it is in another object now) gets the same replacement, of its own type.
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
-import {EventDispatcher, Group, Object3D, OrthographicCamera, PerspectiveCamera, SpotLight} from 'three'
+import {DirectionalLight, EventDispatcher, Group, Object3D, OrthographicCamera, PerspectiveCamera, PointLight, SpotLight} from 'three'
 
 let tp: typeof import('threepipe')
 beforeAll(async() => {
@@ -23,6 +23,8 @@ function setup() {
 describe('AssetManager: cameras and lights of an object imported again', () => {
     test.each([
         ['SpotLight', () => new SpotLight(), 'isSpotLight', 'iLight'],
+        ['DirectionalLight', () => new DirectionalLight(), 'isDirectionalLight', 'iLight'],
+        ['PointLight', () => new PointLight(), 'isPointLight', 'iLight'],
         ['OrthographicCamera', () => new OrthographicCamera(), 'isOrthographicCamera', 'iCamera'],
         ['PerspectiveCamera', () => new PerspectiveCamera(), 'isPerspectiveCamera', 'iCamera'],
     ])('%s', async(_, create, flag, cache) => {
@@ -36,6 +38,8 @@ describe('AssetManager: cameras and lights of an object imported again', () => {
         expect(replaced[flag]).toBe(true)
         expect(source[cache]).toBe(replaced)
 
+        const childCount = replaced.children.length
+
         source.position.set(1, 2, 3)
         const second = await process(new Object3D(), source)
         expect(second.children.length).toBe(2)
@@ -43,7 +47,8 @@ describe('AssetManager: cameras and lights of an object imported again', () => {
         expect(replaced[flag]).toBe(true)
         expect(replaced.parent).toBe(second)
         expect(first.children).toEqual([]) // in one place only
-        expect(replaced.children.length).toBe(1) // not added twice
+        expect(replaced.children.length).toBe(childCount) // not added twice
+        if (replaced.target?.isObject3D) expect(replaced.target.parent).toBe(replaced) // it turns with the light
         expect(replaced.position.toArray()).toEqual([1, 2, 3])
     })
 })

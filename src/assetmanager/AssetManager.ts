@@ -799,7 +799,8 @@ const processRawStartHook = (event: IAssetImporterEventMap['processRawStart'], m
                                         (light as any).isRectAreaLight ? new RectAreaLight2() :
                                             undefined)
                 if (light === newLight || !newLight) continue
-                if (cachedLight) cachedLight.removeFromParent().clear() // as for the cameras
+                // as for the cameras, but the target stays: the light adds its own in the constructor
+                if (cachedLight) cachedLight.removeFromParent().remove(...cachedLight.children.filter(c => c !== (cachedLight as any).target))
                 light.parent.children.splice(light.parent.children.indexOf(light), 1, newLight)
                 newLight.parent = light.parent as any
                 newLight.copy(light as any)
