@@ -131,6 +131,7 @@ export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?
         const {name, says} = ROLES[id as keyof typeof ROLES]
         return {kind: 'role ' + id, title: name, text: `${says} Whoever is selected gets this role.`}
     }
+    if (id === 'walk') return WALK
     const what = id as Good
     if (what !== 'worker' && !goodsOf(g).includes(what)) return undefined
     if (looksAtOne) return {kind: 'bigger', title: 'Make it bigger', text: what === 'stand' ? 'A bigger stand has room for more computers, and one sees it from further away.' : 'A bigger office has more tables and more room.'}
@@ -141,11 +142,12 @@ export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?
             what === 'office' ? {kind: 'office', title: 'An office', text: `It has tables for more people, and room for more things. ${costs} You choose the place.`} :
                 what === 'age' ? {kind: 'age', title: `The ${age?.name}`, text: `${age?.news ?? ''} ${costs}`} : {kind: 'better', title: RESOURCES[what as ResourceId].name, text: `${RESOURCES[what as ResourceId].says ?? ''} ${costs} You buy it once, and it helps everybody.`}
 }
+const WALK: About = {kind: 'go', title: 'Send them somewhere', text: 'Whoever is selected walks there, and then goes on working. What is white nobody has seen yet: customers, scrap heaps and a city are out there.'}
 const SELECT: About = {kind: 'select', title: 'Select somebody', text: 'You tap one of your people, or their name on the left. Then you can tell them what to do.'}
 /** What a click on the field does: on a thing, or on the ground, with somebody selected or not */
 export function aboutField(thing: Thing | undefined, isSelected: boolean, isRight: boolean): About | undefined {
     if (thing?.kind === 'person') return SELECT
     if (!isSelected) return thing && !thing.theirs && (thing.kind === 'stand' || thing.kind === 'office') ? {kind: 'look at', title: `Look at your ${thing.kind}`, text: 'With nobody selected you tap a stand or an office. Then you see how it is, and can make it bigger.'} : undefined
-    if (thing && (thing.kind === 'heap' || thing.kind === 'stand' || thing.kind === 'office')) return {kind: 'work', title: 'Say where they work', text: `Somebody is selected. You tap ${thing.kind === 'heap' ? 'a scrap heap, and they collect there' : thing.kind === 'stand' ? 'a stand, and they sell there' : 'an office, and they build there'}.`}
-    return isRight ? {kind: 'go', title: 'Send them somewhere', text: 'Whoever is selected walks there. What is white nobody has seen yet: customers, scrap heaps and a city are out there.'} : undefined
+    if (thing && (thing.kind === 'heap' || thing.kind === 'stand' || thing.kind === 'office')) return {kind: 'work', title: 'Say where they work', text: `The role says what they do, and the place says where. You tap ${thing.kind === 'heap' ? 'a scrap heap, and they collect there' : thing.kind === 'stand' ? 'a stand, and they sell there' : 'an office, and they build there'}.`}
+    return isRight ? WALK : undefined
 }

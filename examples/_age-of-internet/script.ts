@@ -211,9 +211,12 @@ async function init() {
     const isNobody = () => !view.selected.size
     /** The stand or office of yours that you look at, while nobody is selected */
     let looks: {what: 'stand' | 'office', at: number} | undefined
+    /** The next tap says where those who are selected shall go */
+    let sending = false
     const select = (all: Mine[]) => {
         view.selected = new Set(all)
         looks = undefined
+        sending = false
         noteUntil = 0
     }
     const toggle = (k: Mine) => select(view.selected.has(k) ? chosen().filter(o => o !== k) : [...chosen(), k])
@@ -239,9 +242,20 @@ async function init() {
     }
     /** Why there is nothing to do at that home */
     const whyNoCable = (route: number) => isConnected(game, route) ? 'Your cable is there already.' : lineOf(game, route) > 0 && !owns(game.you, 'fastCable') ? `${names(1)} has connected this home. With faster cable you can win them over.` : ''
-    /** An order for those who are selected, at a point of the page: a role, a talk, or go there */
+    /** They can do that: it is their role, or they have none yet. A role that somebody has changes only when its picture is pressed */
+    const isTheirs = (role: RoleId) => chosen().every(k => (doer(k)?.role ?? role) === role)
+    const send = (p: Point) => {
+        sending = false
+        const to = view.ground(p.x, p.y), one = chosen().length === 1 ? doer(chosen()[0]) : undefined
+        // side by side, not all on one spot
+        chosen().forEach((k, i) => queue.push({type: 'go', x: to.x + (i % 3 - (i ? 1 : 0)) * 1100, y: to.y + (i / 3 | 0) * 1100, ...k === 'you' ? {} : {who: k}}))
+        if (one?.role) say(`${nameOf(chosen()[0])}: on the way. After that the work as a ${ROLES[one.role].name.toLowerCase()} goes on.`)
+        view.mark(to)
+        sound.play('order')
+    }
+    /** An order for those who are selected, at a point of the page: where they work, a talk, or go there */
     const command = (p: Point) => {
-        const work = isNobody() ? undefined : workAt(p)
+        const here = isNobody() ? undefined : workAt(p), work = here && isTheirs(here.role) ? here : undefined
         noteUntil = 0
         if (work) {
             const {role, at, says} = work, why = role === 'layer' ? whyNoCable(at!) : ''
@@ -259,19 +273,18 @@ async function init() {
             return
         }
         if (isNobody()) return say(fit('Nobody is selected. Tap somebody first, then say where they shall go.'))
-        const to = view.ground(p.x, p.y)
-        // side by side, not all on one spot
-        chosen().forEach((k, i) => queue.push({type: 'go', x: to.x + (i % 3 - (i ? 1 : 0)) * 1100, y: to.y + (i / 3 | 0) * 1100, ...k === 'you' ? {} : {who: k}}))
-        view.mark(to)
-        sound.play('order')
+        send(p)
     }
     let last = {at: 0, who: undefined as Mine | undefined}
+    /** The picture of this role is to be pressed first */
+    let asksFor: {role: RoleId, until: number} | undefined
     const tap = (p: Point, more = false) => {
         if (placing) {
             place(view.ground(p.x, p.y))
             sound.play('click')
             return
         }
+        if (sending) return send(p)
         const mine = view.onMine(game, p.x, p.y)
         if (mine === undefined) {
             const yours = isNobody() ? yoursAt(p) : undefined
@@ -282,8 +295,14 @@ async function init() {
                 sound.play('select')
                 return
             }
-            // like in every strategy game: a click on nothing selects nobody, and the right button sends them there. A finger has only one button
-            if (isTouch() || !isNobody() && workAt(p) || view.onNeighbour(p.x, p.y) >= 0) command(p)
+            const work = isNobody() ? undefined : workAt(p)
+            if (work && !isTheirs(work.role)) {
+                // not in secret: one is told which picture to press
+                asksFor = {role: work.role, until: performance.now() + 5000}
+                return say(`${chosen().length > 1 ? 'Not all of them have' : chosen()[0] === 'you' ? 'You do not have' : `${nameOf(chosen()[0])} does not have`} the role for this. Tap ${ROLES[work.role].name} first.`)
+            }
+            // like in every strategy game: a tap on nothing selects nobody. The right button or Walk sends them there
+            if (work || view.onNeighbour(p.x, p.y) >= 0) command(p)
             else {
                 select([])
                 askedUntil = 0
@@ -408,7 +427,8 @@ async function init() {
             if ((e.target as HTMLElement).closest?.('button')) return
             e.preventDefault()
             space = true
-        } else if (k === 'Escape') placing ? place() : isNobody() ? pause() : select([])
+        } else if (k === 'Escape') placing ? place() : isNobody() ? openMenu() : select([])
+        else if (k === 'p') pause(!paused)
         else if (k === '+' || k === '=') zoomBy(0.85)
         else if (k === '-') zoomBy(1 / 0.85)
         else if (k === 'h') home()
@@ -568,7 +588,10 @@ async function init() {
         sound.play('select')
         place()
         noteUntil = 0
-        if (id === 'bigger') {
+        const was = sending
+        sending = false
+        if (id === 'walk') sending = !was
+        else if (id === 'bigger') {
             const why = whyNot(game, looks!.what, looks!.at)
             if (drops(looks!.what, looks!.at)) return
             if (why) say(why)
@@ -585,7 +608,7 @@ async function init() {
             panel.setAttribute('aria-label', 'What you can do with it')
             return writeButtons(panel, next ? button('bigger', lookOfGood(looks.what, looks.at), `${icon(looks.what)}<span>${next.name}</span>${costs(looks.what, looks.at)}`) : '')
         }
-        writeButtons(panel, all.length ? roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`)).join('') :
+        writeButtons(panel, all.length ? roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''} ${asksFor?.role === k && performance.now() < asksFor.until ? 'asks' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`)).join('') + button('walk', `role walk ${sending ? 'on' : ''}`, `${icon('shoes')}<span>Walk</span>`) :
             goodsOf(game).filter(k => k !== 'worker').map(k => button(k, `${lookOfGood(k)} ${k === 'age' ? 'next' : ''}`, `${icon(signOf(k))}<span>${wordsOf(k).name}</span>${costs(k)}`)).join(''))
     }
     // ── in the middle: who that is and what they do, or how it goes ──────────────────────────────────────────────────
@@ -634,19 +657,20 @@ async function init() {
         bar.hidden = !part
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
     }
-    const saysOf = (u: Doer) => u.away ? 'At home until the morning.' : u.job ? DOING[u.job] : u.path.length ? 'On the way.' : u.role ? waitsFor(game, u) : u === game.you ? 'You are free to walk around and find things. Or take a role yourself.' : 'Has no role yet. Tap a picture.'
+    const saysOf = (u: Doer) => u.away ? 'At home until the morning.' : u.job ? DOING[u.job] : u.path.length ? u.role ? `On the way. After that the work as a ${ROLES[u.role].name.toLowerCase()} goes on.` : 'On the way.' : u.role ? waitsFor(game, u) : u === game.you ? 'You are free to walk around and find things. Or take a role yourself.' : 'Has no role yet. Tap a picture.'
     const saysAbout = ({what, at}: NonNullable<typeof looks>) => {
         const next = biggerThan(game, what, at)
-        if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, then tap this stand. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
+        if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, and tap Seller. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
         if (!next) return 'It does not get any bigger. For more people buy another office.'
         const {tables, room} = next as typeof SIZES.office[number]
         return `Made bigger it has tables for ${tables} people, and room for ${PLACES.metal.room * room} of each: metal, wires and chips.`
     }
     const showLine = (news: boolean) => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
-        const text = placing ? fits(placing) ? placed === 'office' ? 'Your office can be here. Or tap another place: near a scrap heap or many homes your people walk less.' : 'Your stand can be here. Or tap another place beside a path, near houses: people see it when they walk past.' : 'It does not fit here. Tap another place.' : !speed ? 'Paused. Move the slider to go on.' : news ? note : one ? saysOf(one) : all.length ? 'What shall they be? Tap a picture. Or tap a name, to give only that one another role.' : looks ? saysAbout(looks) : status(game)
+        const text = placing ? fits(placing) ? placed === 'office' ? 'Your office can be here. Or tap another place: near a scrap heap or many homes your people walk less.' : 'Your stand can be here. Or tap another place beside a path, near houses: people see it when they walk past.' : 'It does not fit here. Tap another place.' : sending ? 'Where to? Tap the place.' : news ? note : one ? saysOf(one) : all.length ? 'What shall they be? Tap a picture. Or tap a name, to give only that one another role.' : looks ? saysAbout(looks) : status(game)
         if (line.textContent !== fit(text)) line.textContent = fit(text)
-        buyHere.hidden = $('later').hidden = !placing
+        buyHere.hidden = !placing
+        $('later').hidden = !placing && !sending
         if (!placing) return
         buyHere.textContent = `Build it here: ${costOf(game, placed)} cash, ${listOf(takesOf(game, placed))}`
         buyHere.toggleAttribute('disabled', !fits(placing))
@@ -668,7 +692,10 @@ async function init() {
         queue.push({type: 'buy', what: placed, ...placing})
         place()
     }
-    $('later').onclick = () => place()
+    $('later').onclick = () => {
+        place()
+        sending = false
+    }
     const put = (el: HTMLElement, p: Point) => {
         // on the page, whole
         const half = el.offsetWidth / 2 + 8, x = Math.max(half, Math.min(innerWidth - half, p.x)), y = Math.max(el.offsetHeight + 90, p.y)
@@ -696,7 +723,7 @@ async function init() {
         if (hiddenGoal === goalAt) goal.hidden = true
         if (next) write(goal, `<b>Next</b> ${next}`)
         // on a phone there is one line: what is new, or what comes next
-        document.body.classList.toggle('quiet', isNobody() && !looks && !placing && time * 1000 >= noteUntil && !!speed)
+        document.body.classList.toggle('quiet', isNobody() && !looks && !placing && time * 1000 >= noteUntil)
         $('mapButton').hidden = map.hidden
         // who you tapped speaks. The others have small signs
         const speaks = time * 1000 < askedUntil && talk(game, game.npcs[asked], true) ? asked : -1
@@ -901,7 +928,7 @@ async function init() {
     // ── one thing after the other ────────────────────────────────────────────────────────────────────────────────────
     /** What comes next at the beginning: until it is so. Who has done all of it knows how it goes */
     const homesFound = () => new Set(HOMES.filter((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house)).map(h => h.house)).size
-    const saves = () => `you have ${Math.min(cashOf(game.you), costOf(game, 'age'))} of ${costOf(game, 'age')} cash`, NOBODY = () => isTouch() ? 'the ✕' : 'empty ground'
+    const saves = () => `you have ${Math.min(cashOf(game.you), costOf(game, 'age'))} of ${costOf(game, 'age')} cash`, NOBODY = () => 'empty ground'
     const GOALS: [() => string, () => boolean][] = [
         [() => `Look around: ${isTouch() ? 'drag with a finger' : 'move two fingers on the trackpad, or drag with the right mouse button'}`, () => moved],
         [() => isNobody() ? 'Buy a stand: tap Stand at the bottom left' : `Buy a stand. Tap ${NOBODY()}, and you see what you can buy`, () => game.stands.length > 0],
@@ -909,7 +936,7 @@ async function init() {
         [() => 'Buy a worker: tap + Worker on the left', () => game.workers.length > STAGES[game.stage].workers.length || game.age > 0],
         [() => 'Give them a role: tap them, then a picture', () => game.workers.every(w => w.role) || game.age > 0],
         [() => `Buy something better${isNobody() ? '' : `: tap ${NOBODY()} to see what there is`}`, () => BETTER.some(k => owns(game.you, k)) || game.age > 0],
-        [() => `Find more people: tap yourself, then ${isTouch() ? 'tap' : RIGHT()} far away on a path`, () => homesFound() > 2 || game.age > 0],
+        [() => `Find more people: tap yourself, then ${isTouch() ? 'Walk, and then a place' : RIGHT()} far away on a path`, () => homesFound() > 2 || game.age > 0],
         [() => 'Buy a second stand where other people live, and make somebody a seller', () => game.stands.length > 1 || game.age > 1],
         [() => `Make a stand or your office bigger: tap ${isNobody() ? 'it' : NOBODY() + ', then the stand'}`, () => game.stands.some(o => o.level) || game.offices.some(o => o.level > STAGES[game.stage].office) || game.age > 0],
         [() => `Get to the ${AGES[1]?.name}: ${saves()}`, () => game.age > 0],
@@ -924,7 +951,7 @@ async function init() {
     /** Who begins alone does all of it with their own hands first */
     const ALONE: typeof GOALS = [
         GOALS[0], [() => game.you.role === 'builder' ? 'You make a computer now. Wait until the first one is ready' : 'Make a computer: tap yourself, then the picture of the builder', () => inStock(game) > 0 || game.stands.length > 0], GOALS[1],
-        [() => game.you.role === 'seller' ? 'You put up the stand, and bring computers. Then wait for the first buyer' : 'Sell them yourself: tap yourself, then the stand', () => !!game.sold], ...GOALS.slice(3),
+        [() => game.you.role === 'seller' ? 'You put up the stand, and bring computers. Then wait for the first buyer' : 'Sell them yourself: tap yourself, then the picture of the seller', () => !!game.sold], ...GOALS.slice(3),
     ]
     const goals = () => game.stage === 'garage' ? ALONE : GOALS
     let goalAt = 0
@@ -1143,11 +1170,11 @@ async function init() {
     const showHint = (time: number) => {
         if (time - hinted < 0.08) return
         hinted = time
-        const p = over, mine = p && !placing ? view.onMine(game, p.x, p.y) : undefined, work = p && mine === undefined && !placing && !isNobody() ? workAt(p) : undefined, who = p && mine === undefined && !work && !placing ? view.onNeighbour(p.x, p.y) : -1
+        const p = over, mine = p && !placing ? view.onMine(game, p.x, p.y) : undefined, work_ = p && mine === undefined && !placing && !sending && !isNobody() ? workAt(p) : undefined, work = work_ && isTheirs(work_.role) ? work_ : undefined, who = p && mine === undefined && !work && !placing ? view.onNeighbour(p.x, p.y) : -1
         const yours = p && mine === undefined && !placing && isNobody() ? yoursAt(p) : undefined
         const text = mine !== undefined ? view.selected.has(mine) ? '' : `Click: select ${mine === 'you' ? 'yourself' : nameOf(mine)}` : work ? `Click: ${small(work.says)}` : yours ? `Click: look at your ${yours.what}` : who >= 0 ? `Click: talk to ${NPCS[who].name}` : ''
         hint.hidden = !text
-        canvas.style.cursor = placing ? 'crosshair' : text ? 'pointer' : 'default'
+        canvas.style.cursor = placing || sending ? 'crosshair' : text ? 'pointer' : 'default'
         if (!p || !text) return
         if (hint.textContent !== text) hint.textContent = text
         hint.style.transform = `translate(${Math.min(p.x + 16, innerWidth - hint.offsetWidth - 8)}px, ${p.y + 20}px)`
@@ -1204,17 +1231,17 @@ async function init() {
     const help = $('help'), CONTROLS: [string, string, string][] = [
         ['Select somebody', 'Click them, or their name on the left', 'Tap them, or their name on the left'],
         ['Select several', 'Drag a box around them, or click with shift', 'Press long, then drag a box'],
-        ['Select nobody', 'Click on empty ground, or press Esc', 'Tap the same person again, or ✕ beside their name'],
-        ['Give them a role', 'Click a picture at the bottom left. Or click the scrap heap, the office or a stand', 'Tap a picture at the bottom. Or tap the scrap heap, the office or a stand'],
-        ['Say where they work', 'Click a scrap heap or a stand. With a cable layer, click a home', 'Tap a scrap heap or a stand. With a cable layer, tap a home'],
-        ['Send them somewhere', 'Right-click. On a trackpad tap with two fingers', 'Tap the ground'],
+        ['Select nobody', 'Click on empty ground, or press Esc', 'Tap empty ground, or Done beside their name'],
+        ['Give them a role', 'Click a picture at the bottom left', 'Tap a picture at the bottom'],
+        ['Say where they work', 'Click the place: a scrap heap for a collector, a stand for a seller, a home for a cable layer', 'Tap the place: a scrap heap for a collector, a stand for a seller, a home for a cable layer'],
+        ['Send them somewhere', 'Right-click, on a trackpad with two fingers. Or click Walk, and then the place', 'Tap Walk, and then the place'],
         ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
         ['Play with an AI', 'The arrow on the right: it gives you a link for your AI chat', 'The arrow on the right: it gives you a link for your AI chat'],
         ['See whose is what', 'Press C, or the three colours on the right', 'The three colours on the right'],
         ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
         ['Buy something', 'Select nobody: then it is at the bottom left', 'Select nobody: then it is at the bottom'],
-        ['Take a break', 'Press Esc, or Menu at the top right', 'Menu at the top right'],
+        ['Pause', 'Press P, or the button at the top right. You can still give orders', 'The button at the top right. You can still give orders'],
         ['Who has no role', 'A red ? shows it. Press . for the next one', 'A red ? shows it'],
         ['Who has nothing to do', 'A red ! shows it. Select them to read why', 'A red ! shows it. Select them to read why'],
     ]
@@ -1283,7 +1310,7 @@ async function init() {
             code_ = newCode()
             stored = 0
             menu.code = undefined
-            speed = 1
+            paused = false
             slider.value = '1'
             setSpeed()
             menu.show()
@@ -1328,14 +1355,14 @@ async function init() {
             return undefined
         }
     }
-    const pause = () => {
+    const openMenu = () => {
         if (menu.screen || showing) return
         void save(true)
         menu.show('pause')
     }
     $('menuButton').onclick = () => {
         sound.play('select')
-        pause()
+        openMenu()
     }
     addEventListener('keydown', e => {
         if (e.key === 'Escape' && menu.screen) {
@@ -1344,13 +1371,28 @@ async function init() {
         }
     }, true)
     addEventListener('pointerdown', () => settings.music && music.start())
-    const slider = $<HTMLInputElement>('speed'), setSpeed = () => {
-        speed = Number(slider.value)
-        const text = speed ? `${speed}×` : 'Paused'
+    /** The game stands still, and one can look around and give orders */
+    let paused = false
+    const slider = $<HTMLInputElement>('speed'), pauseButton = $('pause'), setSpeed = () => {
+        speed = paused ? 0 : Number(slider.value)
+        const text = paused ? 'Paused' : `${slider.value}×`
         $('speedIs').textContent = text
-        slider.setAttribute('aria-valuetext', speed ? `${speed} times` : text)
+        slider.setAttribute('aria-valuetext', paused ? text : `${slider.value} times`)
+        pauseButton.setAttribute('aria-label', paused ? 'Go on' : 'Pause')
+        pauseButton.classList.toggle('on', paused)
+        $('paused').hidden = !paused
     }
-    slider.oninput = setSpeed
+    const pause = (on: boolean) => {
+        paused = on
+        setSpeed()
+        sound.play('select')
+    }
+    pauseButton.onclick = () => pause(!paused)
+    $('paused').onclick = () => pause(false)
+    slider.oninput = () => {
+        paused = false
+        setSpeed()
+    }
     // the arrow keys are for the field
     slider.onchange = () => slider.blur()
     setSpeed()

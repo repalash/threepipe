@@ -28,6 +28,7 @@ const safe = (text: string) => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)
 export class Menu {
     screen?: Screen
     private _back: Screen = 'start'
+    private _drawn?: Screen
     private _result?: Result
     /** There is a game to go on with */
     saved?: string
@@ -129,6 +130,10 @@ export class Menu {
     private _draw() {
         const {screen, settings: s} = this, el = this._el
         el.hidden = !screen
+        // it comes in once, and not again when only something on it has changed
+        const isNew = screen !== this._drawn
+        this._drawn = screen
+        el.classList.toggle('comes', isNew)
         document.body.classList.toggle('menu', !!screen)
         document.body.dataset.screen = screen ?? ''
         if (!screen) return
@@ -142,11 +147,12 @@ export class Menu {
             start: () => `${title}<p>From a garage to one of the biggest companies there are.</p><nav>${this.saved ? button('go', `Go on<small>${this.saved}</small>`, 'main') : ''}${button('new', 'New game', this.saved ? '' : 'main')}${button('code', 'Go on with a code')}${button('controls', 'Controls')}${button('settings', 'Settings')}</nav>`,
             new: () => `<h2>New game</h2><label>Your company<input type="text" maxlength="18" placeholder="Your company" autocomplete="off" spellcheck="false" value="${safe(s.name)}"></label>${choice('Where do you begin?', 'stage', STAGES, s.stage)}${choice('Who do you play against?', 'level', LEVELS, s.level, s.best[`${s.stage} ${s.level}`])}<nav>${button('play', 'Start', 'main')}${back}</nav>`,
             code: () => `<h2>Go on with a code</h2><label>The code of your game<input type="text" maxlength="20" placeholder="ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p>${this._note || 'You find it in the menu of the game, on the other device.'}</p><nav>${button('open', 'Go on', 'main')}${back}</nav>`,
-            pause: () => `<h2>Break</h2><p>${this.code ? 'Your game is saved. With this code you can go on with it on any device:' : 'Your game is saved in this browser.'}</p>${this.code ? `<div class="code" data-private><b>${this.code}</b><button type="button" data-do="copy" data-text="${this.code}">Copy</button></div>` : ''}<nav>${button('go', 'Go on', 'main')}${button('controls', 'Controls')}${button('settings', 'Settings')}${button('leave', 'Back to the start')}</nav>`,
+            pause: () => `<h2>Menu</h2><p>The game stands still. ${this.code ? 'Your game is saved. With this code you can go on with it on any device:' : 'Your game is saved in this browser.'}</p>${this.code ? `<div class="code" data-private><b>${this.code}</b><button type="button" data-do="copy" data-text="${this.code}">Copy</button></div>` : ''}<nav>${button('go', 'Go on', 'main')}${button('controls', 'Controls')}${button('settings', 'Settings')}${button('leave', 'Back to the start')}</nav>`,
             settings: () => `<h2>Settings</h2><div class="rows">${onOff('music', 'Music')}${onOff('sound', 'Sounds')}<div class="row"><b>Picture</b><span>${button('picture', 'Best', s.picture === 'best' ? 'on' : '', 'best')}${button('picture', 'Fast', s.picture === 'fast' ? 'on' : '', 'fast')}</span></div></div><nav>${back}</nav>`,
             controls: () => `<h2>Controls</h2>${this._on.controls()}<nav>${back}</nav>`,
             end: () => this._end(button),
         }[screen]()
+        if (!isNew) return
         el.scrollTop = 0
         const input = el.querySelector('input')
         if (input && matchMedia('(pointer: fine)').matches && !s.name) input.focus()

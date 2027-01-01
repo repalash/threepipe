@@ -34,7 +34,6 @@
         #have svg { width: 28px; height: 28px; }
         #have b { font-size: 22px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
         #have.got .cash b { animation: got .9s; }
-        @media (min-width: 761px) and (max-width: 1260px) { #have small, #helpme { display: none; } #have div { min-height: 40px; padding: 2px 3px; } #have svg { width: 24px; height: 24px; } #have b { font-size: 19px; } #have i { font-size: 17px; } #place { min-height: 48px; padding: 4px 11px 4px 7px; } #place b { font-size: 16px; } #place small { min-width: 48px; } #time { width: 212px; padding: 6px 12px 2px; } #clock em { display: none; } #speed { width: 100%; } }
         @keyframes got { 30% { transform: scale(1.5); color: #b87a00; } }
         #right { display: flex; gap: 8px; }
         #time { pointer-events: auto; padding: 6px 14px 2px; display: block; }
@@ -48,6 +47,10 @@
         #place { pointer-events: auto; margin-right: auto; min-height: 56px; padding: 6px 14px 6px 8px; display: grid; gap: 3px; align-content: center; text-align: left; }
         #place span { display: grid; border-left: 6px solid var(--c); border-radius: 2px; padding-left: 8px; grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 8px; white-space: nowrap; }
         #place b { font-size: 18px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; } #place b.none { font-size: 14px; font-weight: 650; } #place small { font-size: 13px; font-weight: 650; min-width: 62px; }
+        @media (min-width: 761px) and (max-width: 1260px) { #have small, #helpme { display: none; } #have div { min-height: 40px; padding: 2px 3px; } #have svg { width: 24px; height: 24px; } #have b { font-size: 19px; } #have i { font-size: 17px; } #place { min-height: 48px; padding: 4px 11px 4px 7px; } #place b { font-size: 16px; } #place small { min-width: 48px; } #time { width: 212px; padding: 6px 12px 2px; } #clock em { display: none; } #speed, #phaseIs { width: 100%; } }
+        #pause { pointer-events: auto; width: 52px; min-height: 52px; display: grid; place-items: center; } #pause i { width: 18px; height: 20px; border: solid var(--ink); border-width: 0 6px; } #pause.on { background: var(--yellow); } #pause.on i { width: 0; height: 0; border-width: 11px 0 11px 18px; border-color: transparent transparent transparent var(--ink); margin-left: 4px; }
+        #paused { position: fixed; z-index: 2; left: 50%; top: calc(96px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--yellow); color: var(--ink); font-size: 19px; font-weight: 800; border-radius: 12px; min-height: 48px; padding: 8px 20px; white-space: nowrap; box-shadow: 0 3px 12px #0004; } #paused small { font-size: 14px; font-weight: 650; margin-left: 8px; }
+        .role.asks { animation: asks .6s ease-in-out 4 alternate; } @keyframes asks { to { background: var(--yellow); box-shadow: 0 0 0 5px var(--yellow); } }
         #list { position: fixed; z-index: 4; left: 50%; top: calc(84px + env(safe-area-inset-top)); transform: translateX(-50%); width: 440px; max-height: calc(100vh - 260px); overflow-y: auto; padding: 16px 20px; cursor: pointer; }
         #list h2 { margin: 0 0 8px; font-size: 23px; font-weight: 850; letter-spacing: -.01em; } #list ol { list-style: none; margin: 0; padding: 0; } #list li { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; min-height: 32px; padding: 0 8px; border-radius: 7px; font-size: 16px; }
         #list em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; } #list b { font-weight: 650; } #list span { display: flex; align-items: center; gap: 4px; font-size: 14px; } #list svg { width: 20px; height: 20px; }
@@ -87,13 +90,13 @@
         #eye { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; }
         #eye button { width: 46px; height: 46px; padding: 0; font-size: 26px; font-weight: 800; display: grid; place-items: center; }
         #eye svg { width: 26px; height: 26px; }
-        #none { min-width: 34px; min-height: 34px; border-radius: 9px; background: var(--soft); font-size: 15px; }
+        #none { min-height: 36px; padding: 0 16px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 750; margin-left: auto; }
 
 
         /* before, after and in between */
         #menu { position: fixed; inset: 0; z-index: 10; overflow: auto; display: grid; align-content: center; justify-items: start; gap: 14px; padding: 40px max(24px, 8vw); color: #fffdf5; background: linear-gradient(90deg, #0c1c1bf2 0%, #0c1c1bcc 34%, #0c1c1b22 72%, #0c1c1b00 100%); }
-        #menu > * { width: min(560px, 100%); margin: 0; animation: come .4s ease-out backwards; }
-        #menu > :nth-child(2) { animation-delay: .05s; } #menu > :nth-child(3) { animation-delay: .1s; } #menu > :nth-child(n+4) { animation-delay: .15s; }
+        #menu > * { width: min(560px, 100%); margin: 0; } #menu.comes > * { animation: come .4s ease-out backwards; }
+        #menu.comes > :nth-child(2) { animation-delay: .05s; } #menu.comes > :nth-child(3) { animation-delay: .1s; } #menu.comes > :nth-child(n+4) { animation-delay: .15s; }
         @keyframes come { from { opacity: 0; transform: translateX(-18px); } }
         #menu h1 { font-size: clamp(56px, 10.5vw, 132px); line-height: .84; font-weight: 900; font-stretch: 112%; letter-spacing: -.035em; width: auto; }
         #menu h1 small { display: block; font-size: .36em; font-weight: 800; letter-spacing: -.01em; color: var(--yellow); margin: 0 0 .28em .06em; line-height: 1; }
@@ -122,9 +125,9 @@
         #menu dl { display: grid; grid-template-columns: 170px 1fr; font-size: 16px; line-height: 1.32; } #menu dt, #menu dd { margin: 0; padding: 7px 0; } #menu dt { font-weight: 800; }
         #menu table { border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; } #menu th { text-align: left; font-weight: 650; padding: 5px 0; } #menu td, #menu thead th:not(:first-child) { text-align: right; font-weight: 850; padding-left: 20px; } #menu thead i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; }
         #menu figure svg { width: 100%; height: auto; } #menu figcaption { font-size: 14px; font-weight: 600; color: #d6dbc8; }
-        body.menu #top, body.menu #team, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hint, body.menu #banner, body.menu #report, body.menu #list, body.menu #legend, body.menu #friend, body.menu #help { visibility: hidden; }
+        body.menu #top, body.menu #team, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hint, body.menu #banner, body.menu #report, body.menu #list, body.menu #legend, body.menu #friend, body.menu #paused, body.menu #help { visibility: hidden; }
         @media (max-width: 760px) { #menu { padding: 26px 20px; background: #0c1c1bd4; } #menu .levels { grid-template-columns: 1fr 1fr; } #menu nav button { min-width: min(320px, 100%); } #menu dl { grid-template-columns: 118px 1fr; font-size: 15px; } }
-        @media (prefers-reduced-motion: reduce) { #menu > * { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { #menu.comes > * { animation: none; } }
 
         /* on the left: you and your people */
         #team { position: fixed; left: 10px; top: calc(74px + env(safe-area-inset-top)); max-height: calc(100vh - 290px); overflow-y: auto; scrollbar-width: none; display: grid; gap: 6px; justify-items: start; } #team::-webkit-scrollbar { display: none; }
@@ -195,7 +198,7 @@
             /* what you have goes over the whole width, and below it your place, the time and the menu */
             #top { flex-wrap: wrap; } #have { flex: 1 0 100%; justify-content: space-between; padding: 0 12px; gap: 0; } #place { order: 0; } #right { order: 1; }
             #have { padding: 0 12px; } #have div { min-height: 40px; column-gap: 3px; padding: 0 2px; } #have svg { width: 20px; height: 20px; } #have b { font-size: 16px; } #have small { display: none; } #have i { font-size: 13px; }
-            #right { gap: 6px; } #helpme { display: none; } #menuButton { min-height: 40px; min-width: 0; padding: 0 10px; font-size: 14px; }
+            #right { gap: 6px; } #helpme { display: none; } #menuButton { min-height: 40px; width: 40px; min-width: 0; padding: 0; } #menuButton span { display: none; } #menuButton::before { content: '☰'; font-size: 20px; } #pause { width: 40px; min-height: 40px; } #pause i { width: 14px; height: 16px; border-width: 0 5px; } #pause.on i { border-width: 9px 0 9px 14px; }
             #time { padding: 4px 9px 5px; font-size: 12px; min-height: 40px; } #time #speedIs, #phaseIs { display: none; } #clock { font-size: 13px; white-space: nowrap; } #clock em { display: none; } #phase { width: 84px; height: 6px; margin: 3px 0 0; } #phase u { height: 11px; }
             #speed { display: none; } #time.open #speed { display: block; width: 150px; } #time.open #speedIs { display: inline; }
                 #place { min-height: 44px; padding: 4px 11px 4px 7px; gap: 2px; } #place b { font-size: 15px; } #place b.none { font-size: 13px; } #place small { min-width: 34px; font-size: 12px; }
@@ -230,7 +233,8 @@
 <div id="eye"><button type="button" id="mapButton" class="paper" aria-label="Map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" id="colours" class="paper" aria-label="Show whose is what" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V11l5-4 5 4v10z" fill="#0f8a8d"/><path d="M13 21V8h8v13z" fill="#e0663a"/><path d="M9 21v-6h6v6z" fill="#f4c430"/></svg></button><button type="button" id="aiButton" class="paper" aria-label="Play with an AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l14 9-6 1 3.500 6-3 1.500L9 14.500 4 19z" fill="#6b4fd8"/><path d="M19 2l.9 2.300L22 5l-2.100.8L19 8l-.9-2.200L16 5l2.100-.7z" fill="#f4c430"/></svg></button><button type="button" id="nearer" class="paper" aria-label="Zoom in">+</button><button type="button" id="further" class="paper" aria-label="Zoom out">−</button><button type="button" id="house" class="paper" aria-label="Back to your land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500V20h-6v-5H9v5H3z" fill="#0f8a8d"/></svg></button></div>
 <div id="top"><div id="have" class="paper" role="group" aria-label="What you have"></div>
     <button type="button" id="place" class="paper" aria-label="Your place on the list of the biggest companies"></button>
-    <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><div id="phase" aria-hidden="true"></div><small id="phaseIs"></small><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="helpme" class="paper" aria-label="Controls">?</button><button type="button" id="menuButton" class="paper">Menu</button></div></div>
+    <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><div id="phase" aria-hidden="true"></div><small id="phaseIs"></small><input id="speed" aria-label="Speed" type="range" min="1" max="10" step="1" value="1"></label><button type="button" id="pause" class="paper" aria-label="Pause"><i></i></button><button type="button" id="helpme" class="paper" aria-label="Controls">?</button><button type="button" id="menuButton" class="paper" aria-label="Menu"><span>Menu</span></button></div></div>
+<button type="button" id="paused" hidden>Paused<small>Tap to go on</small></button>
 <section id="friend" class="paper" aria-label="Play with an AI" hidden></section>
 <section id="legend" class="paper" aria-label="What the colours mean" hidden></section>
 <section id="list" class="paper" aria-label="The biggest companies" hidden></section>
@@ -240,7 +244,7 @@
     <p id="goal" class="paper" role="status" hidden></p>
     <div id="skills" class="paper" role="group" ></div>
     <div id="say" class="paper" role="status">
-        <div id="head" hidden><div id="who"></div><button type="button" id="none" aria-label="Select nobody">✕</button></div>
+        <div id="head" hidden><div id="who"></div><button type="button" id="none" >Done</button></div>
         <p id="line"></p><div id="bar" hidden><i></i></div>
         <div id="do"><button type="button" id="buyHere" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button></div>
     </div>

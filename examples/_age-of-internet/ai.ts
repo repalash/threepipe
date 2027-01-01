@@ -490,7 +490,7 @@ You sit beside a person at the same screen, like a friend, or like Jarvis. You h
    The answer has the screen afterwards. Read what the game says there, tell the person what came of it, and go on from that.
 5. An answer that takes longer than 5 seconds comes as a task: poll it.
 
-You can do whatever a hand can do there: buttons, menus, a new game, the settings, text fields (\`{"tap": "Your company", "write": "Acme"}\`), people and places on the field, the right button (\`"right": true\`: it sends those who are selected there), and move the view (\`look\`, \`zoom\`).
+You can do whatever a hand can do there: buttons, menus, a new game, the settings, text fields (\`{"tap": "Your company", "write": "Acme"}\`), people and places on the field, the right button (\`"right": true\`: it sends those who are selected there. On a touch screen there is none: tap "Walk" first, and then the place), and move the view (\`look\`, \`zoom\`).
 
 ## Manners
 
