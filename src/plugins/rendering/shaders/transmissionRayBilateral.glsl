@@ -37,7 +37,8 @@ void main() {
     }
     float size = 9.0 * clamp(rp * 8.0, 0.0, 1.0) * clamp(variance * 2.0, 0.0, 1.0);
     int count = int(mix(1.0, 15.0, clamp(variance * 2.0, 0.0, 1.0)));
-    vec2 noise = vec2(rayNoise(gl_FragCoord.xy, frameIndex, 3.0), rayNoise(gl_FragCoord.xy, frameIndex, 5.0));
+    // the offset of the kernel: blue noise from half a tile away, so not the numbers of the spatial pass's rotation
+    vec2 noise = blueNoise4(gl_FragCoord.xy + 32.0, frameIndex).zw;
     vec3 P = rayUvToView(vUv, depthToViewZ(depth), projection);
     vec3 N = normalize(normal);
     // EEVEE's gaussian factor for a standard deviation of 1.5 over the size, for exp2

@@ -56,19 +56,12 @@ float transmissionNoise(const in float seed) {
     return fract(magic.z * fract(dot(gl_FragCoord.xy + seed * vec2(2.083, 4.867), magic.xy)));
 }
 
-// Two uniform numbers per pixel and frame for a 2D sample, as EEVEE's blue noise and per-frame offset: the R2 sequence of
-// the frame (Roberts, "The Unreasonable Effectiveness of Quasirandom Sequences", 2018), so a pixel's frames cover the
-// square evenly and its accumulation converges fast, shifted per pixel by a random offset (pcg3d, Jarzynski and Olano,
-// "Hash Functions for GPU Rendering", JCGT 2020), so neighbouring pixels are independent (the ray reuse of the denoiser
-// takes their samples together). Two calls of transmissionNoise would be functions of one number (a curve).
+// Two uniform numbers per pixel and frame for a 2D sample, as EEVEE: blue noise in space, shifted each frame by the R2
+// sequence (blueNoise2 of blueNoiseHelpers.glsl), so a frame's error is fine-grained (the ray reuse of the denoiser takes
+// neighbouring samples together, and they cover the lobe evenly) and a pixel's frames cover the square evenly, so its
+// accumulation converges fast. Two calls of transmissionNoise would be functions of one number (a curve).
 vec2 transmissionNoise2(const in float frame) {
-    uvec3 v = uvec3(uvec2(gl_FragCoord.xy), 7919u);
-    v = v * 1664525u + 1013904223u;
-    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
-    v ^= v >> 16u;
-    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
-    vec2 offset = vec2(v.xy) * (1. / 4294967296.);
-    return fract(offset + frame * vec2(0.7548776662466927, 0.5698402909980532));
+    return blueNoise2(gl_FragCoord.xy, frame);
 }
 
 // A GGX microfacet normal around n (Walter et al. 2007, "Microfacet Models for Refraction", eq. 35-36: importance

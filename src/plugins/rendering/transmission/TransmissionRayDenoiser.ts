@@ -17,6 +17,7 @@ import {serialize} from 'ts-browser-helpers'
 import {uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {shaderUtils} from '../../../utils'
 import cameraHelpers from '../../../utils/shaders/cameraHelpers.glsl'
+import blueNoiseHelpers from '../../../utils/shaders/blueNoiseHelpers.glsl'
 import unpackGbuffer from '../../pipeline/shaders/GBufferPlugin.unpack.glsl'
 import transmissionBtdf from '../shaders/transmissionBtdf.glsl'
 import transmissionRayCommon from '../shaders/transmissionRayCommon.glsl'
@@ -24,8 +25,8 @@ import transmissionRaySpatial from '../shaders/transmissionRaySpatial.glsl'
 import transmissionRayTemporal from '../shaders/transmissionRayTemporal.glsl'
 import transmissionRayBilateral from '../shaders/transmissionRayBilateral.glsl'
 
-// The G-buffer unpack (tNormalDepth, getDepthNormal), the camera helpers (projection, depthToViewZ), the lobe of the glass
-// and the helpers of the passes; <packing> first, which cameraHelpers.glsl then does not include again.
+// The G-buffer unpack (tNormalDepth, getDepthNormal), the camera helpers (projection, depthToViewZ), the blue noise, the
+// lobe of the glass and the helpers of the passes; <packing> first, which cameraHelpers.glsl then does not include again.
 const pars = `
 #include <packing>
 #ifndef THREE_PACKING_INCLUDED
@@ -33,6 +34,7 @@ const pars = `
 #endif
 ${cameraHelpers}
 ${unpackGbuffer}
+${blueNoiseHelpers}
 ${transmissionBtdf}
 ${transmissionRayCommon}
 `
@@ -121,6 +123,7 @@ export class TransmissionRayDenoiser {
                 tRawExit: {value: null},
                 tRawLobe: {value: null},
                 frameIndex: {value: 0},
+                blueNoiseTexture: {value: null},
                 exitAlphaScale: {value: 1},
                 maxRadius: {value: 7},
                 planeScale: {value: 10000},
@@ -161,6 +164,7 @@ export class TransmissionRayDenoiser {
                 tRaw: {value: null},
                 tRawExit: {value: null},
                 frameIndex: {value: 0},
+                blueNoiseTexture: {value: null},
                 exitAlphaScale: {value: 1},
                 planeScale: {value: 10000},
                 rayLog: {value: true},
@@ -279,6 +283,7 @@ export class TransmissionRayDenoiser {
         su.tRawExit.value = raw.textures[2]
         su.tRawLobe.value = raw.textures[3]
         su.frameIndex.value = frame
+        su.blueNoiseTexture.value = this._renderer.blueNoiseTexture
         su.exitAlphaScale.value = exitAlphaScale
         su.maxRadius.value = this.spatialEnabled ? this.maxRadius : 0
         su.planeScale.value = this.planeScale
@@ -310,6 +315,7 @@ export class TransmissionRayDenoiser {
             bu.tRaw.value = raw.textures[0]
             bu.tRawExit.value = raw.textures[2]
             bu.frameIndex.value = frame
+            bu.blueNoiseTexture.value = this._renderer.blueNoiseTexture
             bu.exitAlphaScale.value = exitAlphaScale
             bu.planeScale.value = this.planeScale
             bu.rayLog.value = !staticFrame
