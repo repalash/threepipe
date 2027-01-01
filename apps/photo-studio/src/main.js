@@ -15,11 +15,11 @@ let resume = draft,
     choice
 if (params.get('quick') === '1') {
     await Promise.all([import('./quick.css'), import('./goals.css')])
-    // the first page: what to make, before a scene loads. Not when the link says it already
+    // the first page: what to make, before a scene loads. Not when the link says it already, or a reload has a project to go on with
     if (
         !returned &&
         (params.get('start') === '1' ||
-            ![...params.keys()].some(key => ['goal', 'model', 'rig', 'surface', 'view', 'preset'].includes(key)))
+            (!draft && ![...params.keys()].some(key => ['goal', 'model', 'rig', 'surface', 'view', 'preset'].includes(key))))
     ) {
         const {goalPicker} = await import('./goal-picker.js')
         const last = draft ?? (await (await import('./cloud/draft')).listDrafts()).find(d => !d.pristine)

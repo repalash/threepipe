@@ -45,7 +45,7 @@ export function quickEditor(api) {
         '"></label>'
     holder.id = 'quickView'
     holder.innerHTML =
-        '<div id="easyHeader"><div id="easyLogo"><a href="?quick=1" title="Start page">' +
+        '<div id="easyHeader"><div id="easyLogo"><a href="?quick=1&start=1" title="Start page">' +
         document.querySelector('header .mark').outerHTML.replaceAll('blade', 'easyBlade') +
         APP_NAME +
         '</a><button class="beta" title="This is a beta. Send feedback">Beta</button></div>' +
