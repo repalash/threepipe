@@ -158,12 +158,12 @@ void main(){
     }
     if(plain>0){
         // the long shadows fade before the edge of the picture, which goes on in the white of a page
-        float frame=smoothstep(.98,.55,max(abs(clip.x),abs(clip.y)));
+        float frame=smoothstep(.98,.55,max(abs(clip.x),abs(clip.y)))*smoothstep(1.3,.5,d);
         float lit=plain==2?0.:(1.-.75*frame*pool*clamp(dot(projected,vec3(.3333))/weight,0.,1.))*(1.-min(.80,a/16.));
         #ifdef TONE_MAPPING
         gl_FragColor=linearToOutputTexel(vec4(vec3(lit),1.));
         #else
-        gl_FragColor=vec4(vec3(lit*6.),1.); // as light: seen through glass and by the path tracer, which map it to white
+        gl_FragColor=vec4(vec3(lit*1.5),1.); // as light: seen through glass and by the path tracer, which map it to (nearly) white. Brighter would bleach coloured glass
         #endif
         return;
     }

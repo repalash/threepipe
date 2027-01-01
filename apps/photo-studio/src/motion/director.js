@@ -477,7 +477,7 @@ export async function direct(api, kind) {
                 )
             list(
                 'Lighting',
-                [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
+                [[-1, 'From ' + c.take.title], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
                 c.rig,
                 v => {
                     edit(c, 'rig', +v)
@@ -738,7 +738,7 @@ export async function direct(api, kind) {
                         '</button>'
                 )
                 $('Body').querySelector('video').src = url
-                action('Download', () => api.save(blob, file + '.' + ext))
+                action('Download', () => api.save(blob, file + '-' + p.format.replace(':', 'x') + '.' + ext))
             } catch (e) {
                 note(e.message)
             } finally {

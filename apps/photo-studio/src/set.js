@@ -371,6 +371,7 @@ export function buildSet(onEdit, select, roomData) {
             zoom = 1
             detail = false
             layoutName = layout
+            around = null
         }
         loft.visible = layout === 'Studio'
         hardware.visible = layout === 'Soundstage'
@@ -700,6 +701,26 @@ export function buildSet(onEdit, select, roomData) {
         s.extent = furnished ? 6.9 * d : Math.max(0.165, extent)
         dirty = true
     }
+    /** How far to walk around the set, at first, until no light stands between the eye and the product */
+    let around = null
+    function clearView(az, el, range, look) {
+        for (const turn of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7]) {
+            const a = az + turn,
+                from = v(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el))
+                    .multiplyScalar(range)
+                    .add(look),
+                ahead = look.clone().sub(from)
+            const free = s.lamps.every((l, i) => {
+                const to = rigs[i].group.position.clone().sub(from),
+                    along = to.dot(ahead) / ahead.lengthSq()
+                if (along <= 0 || along >= 1) return true
+                // beside the line of sight by its own half width, and half the product's
+                return to.addScaledVector(ahead, -along).length() > (Math.hypot(l.w, l.h) / 2 + 0.3 * (1 - along) + 0.25) * distance
+            })
+            if (free) return turn
+        }
+        return 0
+    }
     function draw() {
         const w = view.clientWidth,
             h = view.clientHeight
@@ -742,9 +763,10 @@ export function buildSet(onEdit, select, roomData) {
                           ? [-0.071, 0.21, 8.2, 40, 0.2]
                           : [0.254, 0.123, 7.48, 47, 0.43]
         const [az, el, range, fov, cy] = overview
+        if (wide && !small && around === null) around = clearView(az, el, range * d, v(0, cy * d, 0))
         const sight = s.camPos.clone().sub(s.target)
         const inspecting = detail && selection === MAX
-        const a = yaw + (inspecting ? Math.atan2(sight.x, sight.z) - 0.56 : az),
+        const a = yaw + (inspecting ? Math.atan2(sight.x, sight.z) - 0.56 : az + (wide && !small ? around : 0)),
             b = T.MathUtils.clamp((inspecting ? 0.43 : el) + pitch, furnished === 'skylight' ? -0.13 : 0.04, 1.5)
         const dir = v(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
         if (top) {
@@ -970,6 +992,7 @@ export function buildSet(onEdit, select, roomData) {
     }
     new ResizeObserver(() => (dirty = true)).observe(view)
     $('setHome').onclick = () => {
+        around = null
         zoom = 1
         yaw = 0
         pitch = 0

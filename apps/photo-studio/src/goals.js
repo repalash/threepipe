@@ -82,7 +82,7 @@ export const goals = [
         id: 'film',
         name: 'Product film',
         info: 'Shots, moves and titles',
-        image: 'watch.webp',
+        image: 'meridian.webp',
         sample: 'watch',
         film: true,
     },

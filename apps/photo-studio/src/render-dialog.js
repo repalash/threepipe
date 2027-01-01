@@ -265,7 +265,9 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
                           ],
                           'photo'
                       )
-                    : ''
+                    : kind === STILL
+                      ? '<p class="hint">A photo in a set keeps its backdrop.</p>'
+                      : ''
             }
             <div class="row">Format<span id="format">${['PNG', isMP4 ? 'MP4' : 'WebM', 'EXR'][kind]}</span></div>
             <div class="row">${kind === MAP ? 'Projection<span>Equirectangular' : 'Color<span>sRGB'}</span></div>`
@@ -371,7 +373,8 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
         photo.recording((busy = true))
         all('#dialogBody button,#dialogBody select').forEach(control => (control.disabled = true))
         $('go').textContent = 'Rendering…'
-        const file = [photo.title, photo.shot, photo.lighting, x + 'x' + y]
+        const clear = kind === STILL && !traced && $('backdrop')?.value === 'clear'
+        const file = [photo.title, photo.shot, photo.lighting, ...(clear ? ['transparent'] : []), x + 'x' + y]
             .map(part => part.trim().replace(/[^\p{L}\p{N}.-]+/gu, '-'))
             .join('_')
             .slice(0, 170)

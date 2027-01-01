@@ -51,7 +51,7 @@ export function navigation(node, {begin, move, finish, zoom, reset, pan, pinch})
     }
     node.oncontextmenu = e => e.preventDefault()
     node.onpointerdown = e => {
-        if (e.button > 2 || points.size >= 2 || e.target.closest('#seam,#byline')) return
+        if (e.button > 2 || points.size >= 2 || e.target.closest('#seam,#byline,button')) return
         e.preventDefault()
         node.setPointerCapture(e.pointerId)
         points.set(e.pointerId, {x: e.clientX, y: e.clientY})
@@ -84,7 +84,7 @@ export function navigation(node, {begin, move, finish, zoom, reset, pan, pinch})
     node.onwheel = e => {
         e.preventDefault()
         const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? node.clientHeight : 1
-        if (!e.ctrlKey && (e.shiftKey || active() || Math.abs(e.deltaX) > 1))
+        if (!e.ctrlKey && (e.shiftKey || Math.abs(e.deltaX) > 1))
             pinch(-(e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * scale, e.shiftKey && !e.deltaX ? 0 : -e.deltaY * scale, 1)
         else zoom(Math.exp(-e.deltaY * scale * (e.ctrlKey ? 0.008 : 0.0014)))
     }

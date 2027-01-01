@@ -347,3 +347,8 @@
         white-space: nowrap;
     }
 }
+/* the watch of the film, closer than on its other card */
+[data-goal='film'] img {
+    object-position: 50% 62%;
+    scale: 1.7;
+}

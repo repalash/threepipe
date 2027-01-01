@@ -89,7 +89,7 @@ async function start({resume, choice}) {
     // An undo step is the state before a gesture, kept only once the gesture changed something: a click that changes
     // nothing is no step and leaves redo alone. The studio layout and the model's size are part of it.
     let before
-    const moment = () => ({...saveState('Edit'), stage, size: d})
+    const moment = () => ({...saveState('Edit'), stage, size: d, list: [...shots], at: selectedShot})
     function mark() {
         if (!cam || loading || recording) return
         settle()
@@ -109,10 +109,15 @@ async function start({resume, choice}) {
         before = null
         if (!from.length) return
         to.push(moment())
-        const {stage: layout, size, ...state} = from.pop()
+        const {stage: layout, size, list, at, ...state} = from.pop()
         if (size !== d) resizeModel(size)
         stage = layout
         updateRoom()
+        const same = list.length === shots.length && list.every((s, i) => s === shots[i])
+        shots = list
+        selectedShot = at
+        if (!same) showShots()
+        else all('#shots button').forEach((b, i) => b.classList.toggle('on', i === at))
         applyState(state)
         historyButtons()
     }
@@ -451,7 +456,9 @@ async function start({resume, choice}) {
             variant,
         }
     }
+    let autoShots = false // the shots are the ones the studio made, and nobody touched them
     function startShots() {
+        autoShots = true
         const hero = saveState('Hero')
         shots = [hero, saveState('Detail'), saveState('Profile'), saveState('Three-quarter')]
         Object.assign(shots[1].c, {
@@ -482,13 +489,10 @@ async function start({resume, choice}) {
         const width = Math.round((146 * ar[0]) / ar[1])
         const source = document.createElement('canvas')
         capture(source, width, 146, s.lighting, s.c, s.rot)
-        dest.width = 228
-        dest.height = 140
-        const ctx = dest.getContext('2d')
-        ctx.drawImage(source, 0, 0, 1, 146, 0, 0, 114, 140)
-        ctx.drawImage(source, width - 1, 0, 1, 146, 114, 0, 114, 140)
-        const k = i === 1 ? Math.max(228 / width, 140 / 146) : Math.min(228 / width, 140 / 146)
-        ctx.drawImage(source, (228 - width * k) / 2, (140 - 146 * k) / 2, width * k, 146 * k)
+        dest.width = width
+        dest.height = 146
+        dest.style.aspectRatio = width + ' / 146'
+        dest.getContext('2d').drawImage(source, 0, 0)
         $('shotCount').textContent = shots.length + ' saved'
         dirty = true
     }
@@ -521,7 +525,7 @@ async function start({resume, choice}) {
     function restoreShot(i) {
         const left = shots[selectedShot],
             edits = i !== selectedShot && shotEdited() ? saveState(left.title) : null
-        if (edits) mark()
+        mark()
         selectedShot = i
         applyState(structuredClone(shots[i]))
         all('#shots button').forEach((b, j) => b.classList.toggle('on', j === i))
@@ -531,6 +535,7 @@ async function start({resume, choice}) {
                 () => {
                     const at = shots.indexOf(left)
                     if (at < 0) return
+                    mark()
                     shots[at] = edits
                     redrawShots()
                     toast('Updated ' + left.title)
@@ -546,6 +551,8 @@ async function start({resume, choice}) {
         markShot()
     }
     $('updateShot').onclick = () => {
+        mark()
+        autoShots = false
         shots[selectedShot] = saveState(shots[selectedShot].title)
         redrawShots()
         toast('Updated ' + shots[selectedShot].title)
@@ -559,31 +566,42 @@ async function start({resume, choice}) {
         const input = $('shotName')
         input.value = shot.title
         const apply = () => {
-            shot.title = input.value.trim() || shot.title
             closeModal()
+            if (!input.value.trim()) return
+            mark()
+            autoShots = false
+            shots[selectedShot] = {...shot, title: input.value.trim()}
             redrawShots()
         }
         $('applyName').onclick = apply
         input.onkeydown = e => {
-            if (e.key === 'Enter') apply()
+            if (e.key !== 'Enter') return
+            e.preventDefault() // or the button that opened this gets the key, and opens it again
+            apply()
         }
         input.focus()
         input.select()
     }
     $('dropShot').onclick = () => {
         if (shots.length < 2) return toast('This is the only shot. Save another one first.')
-        const at = selectedShot,
-            [gone] = shots.splice(at, 1)
-        selectedShot = Math.min(at, shots.length - 1)
+        mark()
+        autoShots = false
+        const gone = shots[selectedShot]
+        shots = shots.filter(s => s !== gone)
+        selectedShot = Math.min(selectedShot, shots.length - 1)
+        applyState(structuredClone(shots[selectedShot])) // what is selected is what is seen
         redrawShots()
-        toast('Deleted ' + gone.title, [
-            'Undo',
-            () => {
-                shots.splice(at, 0, gone)
-                selectedShot = at
-                redrawShots()
-            },
-        ])
+        settle()
+        toast('Deleted ' + gone.title, ['Undo', () => $('undo').click()])
+    }
+    /** The light and the room around it, of the photo as it is, in every shot: their cameras and finishes stay */
+    $('lightShots').onclick = () => {
+        mark()
+        autoShots = false
+        shots = shots.map(s => ({...s, lighting: structuredClone(rig), current}))
+        redrawShots()
+        settle()
+        toast('All ' + shots.length + ' shots have this light', ['Undo', () => $('undo').click()])
     }
     function applyState(s) {
         setSpin(false)
@@ -1209,6 +1227,7 @@ async function start({resume, choice}) {
         if (prior) {
             const retained = rig
             shots = prior.shots
+            autoShots = false
             selectedShot = prior.selectedShot
             stage = prior.stage
             if (prior.size !== d) resizeModel(prior.size)
@@ -2506,7 +2525,9 @@ async function start({resume, choice}) {
         if (!group) return
         const i = shots.length
         if (i >= 16) return toast('The contact sheet holds 16 shots.')
-        shots.push(saveState('Take ' + (i + 1)))
+        mark()
+        autoShots = false
+        shots = [...shots, saveState('Take ' + (i + 1))]
         all('#shots button').forEach(b => b.classList.remove('on'))
         selectedShot = i
         shotTile(shots[i], i)
@@ -2803,12 +2824,14 @@ async function start({resume, choice}) {
             const style = recipe(i)
             style.shadow = rig.shadow
             if (rig.surface === 'plain') Object.assign(style, {bg: rig.bg, surface: 'plain', textureAmount: 0})
+            // a style that is white is the white of a shop, without paper
+            else if (style.bg === '#ffffff') Object.assign(style, {surface: 'plain', textureAmount: 0, sheen: 0})
             return style
         }
         const {quickEditor} = await import('./quick.js')
         const {sizeOf: photoSize} = await import('./goals.js')
         const fileName = (...more) =>
-            [subjectTitle(), rigs[current][0], ...more]
+            [subjectTitle(), ...more]
                 .map(part => part.trim().replace(/[^\p{L}\p{N}.-]+/gu, '-'))
                 .join('_')
                 .slice(0, 170)
@@ -2850,7 +2873,7 @@ async function start({resume, choice}) {
                 dimensions()
                 dirty = changed = true
             },
-            async saveVideo(progress, cancelled) {
+            async saveVideo(progress, cancelled, look) {
                 if (recording || loading || !group) return
                 setSpin(false)
                 rot = 0 // the film starts as the photo is framed, wherever the preview stopped
@@ -2873,7 +2896,7 @@ async function start({resume, choice}) {
                     if (cancelled()) return
                     if (!blob?.size) throw Error('The browser returned an empty video. Try again.')
                     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm'
-                    save(blob, fileName('360', width + 'x' + height) + '.' + ext)
+                    save(blob, fileName(look, '360', width + 'x' + height) + '.' + ext)
                     toast('Video ready · 6 seconds · ' + ext.toUpperCase())
                 } catch (e) {
                     toast(e.message || 'Unable to save this video.')
@@ -2894,6 +2917,7 @@ async function start({resume, choice}) {
                 photoNav.switchTo(false)
             },
             advanced() {
+                if (autoShots && shotEdited()) startShots() // they were made before the look was chosen
                 dimensions()
                 select(0)
                 looks()
@@ -2939,14 +2963,14 @@ async function start({resume, choice}) {
                 syncCamera()
                 dimensions()
             },
-            async download(clear) {
+            async download(clear, look) {
                 if (recording || loading || !group) return
                 recording = true
                 try {
                     const [width, height] = photoSize(cam.aspect)
                     const step = done => toast('Saving the photo… ' + Math.round(done * 100) + '%')
                     const blob = await png(width, height, {clear: clear && !hasSet(), step})
-                    save(blob, fileName(width + 'x' + height) + '.png')
+                    save(blob, fileName(look, ...(clear && !hasSet() ? ['transparent'] : []), width + 'x' + height) + '.png')
                     toast('Photo ready · ' + width + ' × ' + height + ' px')
                 } catch (e) {
                     console.error(e)
@@ -2961,6 +2985,21 @@ async function start({resume, choice}) {
         quick.open(goal)
         dimensions()
         draw()
+    }
+    if (!quick) {
+        // opened in the full studio: Quick edit is not loaded, so the way back is a new page with the same project
+        const back = document.createElement('button')
+        back.id = 'quickBack'
+        back.title = 'Return to quick edit'
+        back.setAttribute('aria-label', back.title)
+        back.innerHTML = '<i data-lucide="wand-sparkles"></i>'
+        back.onclick = async () => {
+            await cloud.keep()
+            setScreen(true)
+            location.assign('?quick=1')
+        }
+        $('rail').prepend(back)
+        icons()
     }
     cloud.start()
     async function openMotion(index) {
@@ -2989,7 +3028,11 @@ async function start({resume, choice}) {
                 ownLight: current !== (models[subject].preset ?? 0) || rig.surface === 'plain' || shotEdited(),
                 save,
                 canvas,
-                takes: [saveState('Current photo'), ...structuredClone(shots)],
+                // the shots the studio made itself have the light it began with: the film is of the photo as it is now
+                takes: [
+                    saveState('Current photo'),
+                    ...structuredClone(autoShots ? shots.map(s => ({...s, lighting: rig, current, variant})) : shots),
+                ],
                 title: subjectTitle(),
                 id: models[subject].id,
                 lightIndex,

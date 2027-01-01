@@ -177,7 +177,7 @@ export class AccountDialog {
         return drafts.map(d => {
             const holder = el('span', {className: 'cloudBlank'}, icon('image')), name = d.project.name
             if (d.cover) this._picture(holder, d.cover)
-            return this._tile(note, name, 'On this device · ' + dayText(d.updated), holder, () => this._o.projects.openDraft(d), {
+            return this._tile(note, name, dayText(d.updated) + ' · this device', holder, () => this._o.projects.openDraft(d), {
                 ask: `Delete “${name}” from this device?`, remove: () => this._o.projects.dropDraft(d.id), tab: 'projects',
             })
         })
