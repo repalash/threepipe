@@ -24,10 +24,34 @@ const mod = await import(pathToFileURL(join(here, id, `${id}.mjs`)).href)
 const variant = opt('--variant', null)
 if (variant && !mod.meta.variants?.[variant]) throw new Error(`${id}: no variant '${variant}' in meta.variants (${Object.keys(mod.meta.variants ?? {}).join(', ') || 'none'})`)
 const baseParams = variant ? (mod.meta.variants[variant].params ?? {}) : {}
+// a variant may place itself another way (an arrow held by its grip, where the bow stands), or build fewer levels
+const vmeta = variant ? mod.meta.variants[variant] : {}
+const origin = vmeta.origin ?? mod.meta.origin, onGround = (vmeta.ground ?? mod.meta.ground) !== false
+const originPart = vmeta.originPart ?? mod.meta.originPart
 const outDir = resolve(root, opt('--out', 'tmp/props-set'), id, ...(variant ? [variant] : []))
 mkdirSync(outDir, {recursive: true})
-const lods = opt('--lods', (mod.meta.lods ?? [0, 1, 2]).join(',')).split(',').map(Number)
+const lods = opt('--lods', (vmeta.lods ?? mod.meta.lods ?? [0, 1, 2]).join(',')).split(',').map(Number)
 const cli = join(root, 'plugins/modelling-cli/dist/cli.mjs')
+
+/** Every part attached to `name`, and to those, and so on (b.attach). */
+function descendants(b, name) {
+    const out = []
+    const walk = n => { for (const [c, p] of b.attached ?? []) if (p === n && !out.includes(c)) { out.push(c); walk(c) } }
+    walk(name)
+    return out
+}
+
+/**
+ * The XYZ Euler angles (three.js' default order, which the transform command's `rotate` uses) of a turn by `angle`
+ * about the direction `axis`: Rodrigues' matrix, then three's `Euler.setFromRotationMatrix` for order XYZ.
+ */
+function eulerXYZ(axis, angle) {
+    const l = Math.hypot(...axis), [x, y, z] = axis.map(v => v / l), c = Math.cos(angle), s = Math.sin(angle), t = 1 - c
+    const m11 = t * x * x + c, m12 = t * x * y - s * z, m13 = t * x * z + s * y
+    const m22 = t * y * y + c, m23 = t * y * z - s * x, m32 = t * y * z + s * x, m33 = t * z * z + c
+    const ry = Math.asin(Math.max(-1, Math.min(1, m13)))
+    return Math.abs(m13) < 0.9999999 ? [Math.atan2(-m23, m33), ry, Math.atan2(-m12, m11)] : [Math.atan2(m32, m22), ry, 0]
+}
 
 function touchPairs(b) {
     const out = []
@@ -115,9 +139,11 @@ for (const {lod, params, tag, title, pose} of jobs) {
         })() : []),
         // motion: each moving part, turned through its angles about its pivot, must not pass into any other closed part
         ...(b.checks.motion ?? []).flatMap((m, mi) => {
-            const kids = [...(b.attached ?? new Map())].filter(([, p]) => p === m.name).map(([c]) => c)
-            // everything else stays where it is, the other moving parts too (at rest)
-            const others = b.checks.closed.filter(n => n !== m.name && !kids.includes(n))
+            // what is attached to it moves with it, and what is attached to those (rounds in a revolver's cylinder)
+            const kids = descendants(b, m.name)
+            // everything else stays where it is, the other moving parts too (at rest); parts that deform with the
+            // motion (m.ignore, a spring under a plate) are left out
+            const others = b.checks.closed.filter(n => n !== m.name && !kids.includes(n) && !(m.ignore ?? []).includes(n))
             const steps = []
             steps.push(...others.map(n => ({op: 'duplicate', object: n, name: `__m${mi}-${n}`})))
             if (others.length > 1) steps.push({op: 'boolean', object: `__m${mi}-${others[0]}`, with: others.slice(1).map(n => `__m${mi}-${n}`), operation: 'UNION'})
@@ -127,7 +153,9 @@ for (const {lod, params, tag, title, pose} of jobs) {
                     // the parts attached to it move with it: fused into the copy that turns
                     ...kids.flatMap(c => [{op: 'duplicate', object: c, name: `${t}-${c}`}]),
                     ...kids.length ? [{op: 'boolean', object: t, with: kids.map(c => `${t}-${c}`), operation: 'UNION'}] : [],
-                    m.dir ? {op: 'transform', object: t, move: m.dir.map(v => v * a)} : {op: 'transform', object: t, angle: a * Math.PI / 180, axis: m.axis, pivot: m.pivot},
+                    m.dir ? {op: 'transform', object: t, move: m.dir.map(v => v * a)}
+                        : Array.isArray(m.axis) ? {op: 'transform', object: t, rotate: eulerXYZ(m.axis, a * Math.PI / 180), pivot: m.pivot}
+                        : {op: 'transform', object: t, angle: a * Math.PI / 180, axis: m.axis, pivot: m.pivot},
                     {op: 'boolean', object: t, with: `__m${mi}-${others[0]}`, operation: 'INTERSECT', cutters: 'keep'},
                     {op: 'measure', mode: 'topology', object: t},
                     {op: 'delete', object: t})
@@ -185,20 +213,23 @@ for (const {lod, params, tag, title, pose} of jobs) {
     const size = [0, 1, 2].map(i => max[i] - min[i])
     const env = b.checks.envelope
     if (env) row('envelope x, y, z', size.map(fmt).join(', '), env.size.map(fmt).join(', ') + ` ±${fmt(env.tol)}`, size.every((s, i) => Math.abs(s - env.size[i]) <= env.tol))
-    if (mod.meta.origin !== 'wall' && mod.meta.origin !== 'grip' && mod.meta.ground !== false) row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
-    if (mod.meta.origin === 'wall') // a product in a wall: its panel's origin (centred on x, the wall's centre line at z = 0)
+    if (origin !== 'wall' && origin !== 'grip' && onGround) row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
+    // a pose (a door open) moves the bounds: centring is checked at rest only
+    if (pose && origin !== 'grip') {
+        // no centring row in a pose
+    } else if (origin === 'wall') // a product in a wall: its panel's origin (centred on x, the wall's centre line at z = 0)
         row('centred on x (the wall panel\'s origin)', fmt((min[0] + max[0]) / 2), '0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM)
-    else if (mod.meta.origin === 'route') {
+    else if (origin === 'route') {
         // a kit piece placed by its route (a curve by its arc centre, a junction where its route lines cross): no centring
         // row; the builder's landmarks put its route ends on the grid
-    } else if (mod.meta.origin === 'grip') { // a held item: the origin is its grip socket, with an identity frame
+    } else if (origin === 'grip') { // a held item: the origin is its grip socket, with an identity frame
         const g = b.sockets.find(s => s.name === 'grip')
         const off = g ? Math.max(...g.position.map(Math.abs)) : NaN
         const frame = g ? Math.max(...[...g.y.map((v, i) => v - [0, 1, 0][i]), ...g.z.map((v, i) => v - [0, 0, 1][i])].map(Math.abs)) : NaN
         row('grip socket at the origin, frame +y up, +z forward', g ? `${g.position.map(fmt).join(', ')}; frame off by ${frame.toFixed(4)}` : 'no grip socket', '0, 0, 0 ±0.5; 0', off <= 0.5 * MM && frame <= 1e-6)
-    } else if (mod.meta.originPart) { // placed by one part (a flagpole by its pole): the origin is on that part's axis
-        const p = bounds[mod.meta.originPart], c = p ? [(p.min[0] + p.max[0]) / 2, (p.min[2] + p.max[2]) / 2] : [NaN, NaN]
-        row(`centred on ${mod.meta.originPart} (x, z)`, c.map(fmt).join(', '), '0, 0 ±0.5', c.every(v => Math.abs(v) <= 0.5 * MM))
+    } else if (originPart) { // placed by one part (a flagpole by its pole): the origin is on that part's axis
+        const p = bounds[originPart], c = p ? [(p.min[0] + p.max[0]) / 2, (p.min[2] + p.max[2]) / 2] : [NaN, NaN]
+        row(`centred on ${originPart} (x, z)`, c.map(fmt).join(', '), '0, 0 ±0.5', c.every(v => Math.abs(v) <= 0.5 * MM))
     } else row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
 
     for (const l of b.checks.landmarks) {
@@ -238,7 +269,7 @@ for (const {lod, params, tag, title, pose} of jobs) {
         return !b.checks.allowOverlap.some(p => (match(p.a, a) && match(p.b, c)) || (match(p.a, c) && match(p.b, a)))
     })
     row('no unexpected overlaps (> 0.05 mm on every axis)', `${bad.length} found`, '0', bad.length === 0)
-    for (const o of bad.slice(0, 8)) rows.push(`|  - ${JSON.stringify(o).slice(0, 160)} | | | |`)
+    for (const o of bad) rows.push(`|  - ${JSON.stringify(o).slice(0, 160)} | | | |`)
 
     ;(b.checks.openings ?? []).forEach((o, k) => {
         const vin = openRes[2 * k]?.[0]?.volume ?? 0, vout = openRes[2 * k + 1]?.[0]?.volume ?? 0
@@ -257,7 +288,7 @@ for (const {lod, params, tag, title, pose} of jobs) {
         // faces in contact leave a float-thin sliver: a clash has volume and is thicker than 0.01 mm on every axis
         const clash = pairs.map((p, k) => [p, touchRes[k]?.[0]?.volume ?? 0, thickness(touchRes[k]?.[0])]).filter(([, v, thin]) => v > 1e-9 && thin >= 0.01 * MM)
         row(`touching pairs really only touch (Manifold intersection, ${pairs.length} pairs)`, `${clash.length} intersect`, '0 (< 1 mm³ or thinner than 0.01 mm)', clash.length === 0)
-        for (const [[a, c], v] of clash.slice(0, 8)) rows.push(`|  - ${a} x ${c}: ${(v * 1e9).toFixed(1)} mm³ | | | |`)
+        for (const [[a, c], v] of clash) rows.push(`|  - ${a} x ${c}: ${(v * 1e9).toFixed(1)} mm³ | | | |`)
     }
     if (b.tile) {
         // faces that touch leave a float-thin sliver in the intersection: judge by its thinnest extent, not its volume
@@ -271,7 +302,7 @@ for (const {lod, params, tag, title, pose} of jobs) {
     }
     ;(b.checks.motion ?? []).forEach((m, k) => {
         const bad = motionRes[k].filter(([, t]) => (t?.volume ?? 0) > 1e-9 && thickness(t) >= 0.01 * MM)
-        row(m.dir ? `${m.name} slides ${m.distances.map(d => fmt(d)).join(', ')} mm without hitting anything` : `${m.name} turns ${m.angles.join(', ')}° about ${m.axis} without hitting anything`, bad.length ? bad.map(([a, t]) => `${a}°: ${(t.volume * 1e9).toFixed(0)} mm³`).join('; ') : 'clear', 'clear', !bad.length)
+        row(m.dir ? `${m.name} slides ${m.distances.map(d => fmt(d)).join(', ')} mm without hitting anything` : `${m.name} turns ${m.angles.join(', ')}° about ${Array.isArray(m.axis) ? `[${m.axis.map(v => +v.toFixed(4)).join(', ')}]` : m.axis} without hitting anything`, bad.length ? bad.map(([a, t]) => `${a}°: ${(t.volume * 1e9).toFixed(0)} mm³`).join('; ') : 'clear', 'clear', !bad.length)
     })
     let vi = verifyAt
     for (const v of verifies) {
@@ -285,7 +316,7 @@ for (const {lod, params, tag, title, pose} of jobs) {
     row('validate (BM_mesh_is_valid) on every object', `${invalid.length} invalid`, '0', invalid.length === 0)
     const notClosed = b.checks.closed.filter(n => !(topo[n]?.closed && topo[n]?.volume > 0))
     row('closed parts are manifold and face outward (volume > 0)', `${b.checks.closed.length - notClosed.length}/${b.checks.closed.length}`, 'all', notClosed.length === 0)
-    for (const n of notClosed.slice(0, 8)) rows.push(`|  - ${n}: closed ${topo[n]?.closed}, volume ${topo[n]?.volume} | | | |`)
+    for (const n of notClosed) rows.push(`|  - ${n}: closed ${topo[n]?.closed}, volume ${topo[n]?.volume} | | | |`)
 
     const tris = Object.values(topo).reduce((s, t) => s + (t.tris ?? 0), 0)
     if (b.checks.budget) row('triangle budget', `${tris}`, `<= ${b.checks.budget}`, tris <= b.checks.budget)

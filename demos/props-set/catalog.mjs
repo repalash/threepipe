@@ -23,8 +23,11 @@ const {NodeIO} = require('@gltf-transform/core')
 const {dedup, prune} = require('@gltf-transform/functions')
 const args = process.argv.slice(2)
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d }
-const SET = opt('--set', 'props') // props: set 1; kit: set 2, the building kit; street: set 3, street furniture
-if (!['props', 'kit', 'street'].includes(SET)) throw new Error(`--set ${SET}: props, kit or street`)
+// props: set 1; kit: set 2, the building kit; street: set 3, street furniture; any other set from its data file,
+// <set>-set.catalog.json next to its spec (written by the set's builder: names, labels, docs, facets, variant rows)
+const SET = opt('--set', 'props')
+const dataFile = path.join(here, `${SET}-set.catalog.json`)
+if (!['props', 'kit', 'street'].includes(SET) && !fs.existsSync(dataFile)) throw new Error(`--set ${SET}: props, kit, street, or a set with ${path.basename(dataFile)}`)
 const out = path.resolve(root, opt('--out', `tmp/${SET}-set-catalog`))
 const base = opt('--base', `https://files.threepipe.org/p/${SET}-set/`)
 
@@ -115,17 +118,45 @@ const SETS = {
     street: {props: STREET, tag: 'prop', spec: 'street-set.spec.md', gallery: 'street-set-sheet.png', name: 'threepipe street furniture (set 3)',
         note: 'Twelve street assets that 8 to 11 genres of the asset inventory need, sized from standards, agencies and makers\' sheets (street-set.spec.md; generic: no brand), built with the modelling command API from demos/props-set and checked by measurement (contacts, clashes, openings, motion, tiling). Each GLB is one level of detail: one mesh per material slot, moving parts (the vending machine\'s door, the mailbox door and flag) as child nodes at their pivot (extras.axis, extras.limits in rad), collision boxes in the root node extras. The scaffold bay, fence panel and bike rack tile. No live generator yet: the builders need the modelling plugins, which are not merged.'},
 }
+if (!SETS[SET]) {
+    const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'))
+    const props = {}
+    for (const [id, a] of Object.entries(data.assets)) {
+        props[id] = {name: a.name, label: a.label, tags: a.tags, doc: a.doc}
+        // a catalog variant is its own row, built from the variant's folder (run.mjs --variant)
+        for (const [key, v] of Object.entries(a.variants ?? {})) props[`${id}@${key}`] = {name: v.name, label: v.label, tags: v.tags, doc: v.doc, variantOf: a.name}
+    }
+    SETS[SET] = {props, tag: data.tag ?? 'prop', spec: `${SET}-set.spec.md`, gallery: data.gallery ?? `${SET}-set-sheet.png`, name: data.name, note: data.note, scenes: data.scenes ?? {}}
+}
 const SET_DEF = SETS[SET]
 const PROPS = SET_DEF.props
+const AXES = {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]}
+const unit = v => { const l = Math.hypot(...v); return v.map(x => x / l) }
+/** The rotation (quaternion x, y, z, w) of a socket frame: its +y and +z, and x = y × z. */
+function frameQuat(y, z) {
+    const [ux, uy, uz] = unit(y), [wx, wy, wz] = unit(z)
+    const x = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx]
+    const m = [[x[0], ux, wx], [x[1], uy, wy], [x[2], uz, wz]] // columns: x, y, z
+    const tr = m[0][0] + m[1][1] + m[2][2]
+    let q
+    if (tr > 0) { const S = Math.sqrt(tr + 1) * 2; q = [(m[2][1] - m[1][2]) / S, (m[0][2] - m[2][0]) / S, (m[1][0] - m[0][1]) / S, 0.25 * S] }
+    else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) { const S = Math.sqrt(1 + m[0][0] - m[1][1] - m[2][2]) * 2; q = [0.25 * S, (m[0][1] + m[1][0]) / S, (m[0][2] + m[2][0]) / S, (m[2][1] - m[1][2]) / S] }
+    else if (m[1][1] > m[2][2]) { const S = Math.sqrt(1 + m[1][1] - m[0][0] - m[2][2]) * 2; q = [(m[0][1] + m[1][0]) / S, 0.25 * S, (m[1][2] + m[2][1]) / S, (m[0][2] - m[2][0]) / S] }
+    else { const S = Math.sqrt(1 + m[2][2] - m[0][0] - m[1][1]) * 2; q = [(m[0][2] + m[2][0]) / S, (m[1][2] + m[2][1]) / S, 0.25 * S, (m[1][0] - m[0][1]) / S] }
+    return q.map(r6)
+}
 
 const io = new NodeIO()
 const r6 = v => +(+v).toFixed(6)
 const items = []
-for (const [id, p] of Object.entries(PROPS)) {
+for (const [key, p] of Object.entries(PROPS)) {
+    const [id, variant] = key.split('@')
     const mod = await import(pathToFileURL(path.join(here, id, `${id}.mjs`)).href)
-    const lods = mod.meta.lods ?? [0, 1, 2]
-    const src = path.join(root, 'tmp/props-set', id)
-    const builders = lods.map(lod => { const b = new Builder(lod, {}); b.colors = mod.meta.colors ?? {}; mod.build(b); return b })
+    const vmeta = variant ? mod.meta.variants?.[variant] : {}
+    if (!vmeta) throw new Error(`${id}: no variant '${variant}' in meta.variants`)
+    const lods = vmeta.lods ?? mod.meta.lods ?? [0, 1, 2]
+    const src = path.join(root, 'tmp/props-set', id, ...(variant ? [variant] : []))
+    const builders = lods.map(lod => { const b = new Builder(lod, vmeta.params ?? {}); b.colors = mod.meta.colors ?? {}; mod.build(b); return b })
     const result = lod => JSON.parse(fs.readFileSync(path.join(src, `result-lod${lod}.json`), 'utf8'))
     const measures = lod => result(lod).results.filter(x => x.op === 'measure').map(x => x.data)
 
@@ -140,7 +171,7 @@ for (const [id, p] of Object.entries(PROPS)) {
         for (const m of b.checks.motion ?? []) moving.set(m.name, m.dir
             // a sliding part (a sash): along dir, from 0 to its longest checked travel (m)
             ? {name: m.name, dir: m.dir, limits: [0, r6(Math.max(...m.distances))], speed: 0}
-            : {name: m.name, pivot: m.pivot.map(r6), axis: {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]}[m.axis],
+            : {name: m.name, pivot: m.pivot.map(r6), axis: Array.isArray(m.axis) ? unit(m.axis).map(r6) : AXES[m.axis],
                 limits: [Math.min(0, ...m.angles), Math.max(0, ...m.angles)].map(a => r6(a * Math.PI / 180)), speed: 0})
         for (const n of b.separate) if (!moving.has(n) && /^wheel/.test(n)) moving.set(n, {name: n, axis: [1, 0, 0], speed: 0})
     }
@@ -151,6 +182,19 @@ for (const [id, p] of Object.entries(PROPS)) {
         const b = builders[k]
         const doc = await io.read(path.join(src, `${id}-lod${lod}.glb`))
         const scene = doc.getRoot().listScenes()[0]
+        // the meshes at the top, in world space: an imported part sits under its loader's group (`import.obj`), which
+        // a join leaves behind empty; prune below removes the empty groups
+        for (const top of [...scene.listChildren()]) {
+            const meshes = []
+            top.traverse(n => { if (n !== top && n.getMesh()) meshes.push(n) })
+            for (const n of meshes) {
+                const world = n.getWorldMatrix()
+                n.getParentNode()?.removeChild(n)
+                n.setMatrix(world)
+                scene.addChild(n)
+            }
+            if (!top.getMesh()) { scene.removeChild(top); for (const c of top.listChildren()) top.removeChild(c) }
+        }
         const rootNode = doc.createNode(`${p.name}_lod${lod}`)
         const slotOf = new Map([...b.slots].flatMap(([slot, names]) => names.map(n => [n, slot])))
         const mats = []
@@ -183,6 +227,15 @@ for (const [id, p] of Object.entries(PROPS)) {
         for (const ext of doc.getRoot().listExtensionsUsed()) ext.dispose()
         // one material per slot (each exported mesh brought its own copy)
         await doc.transform(dedup(), prune())
+        // sockets (b.socket), after prune (it drops empty leaves): an empty node each, named socket_<name>, with its
+        // frame; under its host's node when the host is a moving part (a sight on a cannon's barrel)
+        for (const sk of b.sockets ?? []) {
+            const hn = sk.host && rootNode.listChildren().find(n => n.getName() === sk.host && moving.has(sk.host))
+            const at = hn ? hn.getTranslation() : [0, 0, 0]
+            const sn = doc.createNode(`socket_${sk.name}`).setTranslation(sk.position.map((v, i) => r6(v - at[i]))).setRotation(frameQuat(sk.y, sk.z))
+                .setExtras({socket: sk.name, ...sk.host ? {host: sk.host} : {}})
+            ;(hn ?? rootNode).addChild(sn)
+        }
         const rel = `${p.name}/${p.name}-lod${lod}.glb`
         fs.mkdirSync(path.join(out, 'files', p.name), {recursive: true})
         await io.write(path.join(out, 'files', rel), doc)
@@ -193,17 +246,19 @@ for (const [id, p] of Object.entries(PROPS)) {
     const size = bounds.max.map((v, i) => r6(v - bounds.min[i]))
     const diag = Math.hypot(...size)
     const used = [...new Set(builders[0].slots.keys())]
+    const anchors = Object.fromEntries((builders[0].sockets ?? []).map(sk => [sk.name, {position: sk.position.map(r6), y: unit(sk.y).map(r6), z: unit(sk.z).map(r6), ...sk.host ? {host: sk.host} : {}}]))
     items.push({
         kind: 'model', set_name: 'props-set', name: p.name, label: p.label,
         tags: ['procedural', SET_DEF.tag, ...p.tags],
         url: files[0].url,
-        metadata: {recipe: {generator: `demos/props-set/${id}`, version: '1.0.0', params: {}, seed: 0},
-            spec: `${base}${SET_DEF.spec}`, checks: `${base}checks/${id}.md`},
+        ...p.variantOf ? {variant_of: p.variantOf} : {},
+        metadata: {recipe: {generator: `demos/props-set/${id}`, version: '1.0.0', params: vmeta.params ?? {}, seed: 0, ...variant ? {variant} : {}},
+            spec: `${base}${SET_DEF.spec}`, checks: `${base}checks/${variant ? `${id}-${variant}` : id}.md`},
         doc: p.doc, params: {},
         slots: Object.fromEntries(used.map(s => [s, {material: s, color: (mod.meta.colors ?? {})[s] ?? SLOTS[s].color}])),
         size, files, lods: lodInfo,
         lodDistances: [r6(Math.max(6, 3 * diag)), r6(Math.max(18, 9 * diag))].slice(0, lods.length - 1),
-        colliders, profile: null, moving: [...moving.values()], bounds, anchors: {},
+        colliders, profile: null, moving: [...moving.values()], bounds, anchors,
     })
     console.log(p.name, files.map(f => `${f.triangles} tris ${(f.bytes / 1024).toFixed(0)} KB`).join(' | '))
 }
@@ -224,6 +279,25 @@ if (SET === 'kit') {
         doc: 'A two-storey house, 4.4 x 6 m, assembled from the building kit to check that its pieces fit: no two share volume, the stairs have 6 ft 8 in headroom, the chimney clears its roof and ridge by the code.',
         files: [{lod: 0, url: `${base}kit_house/kit_house.glb`, bytes, triangles: tris}], lods: [{lod: 0, triangles: tris}], uses: Object.values(KIT).map(k => k.name)})
     console.log('kit_house', `${(bytes / 1024).toFixed(0)} KB`)
+}
+
+// a data file's scenes: a test assembly (a layout, a test home, a street) that uses the set's pieces, as one GLB
+for (const [id, sc] of Object.entries(SET_DEF.scenes ?? {})) {
+    const dir = path.join(root, 'tmp/props-set', id)
+    const glb = fs.readdirSync(dir).filter(f => f.startsWith(`${id}-lod`) && f.endsWith('.glb')).sort()[0]
+    if (!glb) throw new Error(`scene ${id}: no ${id}-lod*.glb in ${dir} (run.mjs ${id} first)`)
+    const doc = await io.read(path.join(dir, glb))
+    for (const ext of doc.getRoot().listExtensionsUsed()) ext.dispose()
+    await doc.transform(dedup(), prune())
+    fs.mkdirSync(path.join(out, 'files', sc.name), {recursive: true})
+    await io.write(path.join(out, 'files', sc.name, `${sc.name}.glb`), doc)
+    const bytes = fs.statSync(path.join(out, 'files', sc.name, `${sc.name}.glb`)).size
+    let tris = 0
+    for (const m of doc.getRoot().listMeshes()) for (const pr of m.listPrimitives()) tris += (pr.getIndices()?.getCount() ?? pr.getAttribute('POSITION').getCount()) / 3
+    items.push({kind: 'scene', set_name: 'props-set', name: sc.name, label: sc.label, tags: ['procedural', SET_DEF.tag, ...sc.tags],
+        url: `${base}${sc.name}/${sc.name}.glb`, metadata: {recipe: {generator: `demos/props-set/${id}`, version: '1.0.0', params: {}, seed: 0}, checks: `${base}checks/${id}.md`},
+        doc: sc.doc, files: [{lod: 0, url: `${base}${sc.name}/${sc.name}.glb`, bytes, triangles: tris}], lods: [{lod: 0, triangles: tris}], uses: sc.uses ?? []})
+    console.log(sc.name, `${(bytes / 1024).toFixed(0)} KB`)
 }
 
 const manifest = {name: SET_DEF.name, version: '1.0.0', generated: new Date().toISOString(), license: 'CC-BY-4.0',

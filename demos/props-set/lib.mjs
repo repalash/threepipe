@@ -269,18 +269,19 @@ export class Builder {
         return this.add(name, slot, opts.closed ?? true)
     }
 
-    /** A moving part: its origin is moved onto the pivot (geometry stays put), it is exported as its own mesh, and
-     *  run.mjs turns a copy through `angles` (degrees, about `axis` through the pivot) and checks it hits nothing. */
     /** `child` moves with the moving part `parent` (a knob on a door): exported under it, turned with it in the checks. */
     attach(child, parent) {
         this.separate.add(child)
         ;(this.attached ??= new Map()).set(child, parent)
     }
 
-    /** A part that slides along `dir` (a unit vector) by each of `distances` (m); checked like a turning part. */
-    slides(name, dir, distances) {
+    /**
+     * A part that slides along `dir` (a unit vector) by each of `distances` (m); checked like a turning part.
+     * `opts.ignore`: parts the motion check leaves out because they deform with the motion (a spring under a plate).
+     */
+    slides(name, dir, distances, opts = {}) {
         this.separate.add(name)
-        ;(this.checks.motion ??= []).push({name, pivot: [0, 0, 0], dir, distances, angles: distances})
+        ;(this.checks.motion ??= []).push({name, pivot: [0, 0, 0], dir, distances, angles: distances, ignore: opts.ignore ?? []})
     }
 
     /** Consecutive parts along an axis leave gaps under `limit` (a guard's 4 in sphere rule). */
@@ -294,12 +295,18 @@ export class Builder {
      */
     opening(label, object, min, max, through) { (this.checks.openings ??= []).push({label, object, min, max, through}) }
 
-    moves(name, pivot, axis, angles) {
+    /**
+     * A moving part: its origin is moved onto the pivot (geometry stays put), it is exported as its own mesh, and
+     * run.mjs turns a copy through `angles` and checks it hits nothing. `axis` is 'x', 'y', 'z' or any
+     * direction [x, y, z] (a net roller 20° off the keel); `angles` are degrees about `pivot`. `opts.ignore`: parts
+     * the motion check leaves out because they deform with the motion.
+     */
+    moves(name, pivot, axis, angles, opts = {}) {
         this.run({op: 'transform', object: name, move: pivot.map(v => -v)})
         this.run({op: 'applyTransform', object: name})
         this.run({op: 'transform', object: name, move: pivot})
         this.separate.add(name)
-        ;(this.checks.motion ??= []).push({name, pivot, axis, angles})
+        ;(this.checks.motion ??= []).push({name, pivot, axis, angles, ignore: opts.ignore ?? []})
     }
 
     /** A prism along world z from z0 to z1, from a closed [x, y] section in either winding. */
