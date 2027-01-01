@@ -500,7 +500,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         if (!isData) path = path.replace(/\?.*$/, '') // remove query string
 
         const ext = extension || (isData ? undefined : file?.ext ?? parseFileExtension(file?.name ?? path.trim())?.toLowerCase())
-        const mime = file?.mime ?? isData ? path.slice(0, path.indexOf(';')).split(':')[1] || undefined : undefined
+        const mime = file?.mime ?? (isData ? path.slice(0, path.indexOf(';')).split(':')[1] || undefined : undefined)
+        // the extension picks the loader, the mime type of the file only when no importer has that extension
+        const loaderMime = file?.mime && ext && this._getImporter('', ext) ? undefined : mime
 
         if (file) {
             if (file.name === undefined) (file as any).name = path
@@ -514,7 +516,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         }
 
         // a given fileExtension picks the loader by that extension only, not by the path
-        return loader || this._getLoader(extension ? undefined : path, ext, mime) || this._createLoader(path, ext, mime)
+        return loader || this._getLoader(extension ? undefined : path, ext, loaderMime) || this._createLoader(path, ext, loaderMime)
     }
 
     /**

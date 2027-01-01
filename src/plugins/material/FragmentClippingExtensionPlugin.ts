@@ -46,8 +46,8 @@ export class FragmentClippingExtensionPlugin extends AViewerPluginSync {
         tf.clipEnabled = true
         if (tf.clipPosition === undefined) tf.clipPosition = [0, 0, 0, 0]
         if (tf.clipParams === undefined) tf.clipParams = [0, 0, 0, 0]
-        if (tf.clipMode === undefined !== undefined) tf.clipMode = FragmentClippingMode.Circle
-        if (tf.clipInvert === undefined !== undefined) tf.clipInvert = false
+        if (tf.clipMode === undefined) tf.clipMode = FragmentClippingMode.Circle
+        if (tf.clipInvert === undefined) tf.clipInvert = false
         params && Object.assign(tf, params)
         if (material.setDirty) material.setDirty()
         return true
