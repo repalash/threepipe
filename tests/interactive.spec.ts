@@ -880,6 +880,27 @@ test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     expect(result.camerasAfterRemove).toEqual([result.mainCamera])
 })
 
+test('generator-fit', async({page}) => {
+    await expect(page.locator('#status')).toContainText('Ready')
+    await btnClick(page, 'Fit generator')
+    await expect(page.locator('#status')).toContainText('Fit complete', {timeout: 120000})
+    const [file] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+    const report = JSON.parse(await readFile(await file.path(), 'utf8'))
+    expect(report.best.params).toEqual({Floors: 6, width: 24, depth: 20})
+    expect(report.best.overlap).toHaveLength(2)
+    expect(Math.min(...report.best.overlap)).toBeGreaterThan(0.995)
+    expect(report.trials).toBe(report.history.length)
+    expect(report.msPerTrial).toBeGreaterThan(0)
+    for (const trial of report.history) expect(Number.isInteger(trial.params.Floors)).toBe(true)
+    for (const view of report.cameras) expect(view.rms).toBeLessThan(0.01)
+    await page.selectOption('#views', '1')
+    await expect(page.locator('#second')).toBeHidden()
+    await expect(page.locator('#save')).toBeDisabled()
+    await page.selectOption('#preset', 'house')
+    await expect(page.locator('#params input:checked')).toHaveCount(2)
+    await expect(page.locator('#value-WallH')).toHaveText('2.6')
+})
+
 test('photo-fit', async({page}) => {
     await expect(page.locator('#status')).toContainText('edge pixels')
     await page.selectOption('#layer', {label: 'Mask'})
