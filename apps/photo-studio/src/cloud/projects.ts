@@ -99,7 +99,7 @@ export class Projects {
         if (this._failure) return {text: 'Not saved: ' + this._failure, state: 'bad'}
         if (d.saved) return d.sent === d.now ? {text: 'Saved', state: 'saved'} : {text: 'Saving soon', state: ''}
         if (d.pristine) return {text: '', state: ''}
-        return this.storage ? {text: 'On this device', state: ''} : {text: 'Not saved', state: 'bad'}
+        return this.storage ? {text: this._drive.auth.signedIn ? 'Not in your account yet' : 'On this device', state: ''} : {text: 'Not saved', state: 'bad'}
     }
 
     // ---- what is on screen ----
@@ -358,7 +358,10 @@ export class Projects {
         if (this.doc && this._canAutosave(this.doc)) await this.save(this.doc)
         const {project, saved} = await this._drive.readProject(item)
         const opened = await this._open(project, {saved})
-        if (opened) this.doc!.sent = this.doc!.now
+        if (opened) {
+            this.doc!.sent = this.doc!.now
+            void this.keep(this.doc!) // a reload comes back to it, changed or not
+        }
         return opened
     }
 
@@ -385,6 +388,7 @@ export class Projects {
         d.pristine = !!draft.pristine
         if (!draft.unsaved) d.sent = d.now
         if (draft.pristine) await dropDraft(draft.id)
+        else void this.keep(d) // now the last one: a reload comes back to it, changed or not
         return true
     }
 

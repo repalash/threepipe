@@ -123,7 +123,7 @@ export class AccountDialog {
             return b
         })))
         return el('section', {className: 'cloudHello'}, el('h2', {}, HELLO[then]),
-            el('p', {}, 'Your projects, models and renders are saved to your account, private to you and free. Open them on any device.'), row, note)
+            el('p', {}, 'Save a project once and it stays up to date in your account, private to you and free, to open on any device. Models and renders go there too.'), row, note)
     }
 
     private _tabs(current: Tab) {
@@ -177,7 +177,7 @@ export class AccountDialog {
         return drafts.map(d => {
             const holder = el('span', {className: 'cloudBlank'}, icon('image')), name = d.project.name
             if (d.cover) this._picture(holder, d.cover)
-            return this._tile(note, name, 'On this device · ' + dayText(d.updated), holder, () => this._o.projects.openDraft(d), {
+            return this._tile(note, name, dayText(d.updated) + ' · this device', holder, () => this._o.projects.openDraft(d), {
                 ask: `Delete “${name}” from this device?`, remove: () => this._o.projects.dropDraft(d.id), tab: 'projects',
             })
         })

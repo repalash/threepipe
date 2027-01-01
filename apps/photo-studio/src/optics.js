@@ -1,6 +1,9 @@
+import {stageLibrary, loadLandscape} from './locations.js'
+import {resolve, fixture, ids} from './sources.js'
 import {readMaterials, surfaceControls, tileShader, swatches} from './materials.js'
 import {causticPass} from './crystal.js'
 import {opticsFrame, mask, lightingGLSL} from './profiles.js'
+import {compileBoth} from './stages.js'
 import * as T from 'threepipe'
 import {environmentFile} from './catalog'
 import {ASSETS} from './assets.js'
@@ -30,6 +33,26 @@ uniform sampler2D shadowAtlas;
 uniform mat4 projectionLight[8];
 uniform vec2 halfSize[8];
 uniform vec3 activeFlux[8];
+uniform vec4 sourceUV[8];
+float apertureMask(int i,vec3 surface,vec3 dir){
+   vec4 info=sourceUV[i];
+   if(info.x<.5)return 1.;
+   vec3 origin=(opticalFrame[i]*vec4(surface,1.)).xyz;
+   vec3 slope=mat3(opticalFrame[i])*dir;
+   if(slope.z<.0001)return 1.;
+   vec2 q=(origin.xy-slope.xy*(origin.z/slope.z))/info.zw;
+   float a=info.y;
+   if(info.x<1.5){
+     vec2 gap=abs(q);
+     return .025+.975*smoothstep(.004,.026,min(gap.x,abs(gap.y-(.06+.19*a))));
+   }
+   if(info.x==3.)return .76+.23*cos(83.*q.x);
+   if(info.x==4.)return .08+.92*smoothstep(.0,.10,abs(fract(q.y*6.)-.5)-.45*(1.-a));
+   if(info.x==7.)return .05+.95*smoothstep(-.02,.03,q.x+a-.5);
+   if(info.x==8.)return .68+.32*cos(q.x*114.);
+   if(info.x==10.)return .09+.91*pow(max(0.,cos(26.*q.x)),3.);
+   return 1.;
+}
 uniform bool shadowsOn, quickPass;
 // Isolate every tap inside one 4 x 2 atlas tile, including the PCSS search.
 float readDepth(vec2 offset,vec2 uv){
@@ -93,6 +116,7 @@ uniform vec2 bgCenter;
 uniform float span,ambient;
 uniform sampler2D footprint,reflectionMap,caustics;
 uniform float sheen,glassFloor,beam,tilt;
+uniform int plain; // 1: white to the edges, with the shadow on it. 2: black
 
 void main(){
     vec2 clip=uv0*2.-1.;
@@ -132,11 +156,29 @@ void main(){
             a+=textureLod(footprint,uv+dp*.005,1.7).r*.9+textureLod(footprint,uv+dp*.019,3.2).g*.57+textureLod(footprint,uv+dp*.055,5.).b*.32;
         }
     }
+    if(plain>0){
+        // the long shadows fade before the edge of the picture, which goes on in the white of a page
+        float frame=smoothstep(.98,.55,max(abs(clip.x),abs(clip.y)))*smoothstep(1.3,.5,d);
+        float lit=plain==2?0.:(1.-.75*frame*pool*clamp(dot(projected,vec3(.3333))/weight,0.,1.))*(1.-min(.80,a/16.));
+        #ifdef TONE_MAPPING
+        gl_FragColor=linearToOutputTexel(vec4(vec3(lit),1.));
+        #else
+        gl_FragColor=vec4(vec3(lit*1.5),1.); // as light: seen through glass and by the path tracer, which map it to (nearly) white. Brighter would bleach coloured glass
+        #endif
+        return;
+    }
     float glow=exp(-1.15*dot(clip-bgCenter,clip-bgCenter));
     float wash=(.38+glow*.65+.20*pool+.09*clip.y)*(.08+.55*ambient+.48*(1.-exp(-.4*weight)));
     vec3 c=paper*wash*(vec3(1.)-.75*pool*clamp(projected/weight,0.,1.))*(1.-min(.80,a/16.));
     c+=paper*shaped*.235*(1.-min(.85,a/15.));
     c+=paper*returnLight*.034*pool;
+    if(sourceUV[0].x>0.&&dot(activeFlux[0],activeFlux[0])>0.){
+       float id=sourceUV[0].x;
+       if(id==4.||id==5.||id==7.)c*=.32+1.1*beamAt(0,screen);
+       if(id==6.)c*=.26+1.2*pool*exp(-d*d*.78);
+       if(id==8.||id==10.)c*=.46+vec3(1.,.61,.26)*exp(-dot(clip+vec2(.5,.14),clip+vec2(.5,.14)))*1.4;
+       if(id==9.)c+=.044*pool*(activeFlux[0]*(1.-smoothstep(-1.,.4,clip.x))+activeFlux[1]*smoothstep(-.4,1.,clip.x));
+    }
     if(beam>0.){
         float stripe=clip.y-clip.x*tilt;
         float light=exp(-pow(abs((stripe-.20)*6.),2.))*.47+exp(-pow(abs((stripe+.31)*5.3),2.))*.98;
@@ -181,7 +223,7 @@ async function readMap(id) {
     return new (file.ext === 'hdr' ? T.RGBELoader : T.EXRLoader)().setDataType(T.FloatType).parse(await res.arrayBuffer())
 }
 export async function createOptics(canvas) {
-    const mapsReady = readMaterials()
+    const mapsReady = Promise.all([readMaterials(), loadLandscape()])
     RectAreaLightUniformsLib.init()
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, preserveDrawingBuffer: true})
     renderer.toneMapping = T.ACESFilmicToneMapping
@@ -190,9 +232,32 @@ export async function createOptics(canvas) {
         camera = new T.PerspectiveCamera(),
         root = new T.Group()
     scene.add(root)
+    const sourceRoot = new T.Group(),
+        sourceSlots = new Map()
+    sourceRoot.name = 'Practical fixtures'
+    scene.add(sourceRoot)
+    const sourceUV = Array.from({length: 8}, () => new T.Vector4())
+    function showSources(lamps, solo, d, ctr) {
+        for (const entry of sourceSlots.values()) entry.group.visible = false
+        for (const [i, l] of lamps.entries()) {
+            if (!l.source || !l.showSource || (locations.current && (i === 0 || l.straight))) continue
+            const key = i + ':' + l.source
+            if (!sourceSlots.has(key)) {
+                const prop = fixture(l.source)
+                sourceSlots.set(key, prop)
+                sourceRoot.add(prop.group)
+            }
+            const prop = sourceSlots.get(key),
+                {pos, aim} = pose(l, d, ctr)
+            prop.group.visible = true
+            prop.updateSource(l, pos, aim, d, 0, solo < 0 ? l.on : solo === i, false, false)
+        }
+        sourceRoot.visible = true
+    }
     const shadowMat = new T.MeshBasicMaterial({side: T.DoubleSide, colorWrite: false})
     const footprint = new T.WebGLRenderTarget(512, 512, {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter})
     const u = {
+        sourceUV: U(sourceUV),
         opticalFrame: U([]),
         projector: U([]),
         returnLight: U(v()),
@@ -222,6 +287,7 @@ export async function createOptics(canvas) {
         tilt: U(0.4),
         sheen: U(0.16),
         glassFloor: U(0),
+        plain: U(0),
         caustics: U(caustics.texture),
         reflectionMap: U(reflected.texture),
     })
@@ -265,6 +331,7 @@ export async function createOptics(canvas) {
     sky.frustumCulled = false
     sky.renderOrder = -1000
     scene.add(sky)
+    const locations = stageLibrary(scene, {u, shadows})
     const environments = {}
     async function readEnvironment(id) {
         const raw = await readMap(id)
@@ -290,16 +357,26 @@ export async function createOptics(canvas) {
             'rectAreaLight = rectAreaLights[ i ];',
             'rectAreaLight = rectAreaLights[ i ]; rectAreaLight.color *= sampleLight( UNROLLED_LOOP_INDEX, shadowWorld ) * beamAt( UNROLLED_LOOP_INDEX, shadowWorld );'
         )
-        .replace(/RE_Direct_RectArea\([^;]+;/, match => 'if(dot(rectAreaLight.color,rectAreaLight.color)>0.){' + match + '}')
+        .replace(
+            /RE_Direct_RectArea\([^;]+;/,
+            match =>
+                'if(dot(rectAreaLight.color,rectAreaLight.color)>0.){ vec3 beforeLight=reflectedLight.directSpecular; ' +
+                match +
+                ' if(sourceUV[UNROLLED_LOOP_INDEX].x>.5){vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);reflectedLight.directSpecular=mix(beforeLight,reflectedLight.directSpecular,apertureMask(UNROLLED_LOOP_INDEX,shadowWorld,rv));}}'
+        )
+    // Glass without a volume (glTF: thickness 0), like a watch crystal, a lamp's glass or a window: light goes through it
+    const isPane = mat => mat?.transmission > 0.5 && !mat.thickness && !mat.bodyField
     const patched = new WeakSet()
-    const covers = []
+    const covers = [],
+        panes = []
     let bottle = null
     function prepare(group) {
         bottle = null
-        covers.length = 0
+        covers.length = panes.length = 0
         group.traverse(m => {
             if (!m.isMesh) return
             if (m.visible && m.userData.clearCover) covers.push(m)
+            else if (m.visible && [].concat(m.material).every(isPane)) panes.push(m)
             for (const mat of [].concat(m.material)) {
                 if (mat?.bodyField) bottle = m
                 if (!mat?.isMeshStandardMaterial || patched.has(mat)) continue
@@ -350,7 +427,14 @@ export async function createOptics(canvas) {
         c.updateProjectionMatrix()
     }
     function setup(settings, d, center, changed, moving) {
-        const {lamps, bg, ambient, exposure, solo, shadow} = settings
+        const {bg, ambient, exposure, solo, shadow} = settings
+        const lamps = settings.lamps.map(resolve)
+        locations.hide()
+        sourceRoot.visible = false
+        for (const [i, q] of sourceUV.entries()) {
+            const l = lamps[i]
+            q.set(l?.source ? ids.indexOf(l.source) + 1 : 0, l?.amount || 0, (l?.w || 1) * d, (l?.h || 1) * d)
+        }
         const room = environments[settings.room] || environments.studio
         scene.environment = room.env.texture
         raw = room.raw
@@ -358,6 +442,7 @@ export async function createOptics(canvas) {
         const id = settings.surface === 'auto' || !settings.surface ? 'paper' : settings.surface
         stock.use(id, (swatches[id]?.[4] || 1) / (settings.textureScale || 1), settings.textureAmount ?? 0.76)
         u.sheen.value = settings.sheen ?? 0.1
+        u.plain.value = settings.backdrop ?? +(settings.surface === 'plain' && new T.Color(bg).getHex() === 0xffffff)
         u.beam.value = settings.beam || 0
         u.tilt.value = (settings.tilt ?? 22) * 0.018
         u.glassFloor.value = bottle ? 1 : 0
@@ -382,6 +467,7 @@ export async function createOptics(canvas) {
             renderer.render(scene, down)
         }
         scene.overrideMaterial = shadowMat
+        for (const pane of panes) pane.visible = false // it still touches the ground: only its shadow goes
         const bounce = u.returnLight.value.setScalar(0)
         let sx = 0,
             sy = 0,
@@ -461,7 +547,7 @@ export async function createOptics(canvas) {
         }
         bounce.multiply(v(u.paper.value.r, u.paper.value.g, u.paper.value.b)).multiplyScalar(solo < 0 ? (settings.bounce ?? 0) : 0)
         u.bgCenter.value.set((-0.3 * sx) / total, -0.25 + (0.21 * sy) / total)
-        for (const pane of covers) pane.visible = true
+        for (const pane of [...covers, ...panes]) pane.visible = true
         scene.overrideMaterial = null
         if (bottle && shadow) caustics.draw(bottle, entries, d)
         if (u.sheen.value > 0.001) {
@@ -477,6 +563,8 @@ export async function createOptics(canvas) {
             renderer.render(scene, mirror)
             renderer.setClearColor(0, 1)
         }
+        locations.sync({...settings, lamps}, d, center, pose)
+        showSources(lamps, solo, d, center)
         sky.visible = true
         renderer.setRenderTarget(previous)
     }
@@ -543,6 +631,8 @@ export async function createOptics(canvas) {
         exportMap,
         loadRoom,
         hasRoom: id => !!environments[id],
+        /** Compiles what `setup` put in the scene, without holding up the page. */
+        warm: () => compileBoth(renderer, scene, camera, reflected),
         rawRoom: () => raw,
         roomData: environments.studio.raw,
     }

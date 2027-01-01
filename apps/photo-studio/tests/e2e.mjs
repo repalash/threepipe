@@ -307,6 +307,44 @@ const scenarios = {
         equal(await power(there), '3.3', 'the preset lights as it was saved')
         return [page, there]
     },
+    // the studios and the sets with a light of their own: picked from pictures, kept over a reload, animated in a film
+    async sets(browser) {
+        // wide enough for the panel to stand next to the photo: over it, it closes after a choice
+        const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
+        const room = () => page.$eval('#room', e => e.textContent)
+        await click(page, '#rail [data-panel=set]')
+        equal(await page.$$eval('#setTiles button', b => b.length), 14, 'four studios and ten sets')
+        // the note and the picture at once, the page not held up, and the view and the panel as they were
+        const pick = async value => {
+            await click(page, `[data-set="${value}"]`)
+            const now = await page.waitForFunction(() => !document.getElementById('load').hidden && document.getElementById('load').innerText, null, {timeout: 3000})
+            assert(/Preparing/.test(await now.jsonValue()), 'the note')
+            await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 40000})
+            equal(await page.evaluate(() => [document.body.dataset.mode, document.getElementById('library').hidden]), ['shot', false], 'the view and the panel')
+        }
+        await pick('Light box')
+        equal(await room(), 'Jewelry Lightbox', 'the light box for a bottle')
+        equal(await page.$eval('#setTiles .on span', e => e.textContent), 'Lightbox', 'its picture is marked')
+        await pick('set:blinds')
+        equal(await room(), 'Wood blinds set', 'a set')
+        await page.evaluate(() => {
+            const e = document.querySelector('#quick [data-key=amount]')
+            e.value = .2
+            e.dispatchEvent(new Event('input', {bubbles: true}))
+            e.dispatchEvent(new Event('change', {bubbles: true}))
+        })
+        await page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
+        await page.waitForTimeout(3000)
+        await page.reload()
+        await ready(page)
+        equal(await room(), 'Wood blinds set', 'the set after a reload')
+        await click(page, '#lamp0')
+        equal(await page.$eval('#quick [data-key=amount]', e => +e.value), .2, 'its slats after a reload')
+        await click(page, '#sourceMotion')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        equal(await page.$$eval('#motionEditor button', b => b.some(x => x.textContent === 'Hold source still')), true, 'the light moves in the film')
+        return [page]
+    },
     // a film is part of the project; a preset opens from a link of the catalog
     async film(browser) {
         const ctx = await context(browser)
@@ -358,8 +396,8 @@ const scenarios = {
     // every output of the Render dialog, and the search that opens it
     async render(browser) {
         const page = await open(await context(browser), '?model=ring')
-        const download = async(act, name) => {
-            const [file] = await Promise.all([page.waitForEvent('download', {timeout: 50000}), act()])
+        const download = async(act, name, timeout = 50000) => {
+            const [file] = await Promise.all([page.waitForEvent('download', {timeout}), act()])
             assert(name.test(file.suggestedFilename()), file.suggestedFilename())
             const head = fs.readFileSync(await file.path()).subarray(0, 4).toString('hex')
             await page.waitForFunction(() => !document.getElementById('dialog').open)
@@ -382,7 +420,9 @@ const scenarios = {
         await page.click('#motion button:nth-child(2)')
         await page.selectOption('#duration', '4')
         await page.selectOption('#res', '480')
-        equal(await download(() => page.click('#go'), /\.webm$/), '1a45dfa3', 'a WebM')
+        equal(await page.$('#backdrop'), null, 'a film has no cut-out')
+        const film = await download(() => page.click('#go'), /\.(mp4|webm)$/, 200000) // 120 frames, each drawn
+        assert(['1a45dfa3'].includes(film) || film.startsWith('0000'), 'a film: ' + film)
         // it opens with what was chosen last
         await click(page, '#render')
         equal(await page.evaluate(() => [document.querySelector('#kinds .on').textContent, document.getElementById('duration').value, document.querySelector('#motion .on').textContent]),
@@ -391,6 +431,101 @@ const scenarios = {
         await page.click('#engines button:nth-child(2)')
         await page.waitForFunction(() => /[1-9]\d* \/ 32 spp/.test(document.getElementById('traceState').textContent), null, {timeout: 60000})
         await click(page, '#cancel') // not a mouse click: tracing keeps a machine without a GPU busy
+        return [page]
+    },
+    // a shot knows that it was changed, and keeps, names and loses its changes; white is white, and can be left out
+    async shots(browser) {
+        const page = await open(await context(browser), '?model=ring&surface=plain')
+        const tiles = () => page.$$eval('#shots button', b => b.map(x => x.textContent.trim() + (x.classList.contains('edited') ? ' *' : '')))
+        const edited = on => page.waitForFunction(yes => !!document.querySelector('#shots .edited') === yes, on, {timeout: 20000})
+        const names = await tiles()
+        assert(!names.some(n => n.endsWith('*')), 'nothing changed yet: ' + names)
+        await setPower(page, 2.5)
+        await edited(true)
+        // to another shot: the changes are offered, not lost
+        await click(page, '#shots button:nth-child(2)')
+        await page.click('#toast button')
+        await click(page, '#shots button:nth-child(1)')
+        equal(await power(page), '2.5', 'the changes, saved in the shot they were made in')
+        await edited(false)
+        await setPower(page, 1)
+        await edited(true)
+        await click(page, '#restore')
+        equal(await power(page), '2.5', 'the shot again')
+        await click(page, '#renameShot')
+        await page.fill('#shotName', 'Front & "back"')
+        await page.keyboard.press('Enter')
+        assert(/^[^<>&"]+$/.test((await tiles())[0]), 'a name that a project file takes: ' + (await tiles())[0])
+        await click(page, '#renameShot')
+        await page.fill('#shotName', 'Front')
+        await page.keyboard.press('Enter')
+        equal((await tiles())[0], '01  Front', 'a name')
+        assert(!await page.$eval('#dialog', d => d.open), 'Enter closes the window of the name')
+        await click(page, '#dropShot')
+        equal((await tiles()).length, names.length - 1, 'one less')
+        await edited(false) // what is selected now is what is seen
+        await click(page, '#undo')
+        equal((await tiles())[0], '01  Front', 'the deleted shot is back')
+        // Compare takes the first look back, with the mouse; and the labels in the set choose their light
+        const rig = () => page.$eval('#rigPick', e => e.selectedOptions[0].text), first = await rig()
+        await click(page, '#compare')
+        await page.$eval('#rigPick', e => { e.value = [...e.options].find(o => o.text === 'Soft wrap').value; e.dispatchEvent(new Event('change')) })
+        await page.waitForSelector('#beforeTag button')
+        await page.click('#beforeTag button')
+        equal([await rig(), await page.$eval('#wipe', e => e.hidden)], [first, true], 'the pinned look again')
+        await click(page, '[data-mode=set]')
+        await page.waitForTimeout(3000)
+        // the labels of the lights: a press on one goes to the set, which finds the light
+        const label = page.locator('#badges [data-fixture="1"]'), box = await label.boundingBox()
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        await page.waitForFunction(() => document.querySelector('#fixtures .on')?.id === 'lamp1', null, {timeout: 15000})
+        await click(page, '[data-mode=shot]')
+        await click(page, '#shots button:nth-child(1)')
+        // the light of the room: an undo step like any other, and on again it is the same light
+        const room = () => page.$eval('#roomLight small', e => e.textContent), level = await room()
+        await click(page, '#roomEye')
+        equal(await room(), '0%', 'the room light, off')
+        await edited(true)
+        await click(page, '#undo')
+        equal(await room(), level, 'undone')
+        await click(page, '#roomEye')
+        await click(page, '#roomEye')
+        equal(await room(), level, 'on again')
+        await edited(false)
+        // one light for all, and back
+        await setPower(page, -1.5)
+        await edited(true)
+        await click(page, '#lightShots')
+        await click(page, '#shots button:nth-child(3)')
+        equal(await power(page), '-1.5', 'the same light in another shot')
+        await click(page, '#undo')
+        await click(page, '#undo')
+        await click(page, '#shots button:nth-child(3)')
+        assert(await power(page) !== '-1.5', 'undone in every shot')
+        await click(page, '#shots button:nth-child(1)')
+
+        await click(page, '#rail [data-panel=set]')
+        await page.evaluate(() => { const e = document.querySelector('#contents input[type=color]'); e.value = '#ffffff'; e.oninput() })
+        const corner = () => page.evaluate(() => {
+            const c = document.createElement('canvas')
+            c.width = c.height = 1
+            c.getContext('2d').drawImage(document.getElementById('beauty'), 2, 2, 1, 1, 0, 0, 1, 1)
+            return [...c.getContext('2d').getImageData(0, 0, 1, 1).data]
+        })
+        await page.waitForTimeout(3000)
+        equal(await corner(), [255, 255, 255, 255], 'white')
+        await click(page, '#render')
+        await page.selectOption('#res', '1024')
+        await page.selectOption('#backdrop', 'clear')
+        const [file] = await Promise.all([page.waitForEvent('download', {timeout: 90000}), page.click('#go')])
+        const alpha = await page.evaluate(async png => {
+            const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), c = document.createElement('canvas')
+            Object.assign(c, {width: image.width, height: image.height})
+            const g = c.getContext('2d')
+            g.drawImage(image, 0, 0)
+            return [g.getImageData(3, 3, 1, 1).data[3], g.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v === 255).length > 10000]
+        }, fs.readFileSync(await file.path()).toString('base64'))
+        equal(alpha, [0, true], 'clear in the corner, not on the ring')
         return [page]
     },
     async imports(browser) {

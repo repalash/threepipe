@@ -57,7 +57,7 @@ body.quick > :is(header, #shelf, #work, footer, #dock) {
 #paperColors,
 #easyAngles,
 .easyChoice,
-#easyShadow {
+:is(#easyShadow, #easyClear:not([hidden])) {
     display: flex;
     align-items: center;
 }
@@ -342,7 +342,7 @@ body.quick > :is(header, #shelf, #work, footer, #dock) {
     outline: 2px solid #ffa256;
     outline-offset: 3px;
 }
-#easyShadow {
+:is(#easyShadow, #easyClear:not([hidden])) {
     gap: 7px;
     margin-top: 12px;
     min-height: 30px;
@@ -350,7 +350,7 @@ body.quick > :is(header, #shelf, #work, footer, #dock) {
     color: #ddd;
     font-size: 13px;
 }
-#easyShadow input {
+:is(#easyShadow, #easyClear) input {
     width: 16px;
     height: 16px;
     accent-color: #ff923d;
@@ -768,4 +768,9 @@ body.quick > :is(header, #shelf, #work, footer, #dock) {
     #quickView #goalRow button {
         min-height: 33px;
     }
+}
+#easyChecks {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 20px;
 }

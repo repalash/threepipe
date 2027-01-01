@@ -4,7 +4,7 @@ import {fixtures} from '../src/equipment.js'
 import {resourceOf, withPath} from '../src/files.js'
 import {clip, library, readProject as readFilm, writeProject as writeFilm} from '../src/motion/sequence.js'
 import {isProjector} from '../src/profiles.js'
-import {addRig, BUILT_IN, listed, recipe, removeRig, rigs} from '../src/recipes.js'
+import {addRig, BUILT_IN, listed, recipe, removeRig, rigs, SOURCES_AT} from '../src/recipes.js'
 import {cleanName} from '../src/setup.js'
 
 const camera = {angle: 14, elevation: 9, lens: 85, dist: 3.24, zoom: 1, x: 0, y: 0, aspect: '4:5'}
@@ -25,6 +25,18 @@ describe('project file', () => {
     })
     it('reads every built-in rig', () => {
         for (let i = 0; i < BUILT_IN; i++) expect(readPreset(writePreset(rigs[i][0] as string, recipe(i))).lighting).toMatchObject({title: rigs[i][0], bg: rigs[i][1]})
+    })
+    it('keeps a set and its light, and refuses a source it does not know', () => {
+        const s = state()
+        s.current.lighting = recipe(SOURCES_AT + 3)
+        Object.assign(s.current.lighting.lamps[0], {amount: .2, outside: 'sunset', showSource: false})
+        s.current.lighting.scenery = false
+        const {lighting} = readProject(saved(s)).current
+        expect(lighting.scenery).toBe(false)
+        expect(lighting.lamps[0]).toMatchObject({source: 'blinds', pattern: 7, amount: .2, outside: 'sunset', showSource: false})
+        const p = saved(s)
+        p.current.lighting.lamps[0].source = '__proto__'
+        expect(() => readProject(p)).toThrow()
     })
     it('refuses values that are out of range or would run in the page', () => {
         const bad = (change: (p: any) => void) => () => { const p = saved(); change(p); readProject(p) }

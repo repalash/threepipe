@@ -1,10 +1,10 @@
 import {$, all, button, closeModal, html, icons, modal, nextFrame, save, toast} from './page.js'
-import {encoder, record, recordedType} from './video.js'
+import {encoder, exportFilm, recordedType} from './video.js'
 
 const STILL = 0,
     TURNTABLE = 1,
     MAP = 2
-const videoType = recordedType('webm')
+const videoType = window.VideoEncoder ? 'video/mp4' : recordedType()
 const isMP4 = !!videoType?.includes('mp4')
 
 // What the person chose last, for as long as the page is open: the output, the settings of each, and those of the last PNG.
@@ -128,10 +128,14 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
 
     /** What trace.js takes of the photo, drawn once so its scene is up to date. */
     function sceneToTrace(x, y) {
-        draw(320, Math.round(320 / ratio), rig, cam, rot, false)
-        photo.placeCamera(cam, x / y)
+        const pose = t => {
+            const [c, r] = poseAt(t)
+            draw(320, Math.round(320 / ratio), rig, c, r, false)
+            photo.placeCamera(c, x / y)
+        }
+        pose(0)
         const {scene, camera, renderer, root, rawRoom, d} = photo
-        return {scene, camera, renderer, root, rawRoom, d, rig, denoise: +$('denoise').value}
+        return {scene, camera, renderer, root, rawRoom, d, rig, pose, denoise: +$('denoise').value}
     }
     async function traceStill(x, y, samples) {
         const ticket = ++traceTicket
@@ -158,6 +162,7 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
         const ticket = ++traceTicket
         $('job').hidden = true
         $('tracing').hidden = !on
+        if ($('backdrop')) $('backdrop').disabled = on
         all('#engines button').forEach((b, i) => {
             b.classList.toggle('on', !!i === on)
             b.setAttribute('aria-pressed', !!i === on)
@@ -171,7 +176,7 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
                 ? 'Video encoder unavailable in this browser.'
                 : on
                   ? 'Playback uses the real-time preview. Export traces each frame at the chosen frame rate. Close to cancel.'
-                  : 'One real-time revolution. Keep this tab active.'
+                  : 'One revolution, drawn in real-time quality. Keep this tab active.'
             return
         }
         $('go').disabled = false
@@ -219,7 +224,7 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
             ? 'Video recording is unavailable in this browser.'
             : [
                   'The PNG uses the current lens, crop, lighting and backdrop.',
-                  'One real-time revolution. Keep this tab active. Frame rate depends on the GPU.',
+                  'One revolution, drawn frame by frame. Keep this tab active.',
                   'Preview shows the lit subject. The 2:1 linear EXR includes the room and panels at the subject center. It excludes the backdrop, subject, local shadows and exposure.',
               ][kind]
         const sizes = kind === TURNTABLE ? [480, 720, 1080] : [1024, 2048, 4096]
@@ -249,6 +254,21 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
             'options',
             `${kind === MAP ? '' : engine}${kind === TURNTABLE ? motion : ''}
             <h2>Output</h2>${select('res', 'Resolution', resolutions, sizes[1])}
+            ${
+                kind === STILL && !photo.hasSet
+                    ? select(
+                          'backdrop',
+                          'Backdrop',
+                          [
+                              ['photo', 'As in the photo'],
+                              ['clear', 'None · transparent'],
+                          ],
+                          'photo'
+                      )
+                    : kind === STILL
+                      ? '<p class="hint">A photo in a set keeps its backdrop.</p>'
+                      : ''
+            }
             <div class="row">Format<span id="format">${['PNG', isMP4 ? 'MP4' : 'WebM', 'EXR'][kind]}</span></div>
             <div class="row">${kind === MAP ? 'Projection<span>Equirectangular' : 'Color<span>sRGB'}</span></div>`
         )
@@ -281,8 +301,11 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
 
     /** Each gives the file, or nothing when the dialog was closed meanwhile. */
     async function still(x, y) {
-        if (traced) await traceStill(x, y, +$('samples').value)
-        else draw(x, y, rig, cam, rot, false)
+        if (!traced) {
+            $('job').hidden = false
+            return photo.png(x, y, {clear: $('backdrop')?.value === 'clear', step: done => (progress.value = done), stale: () => closed})
+        }
+        await traceStill(x, y, +$('samples').value)
         return closed ? null : new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
     }
     function map(size) {
@@ -325,12 +348,14 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
     function recordedFilm(x, y) {
         const seconds = +$('duration').value
         $('job').hidden = false
-        return record({
+        return exportFilm({
             canvas,
-            type: videoType,
+            width: x,
+            height: y,
+            formats: ['mp4', 'webm'],
+            fallback: true,
             fps: 30,
             seconds,
-            bitrate: 12500000,
             cancel: () => closed,
             progress: done => (progress.value = done),
             paint(t) {
@@ -348,7 +373,8 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
         photo.recording((busy = true))
         all('#dialogBody button,#dialogBody select').forEach(control => (control.disabled = true))
         $('go').textContent = 'Rendering…'
-        const file = [photo.title, photo.shot, photo.lighting, x + 'x' + y]
+        const clear = kind === STILL && !traced && $('backdrop')?.value === 'clear'
+        const file = [photo.title, photo.shot, photo.lighting, ...(clear ? ['transparent'] : []), x + 'x' + y]
             .map(part => part.trim().replace(/[^\p{L}\p{N}.-]+/gu, '-'))
             .join('_')
             .slice(0, 170)
@@ -361,9 +387,9 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
                       ? [map(size), 'exr']
                       : traced
                         ? [await tracedFilm(x, y), 'webm']
-                        : [await recordedFilm(x, y), isMP4 ? 'mp4' : 'webm']
-            if (closed) return
-            save(blob, file + '.' + ext)
+                        : [await recordedFilm(x, y)]
+            if (closed || !blob) return
+            save(blob, file + '.' + (ext ?? (blob.type.includes('mp4') ? 'mp4' : 'webm')))
             if (kind === STILL) {
                 lastPNG = settings()
                 $('repeatPNG').hidden = false

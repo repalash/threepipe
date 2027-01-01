@@ -32,11 +32,13 @@ threepipe and the cloud plugin are built from this checkout (`vite.config.js`), 
 | | |
 |---|---|
 | `src/main.js`, `page.js` | the start; what every part of the page uses |
+| `src/smooth.js` | a photo for a file: the average of pictures a part of a pixel apart, and the cut-out with a clear backdrop |
 | `src/app.js` | the studio: the scene, the camera, shots, undo, the panels. `studio` in it is all that `src/cloud` sees |
 | `src/video.js` | films of a canvas, encoded or recorded, for all three exports |
 | `src/render-dialog.js`, `finder.js`, `model-file.js`, `equipment.js` | the Render dialog, the search, reading a glTF, modifiers and lights to add |
 | `src/optics.js`, `profiles.js`, `materials.js`, `crystal.js` | the photo: lights, soft shadows, beams, the sweep, reflections, caustics |
 | `src/set.js`, `gear.js`, `rooms.js`, `workshop.js`, `stages.js` | the 3D set with its equipment |
+| `src/sources.js`, `locations.js` | motivated lighting: ten objects that give the light (a window, blinds, a lamp, neon), and the set of each |
 | `src/recipes.js`, `setup.js` | the built-in lighting rigs; reading a rig or a setup from a file |
 | `src/workspace.js`, `mobile.js`, `quick.js`, `goal-picker.js` | the desk, phone and Quick edit layouts of the same controls |
 | `src/motion/` | Motion Studio: the film (`sequence.js`), its renderer and editor |
@@ -68,6 +70,13 @@ and `signed-in.html` leads back to the project. threepipe cloud asks nothing mor
 `OWN_APPS`; it gives the key to no other page of the site
 (services/cloud/README.md). Someone who is signed in to threepipe cloud already is signed in here without a button, and signing out in
 one signs out of the other (`follow()`). On another host (a preview, your own port) it shows its page to allow the app.
+
+## Studios and sets
+
+The Studio panel has four studios for the equipment (the subject's size picks one) and ten sets with a light of their own. The reference
+sheets they were made from, the first mock-ups and the ideas not built yet are in the catalog, tag
+[`light-studio`](https://cloud.threepipe.org/catalog?kind=image&tag=light-studio&tag=concept-art), with a
+[design log](https://cloud.threepipe.org/catalog?a=threepipe/light-studio-design-log).
 
 ## Presets in the catalog
 

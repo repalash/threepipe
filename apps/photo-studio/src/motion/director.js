@@ -1,3 +1,4 @@
+import {sources} from '../sources.js'
 import {
     build,
     clip,
@@ -7,7 +8,7 @@ import {
     limit,
     locate,
     moves,
-    nameOf,
+    titleOf,
     ratio,
     readProject,
     speed,
@@ -141,6 +142,16 @@ export async function direct(api, kind) {
     const engine = renderEngine(api),
         undo = [],
         redo = []
+    if (api.lightIndex >= 0 && api.project) {
+        undo.push({p: api.project, idx: 0, time: 0})
+        const shot = build(api, 'source').clips[0]
+        p = structuredClone(api.project)
+        if (p.clips.length < 16) {
+            idx = p.clips.length
+            time = length(p)
+            p.clips.push(shot)
+        } else throw Error('Storyboard full. Remove a shot to add the light animation.')
+    }
     const box = document.createElement('dialog')
     box.id = 'motionEditor'
     box.setAttribute('aria-label', 'Motion Studio')
@@ -204,6 +215,7 @@ export async function direct(api, kind) {
         $('Play').innerHTML = glyph('pause')
         icons()
         if (time >= length(p) - 0.001) time = 0
+        else if (time === settled()) time = start() // from a chosen shot: with its transition
         const zero = performance.now() - time * 1000
         function tick() {
             let t = (performance.now() - zero) / 1000
@@ -261,11 +273,11 @@ export async function direct(api, kind) {
     }
     function jump(i) {
         pause()
-        seek(start(limit(i, 0, p.clips.length - 1)), true)
+        seek(settled(limit(i, 0, p.clips.length - 1)), true)
     }
     function highlight() {
         const c = current()
-        $('Info').textContent = pad(idx + 1) + '   /   ' + nameOf(c.move)
+        $('Info').textContent = pad(idx + 1) + '   /   ' + titleOf(c)
         $('Meta').textContent = 'Shot ' + pad(idx + 1) + '   /   ' + pad(p.clips.length)
         $('Left').disabled = idx === 0
         $('Right').disabled = idx === p.clips.length - 1
@@ -301,11 +313,23 @@ export async function direct(api, kind) {
             show()
         }, 160)
     }
+    /** A mark on the playhead's line where each shot begins */
+    function cuts() {
+        scrub.style.setProperty(
+            '--cuts',
+            p.clips
+                .slice(1)
+                .map((_, i) => `linear-gradient(#fff9,#fff9) ${(100 * start(i + 1)) / length(p)}% 50%/2px 9px no-repeat`)
+                .join(',') || 'linear-gradient(transparent,transparent)'
+        )
+    }
     function updateTile(i) {
         const b = strip.children[i],
             c = p.clips[i]
-        b.querySelector('span').textContent = nameOf(c.move)
+        b.querySelector('span').textContent = titleOf(c)
         b.querySelector('small').textContent = c.seconds + 's'
+        b.style.flexGrow = c.seconds
+        cuts()
         delete b.querySelector('canvas').dataset.done
         thumbs()
     }
@@ -334,13 +358,17 @@ export async function direct(api, kind) {
         })
         fit()
         seek(time, true)
+        // the tile that had the keyboard is a new one: without this, Space and undo go to the page behind
+        if (!box.contains(document.activeElement) || document.activeElement === box) strip.children[idx]?.focus({preventScroll: true})
     }
+    /** Where the shot shows by itself: after the transition that brings it in. */
+    const settled = (i = idx) => start(i) + (i && p.clips[i].join ? Math.min(0.4, p.clips[i].seconds * 0.33) : 0)
     function change(fn, i = idx) {
         pause()
         remember()
         fn()
         idx = i
-        time = start()
+        time = settled()
         refresh()
     }
     function reorder(a, b) {
@@ -362,6 +390,7 @@ export async function direct(api, kind) {
         pause()
         remember(tag)
         obj[field] = value
+        if (field === 'from' || field === 'to') time = start() + (field === 'to' ? current().seconds - 0.0002 : 0)
         if (field === 'seconds') {
             time = Math.min(time, start() + value - 0.0002)
             $('Count').textContent = p.clips.length + ' shots  ·  ' + length(p) + 's'
@@ -448,10 +477,47 @@ export async function direct(api, kind) {
                 )
             list(
                 'Lighting',
-                [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
+                [[-1, 'From ' + c.take.title], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
                 c.rig,
-                v => edit(c, 'rig', +v)
+                v => {
+                    edit(c, 'rig', +v)
+                    inspect()
+                }
             )
+            const fixtures = (c.rig < 0 ? c.take.lighting : recipe(c.rig)).lamps
+            const channels = fixtures.flatMap((l, i) => (l.source ? [[i, l.name]] : []))
+            if (channels.length) {
+                const j = channels.find(([j]) => j === c.channel)?.[0] ?? channels[0][0]
+                const src = fixtures[j]
+                if (channels.length > 1)
+                    list('Animate', channels, j, v => {
+                        edit(c, 'channel', +v)
+                        inspect()
+                    })
+                if (c.from == null || c.channel !== j) {
+                    add('button', 'Animate ' + src.name).onclick = () => {
+                        pause()
+                        remember()
+                        Object.assign(c, {channel: j, from: 0.12, to: 0.9})
+                        inspect()
+                        updateTile(idx)
+                        show()
+                    }
+                } else {
+                    add('h4', src.straight ? 'Tube width' : sources[src.source][1])
+                    slider('Start', c, 'from', 0, 1, 0.01, '%', 100)
+                    slider('End', c, 'to', 0, 1, 0.01, '%', 100)
+                    add('button', 'Hold source still').onclick = () => {
+                        pause()
+                        remember()
+                        delete c.from
+                        delete c.to
+                        inspect()
+                        updateTile(idx)
+                        show()
+                    }
+                }
+            }
             if (api.choices.length > 1)
                 list(
                     'Finish',
@@ -672,7 +738,7 @@ export async function direct(api, kind) {
                         '</button>'
                 )
                 $('Body').querySelector('video').src = url
-                action('Download', () => api.save(blob, file + '.' + ext))
+                action('Download', () => api.save(blob, file + '-' + p.format.replace(':', 'x') + '.' + ext))
             } catch (e) {
                 note(e.message)
             } finally {

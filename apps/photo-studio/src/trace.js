@@ -1,3 +1,4 @@
+import {resolve} from './sources.js'
 import * as T from 'threepipe'
 import {StudioPathTracer} from './path-tracer.js'
 import {surfaceImage, swatches} from './materials.js'
@@ -53,12 +54,70 @@ function sweep(camera, rig) {
     for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]
     geo.computeVertexNormals()
     const roughness = T.MathUtils.clamp((swatches[id]?.[3] ?? 0.7) - 0.62 * (rig.sheen ?? 0.1), 0.08, 0.98)
-    return new T.Mesh(
-        geo,
-        new T.MeshStandardMaterial({color: color.multiplyScalar(map ? 255 / 64 : 1), roughness, map, side: T.DoubleSide})
-    )
+    const material = new T.MeshStandardMaterial({color: color.multiplyScalar(map ? 255 / 64 : 1), roughness, map, side: T.DoubleSide})
+    material.matte = true
+    return new T.Mesh(geo, material)
 }
-function sceneFor({scene, root, camera, d, rig, rawRoom}) {
+/** What the glass of the perfume has printed on it (its shader draws it, which the tracer does not run), as a mesh just above the glass. */
+function label({geometry, material}) {
+    const {position, normal} = geometry.attributes,
+        index = geometry.index.array,
+        points = [],
+        normals = [],
+        uvs = []
+    // the same place as in flacon.js, in millimetres
+    const at = i => [(position.getX(i) * 1000 - 4) / 36 + 0.5, (position.getY(i) * 1000 - 62) / 9 + 0.5]
+    const onLabel = i => position.getZ(i) > 0.01 && at(i).every(x => x > -0.05 && x < 1.05)
+    for (let i = 0; i < index.length; i += 3) {
+        const corners = [index[i], index[i + 1], index[i + 2]]
+        if (!corners.every(onLabel)) continue
+        for (const j of corners) {
+            const n = [normal.getX(j), normal.getY(j), normal.getZ(j)]
+            points.push(position.getX(j) + n[0] * 0.00004, position.getY(j) + n[1] * 0.00004, position.getZ(j) + n[2] * 0.00004)
+            normals.push(...n)
+            uvs.push(...at(j))
+        }
+    }
+    const geo = new T.BufferGeometry()
+    for (const [name, list, size] of [
+        ['position', points, 3],
+        ['normal', normals, 3],
+        ['uv', uvs, 2],
+    ])
+        geo.setAttribute(name, new T.Float32BufferAttribute(list, size))
+    const ink = new T.MeshStandardMaterial({map: material.ink, transparent: true, roughness: 0.5, side: T.DoubleSide})
+    ink.color.setRGB(0.011, 0.006, 0.003)
+    return new T.Mesh(geo, ink)
+}
+/** What a pane shows of the world outside, from where the camera stands, as a picture: its shader (sources.js) is not for the tracer */
+function viewThrough(renderer, {material, matrixWorld}, eyeAt) {
+    const picture = new T.WebGLRenderTarget(512, 512, {depthBuffer: false}),
+        quad = new T.FullScreenQuad(
+            new T.ShaderMaterial({
+                depthTest: false,
+                uniforms: {...material.uniforms, pane: {value: matrixWorld}, eyeAt: {value: eyeAt}},
+                vertexShader:
+                    'varying vec3 wp;uniform mat4 pane;void main(){wp=(pane*vec4(uv-.5,0.,1.)).xyz;gl_Position=vec4(position.xy,0.,1.);}',
+                // halved: the picture has values up to 1, and a sky is brighter
+                fragmentShader:
+                    'uniform vec3 eyeAt;' +
+                    material.fragmentShader.replace('cameraPosition', 'eyeAt').replace(')*gain,1.)', ')*gain*.5,1.)'),
+            })
+        )
+    renderer.setRenderTarget(picture)
+    quad.render(renderer)
+    renderer.setRenderTarget(null)
+    const mat = new T.MeshStandardMaterial({
+        color: 0,
+        roughness: 1,
+        emissive: 0xffffff,
+        emissiveMap: picture.texture,
+        emissiveIntensity: 2,
+        side: T.DoubleSide,
+    })
+    return {plane: new T.PlaneGeometry(1, 1), mat, parts: [picture, quad.material, quad]}
+}
+function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
     const shot = new T.Scene(),
         eye = camera.clone(),
         raw = rawRoom()
@@ -72,16 +131,19 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
     shot.environment.needsUpdate = true
     shot.environmentIntensity = scene.environmentIntensity
     const floor = sweep(eye, rig)
-    shot.add(floor)
-    const cache = new Map()
+    const set = scene.children.find(o => o.visible && o.userData.location === rig.lamps[0]?.source && o.userData.location)
+    if (!set) shot.add(floor)
+    const cache = new Map(),
+        made = []
     function physical(src) {
         if (cache.has(src)) return cache.get(src)
         const mat = src.isMeshStandardMaterial
             ? src.clone()
             : new T.MeshStandardMaterial({color: src.color || 0xffffff, map: src.map || null, roughness: 0.53, side: src.side})
         if (src.ink) {
-            mat.attenuationColor.set(0xffad39)
-            mat.attenuationDistance = 0.046 / d
+            // 4 cm of it stop the blue and half of the green. With blue left, the cold light of a window turns it olive
+            mat.attenuationColor.set(0xffb840)
+            mat.attenuationDistance = 0.04 / d
         } else if (src.ior > 2.4 && src.name.includes('diamond')) {
             mat.color.set(0xffffff)
             mat.transmission = 1
@@ -94,7 +156,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
     const unit = new T.Matrix4().makeScale(1 / d, 1 / d, 1 / d)
     root.updateMatrixWorld(true)
     root.traverseVisible(obj => {
-        if (!obj.isMesh) return
+        if (!obj.isMesh || obj.material.visible === false) return
         const mat = Array.isArray(obj.material) ? obj.material.map(physical) : physical(obj.material)
         const mesh = new T.Mesh(obj.geometry, mat)
         const m = unit.clone().multiply(obj.matrixWorld)
@@ -111,11 +173,18 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
             mesh.matrixAutoUpdate = false
             mesh.matrix.copy(m)
             shot.add(mesh)
+            if (obj.material.ink) {
+                const print = label(obj)
+                print.matrixAutoUpdate = false
+                print.matrix.copy(m)
+                shot.add(print)
+                made.push(print.geometry, print.material)
+            }
         }
     })
     let j = 0
     for (const light of scene.children.filter(o => o.isRectAreaLight)) {
-        const lamp = rig.lamps[j++]
+        const lamp = resolve(rig.lamps[j++])
         if (!light.intensity) continue
         const emitter = new T.RectAreaLight2()
         emitter.position.copy(light.position).divideScalar(d)
@@ -134,12 +203,58 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
         shot.add(emitter)
     }
     const objects = shot.children.filter(o => o.isMesh && o !== floor).map(m => [m, m.matrix.clone()])
+    // Keep the stationary scenery separate from rotating subject meshes: the set, and the lamps and windows that show in the photo without one
+    for (const scenery of [set, scene.children.find(o => o.visible && o.name === 'Practical fixtures')]) {
+        if (!scenery) continue
+        scenery.updateWorldMatrix(true, true)
+        scenery.traverseVisible(o => {
+            if (!o.isMesh) return
+            const m = o.material
+            if (!m.visible || (m.transparent && m.isMeshBasicMaterial)) return
+            if (m.isShaderMaterial) {
+                if (!m.uniforms.field?.value) return
+                const {plane, mat, parts} = viewThrough(renderer, o, camera.position)
+                const pane = new T.Mesh(plane, mat)
+                pane.matrixAutoUpdate = false
+                pane.matrix.multiplyMatrices(unit, o.matrixWorld)
+                shot.add(pane)
+                made.push(plane, mat, ...parts)
+                return
+            }
+            const mat = physical(m)
+            if (m.isMeshBasicMaterial && m.map) {
+                mat.emissive.copy(m.color)
+                mat.emissiveMap = m.map
+                mat.emissiveIntensity = 1.5
+            } else if (m.isMeshBasicMaterial && (!m.toneMapped || m.vertexColors)) {
+                mat.emissive.copy(m.color)
+                mat.emissiveIntensity = 2.2
+            }
+            // beside a set that is off, a lamp is traced like the subject: the picture of the backdrop only reaches as far as the frame
+            mat.matte = !!set
+            const matrix = unit.clone().multiply(o.matrixWorld)
+            if (o.isInstancedMesh) {
+                const copy = new T.InstancedMesh(o.geometry, mat, o.count)
+                copy.instanceMatrix = o.instanceMatrix
+                copy.instanceColor = o.instanceColor
+                copy.matrixAutoUpdate = false
+                copy.matrix.copy(matrix)
+                shot.add(copy)
+            } else {
+                const copy = new T.Mesh(o.geometry, mat)
+                copy.matrixAutoUpdate = false
+                copy.matrix.copy(matrix)
+                shot.add(copy)
+            }
+        })
+    }
     const initial = eye.position.clone(),
         rotation = eye.quaternion.clone(),
         y = new T.Vector3(0, 1, 0)
     return {
         shot,
         eye,
+        set: !!set,
         rotate(angle, orbit) {
             if (orbit) {
                 eye.position.copy(initial).applyAxisAngle(y, angle)
@@ -156,6 +271,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
             floor.geometry.dispose()
             shot.environment.dispose()
             cache.forEach(mat => mat.dispose())
+            made.forEach(it => it.dispose())
         },
     }
 }
@@ -233,10 +349,20 @@ export async function trace(input, width, height, samples, bounces, stale, progr
             channel.port1.onmessage = () => resolve()
             channel.port2.postMessage(0)
         })
-    let pt
+    let pt, plate
+    const takePlate = () => {
+        const {scene, camera, root} = input
+        root.visible = false
+        renderer.setRenderTarget(plate)
+        renderer.render(scene, camera)
+        renderer.setRenderTarget(null)
+        root.visible = true
+        pt.setPlate(plate.texture, data.eye, data.set)
+    }
     try {
         renderer.setSize(width, height, false)
         pt = new StudioPathTracer(renderer)
+        plate = new T.WebGLRenderTarget(width, height, {type: T.HalfFloatType})
         Object.assign(pt, {
             renderToCanvas: false,
             rasterizeScene: false,
@@ -251,7 +377,12 @@ export async function trace(input, width, height, samples, bounces, stale, progr
         pt.tiles.set(Math.ceil(width / 720), Math.ceil(height / 720))
         pt.textureSize.setScalar(Math.min(width, height) < 512 ? 512 : 1024)
         for (let frame = 0; frame < frames && !stale(); frame++) {
-            if (frame) data.rotate((2 * Math.PI * frame) / frames, orbit)
+            if (frame) {
+                data.rotate((2 * Math.PI * frame) / frames, orbit)
+                input.pose(frame / frames) // the shadow turns with the subject
+                renderer.setSize(width, height, false)
+            }
+            takePlate()
             pt.setScene(data.shot, data.eye)
             const start = performance.now()
             let count = 0
@@ -279,6 +410,7 @@ export async function trace(input, width, height, samples, bounces, stale, progr
         channel.port1.close()
         channel.port2.close()
         pt?.dispose()
+        plate?.dispose()
         display.dispose()
         data.dispose()
         renderer.setRenderTarget(null)
