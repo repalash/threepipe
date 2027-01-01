@@ -36,12 +36,12 @@
         "test:browser": "vitest run tests/browser"
     },
     "dependencies": {
-        "manifold-3d": "3.5.3",
+        "manifold-3d": "4.0.0",
         "playwright-core": "~1.58.2",
-        "ws": "^8.18.0"
+        "ws": "^8.23.4"
     },
     "devDependencies": {
-        "@types/ws": "^8.5.12"
+        "@types/ws": "^8.18.2"
     },
     "author": "repalash <palash@shaders.app>",
     "license": "Apache-2.0",

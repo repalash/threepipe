@@ -1,6 +1,8 @@
 /**
- * The Manifold library for booleans (D6: Blender's own Manifold solver since 4.5; `manifold-3d@3.5.3`, the npm
- * release nearest Blender 5.2.2's pinned v3.5.2, which differs from it only in a Windows ARM64 fix). Loaded on first use, because it is a 500 kB WebAssembly module most sessions never need.
+ * The Manifold library for booleans (D6: Blender's own Manifold solver since 4.5). `manifold-3d@4.0.0`, newer than
+ * Blender 5.2.2's pinned v3.5.2 on purpose: 3.5.3 and 3.5.5 can move a new Manifold's geometry while building it,
+ * which gave false clashes (see `manifoldBoolean.ts` in the kernel). Loaded on first use, because it is a
+ * 500 kB WebAssembly module most sessions never need.
  *
  * `loadManifold()` resolves the `manifold-3d` package; a page that serves the module from elsewhere can pass
  * `locateFile` for the `.wasm`, and a host that already has an instance can hand it over with `setManifold()`.
