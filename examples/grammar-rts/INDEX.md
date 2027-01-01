@@ -15,6 +15,7 @@ Play: https://files.threepipe.org/p/gablecrown/items/?page=play
 | | |
 |---|---|
 | [LOOK.md](LOOK.md) | the look: bright, painted daylight. Every new thing is held against it |
+| [REFERENCES.md](REFERENCES.md) | four films of other games: what detail, quality and scale to reach, what to learn from each, in which order |
 | [LANDSCAPE.md](LANDSCAPE.md), [GROUND.md](GROUND.md) | the land from near to far; sand, water, crops, the state of the ground |
 | [MOTION.md](MOTION.md) | how things hang, fall and are built piece by piece |
 | [keyart/ART-DIRECTION.md](keyart/ART-DIRECTION.md) | the pictures of the title |
