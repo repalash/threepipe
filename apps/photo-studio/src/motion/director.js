@@ -1,3 +1,4 @@
+import {sources} from '../sources.js'
 import {
     build,
     clip,
@@ -141,6 +142,16 @@ export async function direct(api, kind) {
     const engine = renderEngine(api),
         undo = [],
         redo = []
+    if (api.lightIndex >= 0 && api.project) {
+        undo.push({p: api.project, idx: 0, time: 0})
+        const shot = build(api, 'source').clips[0]
+        p = structuredClone(api.project)
+        if (p.clips.length < 16) {
+            idx = p.clips.length
+            time = length(p)
+            p.clips.push(shot)
+        } else throw Error('Storyboard full. Remove a shot to add the light animation.')
+    }
     const box = document.createElement('dialog')
     box.id = 'motionEditor'
     box.setAttribute('aria-label', 'Motion Studio')
@@ -362,6 +373,7 @@ export async function direct(api, kind) {
         pause()
         remember(tag)
         obj[field] = value
+        if (field === 'from' || field === 'to') time = start() + (field === 'to' ? current().seconds - 0.0002 : 0)
         if (field === 'seconds') {
             time = Math.min(time, start() + value - 0.0002)
             $('Count').textContent = p.clips.length + ' shots  ·  ' + length(p) + 's'
@@ -446,12 +458,44 @@ export async function direct(api, kind) {
                     api.takes.findIndex(t => t.title === c.take.title),
                     v => change(() => (c.take = structuredClone(api.takes[v])))
                 )
-            list(
-                'Lighting',
-                [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
-                c.rig,
-                v => edit(c, 'rig', +v)
-            )
+            list('Lighting', [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)], c.rig, v => {
+                edit(c, 'rig', +v)
+                inspect()
+            })
+            const fixtures = (c.rig < 0 ? c.take.lighting : recipe(c.rig)).lamps
+            const channels = fixtures.flatMap((l, i) => (l.source ? [[i, l.name]] : []))
+            if (channels.length) {
+                const j = channels.find(([j]) => j === c.channel)?.[0] ?? channels[0][0]
+                const src = fixtures[j]
+                if (channels.length > 1)
+                    list('Animate', channels, j, v => {
+                        edit(c, 'channel', +v)
+                        inspect()
+                    })
+                if (c.from == null || c.channel !== j) {
+                    add('button', 'Animate ' + src.name).onclick = () => {
+                        pause()
+                        remember()
+                        Object.assign(c, {channel: j, from: 0.12, to: 0.9})
+                        inspect()
+                        updateTile(idx)
+                        show()
+                    }
+                } else {
+                    add('h4', src.straight ? 'Tube width' : sources[src.source][1])
+                    slider('Start', c, 'from', 0, 1, 0.01, '%', 100)
+                    slider('End', c, 'to', 0, 1, 0.01, '%', 100)
+                    add('button', 'Hold source still').onclick = () => {
+                        pause()
+                        remember()
+                        delete c.from
+                        delete c.to
+                        inspect()
+                        updateTile(idx)
+                        show()
+                    }
+                }
+            }
             if (api.choices.length > 1)
                 list(
                     'Finish',

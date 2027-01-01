@@ -1,3 +1,5 @@
+import {stageLibrary, loadLandscape} from './locations.js'
+import {resolve, fixture, ids} from './sources.js'
 import {readMaterials, surfaceControls, tileShader, swatches} from './materials.js'
 import {causticPass} from './crystal.js'
 import {opticsFrame, mask, lightingGLSL} from './profiles.js'
@@ -30,6 +32,26 @@ uniform sampler2D shadowAtlas;
 uniform mat4 projectionLight[8];
 uniform vec2 halfSize[8];
 uniform vec3 activeFlux[8];
+uniform vec4 sourceUV[8];
+float apertureMask(int i,vec3 surface,vec3 dir){
+   vec4 info=sourceUV[i];
+   if(info.x<.5)return 1.;
+   vec3 origin=(opticalFrame[i]*vec4(surface,1.)).xyz;
+   vec3 slope=mat3(opticalFrame[i])*dir;
+   if(slope.z<.0001)return 1.;
+   vec2 q=(origin.xy-slope.xy*(origin.z/slope.z))/info.zw;
+   float a=info.y;
+   if(info.x<1.5){
+     vec2 gap=abs(q);
+     return .025+.975*smoothstep(.004,.026,min(gap.x,abs(gap.y-(.06+.19*a))));
+   }
+   if(info.x==3.)return .76+.23*cos(83.*q.x);
+   if(info.x==4.)return .08+.92*smoothstep(.0,.10,abs(fract(q.y*6.)-.5)-.45*(1.-a));
+   if(info.x==7.)return .05+.95*smoothstep(-.02,.03,q.x+a-.5);
+   if(info.x==8.)return .68+.32*cos(q.x*114.);
+   if(info.x==10.)return .09+.91*pow(max(0.,cos(26.*q.x)),3.);
+   return 1.;
+}
 uniform bool shadowsOn, quickPass;
 // Isolate every tap inside one 4 x 2 atlas tile, including the PCSS search.
 float readDepth(vec2 offset,vec2 uv){
@@ -137,6 +159,13 @@ void main(){
     vec3 c=paper*wash*(vec3(1.)-.75*pool*clamp(projected/weight,0.,1.))*(1.-min(.80,a/16.));
     c+=paper*shaped*.235*(1.-min(.85,a/15.));
     c+=paper*returnLight*.034*pool;
+    if(sourceUV[0].x>0.&&dot(activeFlux[0],activeFlux[0])>0.){
+       float id=sourceUV[0].x;
+       if(id==4.||id==5.||id==7.)c*=.32+1.1*beamAt(0,screen);
+       if(id==6.)c*=.26+1.2*pool*exp(-d*d*.78);
+       if(id==8.||id==10.)c*=.46+vec3(1.,.61,.26)*exp(-dot(clip+vec2(.5,.14),clip+vec2(.5,.14)))*1.4;
+       if(id==9.)c+=.044*pool*(activeFlux[0]*(1.-smoothstep(-1.,.4,clip.x))+activeFlux[1]*smoothstep(-.4,1.,clip.x));
+    }
     if(beam>0.){
         float stripe=clip.y-clip.x*tilt;
         float light=exp(-pow(abs((stripe-.20)*6.),2.))*.47+exp(-pow(abs((stripe+.31)*5.3),2.))*.98;
@@ -181,7 +210,7 @@ async function readMap(id) {
     return new (file.ext === 'hdr' ? T.RGBELoader : T.EXRLoader)().setDataType(T.FloatType).parse(await res.arrayBuffer())
 }
 export async function createOptics(canvas) {
-    const mapsReady = readMaterials()
+    const mapsReady = Promise.all([readMaterials(), loadLandscape()])
     RectAreaLightUniformsLib.init()
     const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, preserveDrawingBuffer: true})
     renderer.toneMapping = T.ACESFilmicToneMapping
@@ -190,9 +219,32 @@ export async function createOptics(canvas) {
         camera = new T.PerspectiveCamera(),
         root = new T.Group()
     scene.add(root)
+    const sourceRoot = new T.Group(),
+        sourceSlots = new Map()
+    sourceRoot.name = 'Practical fixtures'
+    scene.add(sourceRoot)
+    const sourceUV = Array.from({length: 8}, () => new T.Vector4())
+    function showSources(lamps, solo, d, ctr) {
+        for (const entry of sourceSlots.values()) entry.group.visible = false
+        for (const [i, l] of lamps.entries()) {
+            if (!l.source || !l.showSource || (locations.current && (i === 0 || l.straight))) continue
+            const key = i + ':' + l.source
+            if (!sourceSlots.has(key)) {
+                const prop = fixture(l.source)
+                sourceSlots.set(key, prop)
+                sourceRoot.add(prop.group)
+            }
+            const prop = sourceSlots.get(key),
+                {pos, aim} = pose(l, d, ctr)
+            prop.group.visible = true
+            prop.updateSource(l, pos, aim, d, 0, solo < 0 ? l.on : solo === i, false, false)
+        }
+        sourceRoot.visible = true
+    }
     const shadowMat = new T.MeshBasicMaterial({side: T.DoubleSide, colorWrite: false})
     const footprint = new T.WebGLRenderTarget(512, 512, {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter})
     const u = {
+        sourceUV: U(sourceUV),
         opticalFrame: U([]),
         projector: U([]),
         returnLight: U(v()),
@@ -265,6 +317,7 @@ export async function createOptics(canvas) {
     sky.frustumCulled = false
     sky.renderOrder = -1000
     scene.add(sky)
+    const locations = stageLibrary(scene, {u, shadows})
     const environments = {}
     async function readEnvironment(id) {
         const raw = await readMap(id)
@@ -290,7 +343,13 @@ export async function createOptics(canvas) {
             'rectAreaLight = rectAreaLights[ i ];',
             'rectAreaLight = rectAreaLights[ i ]; rectAreaLight.color *= sampleLight( UNROLLED_LOOP_INDEX, shadowWorld ) * beamAt( UNROLLED_LOOP_INDEX, shadowWorld );'
         )
-        .replace(/RE_Direct_RectArea\([^;]+;/, match => 'if(dot(rectAreaLight.color,rectAreaLight.color)>0.){' + match + '}')
+        .replace(
+            /RE_Direct_RectArea\([^;]+;/,
+            match =>
+                'if(dot(rectAreaLight.color,rectAreaLight.color)>0.){ vec3 beforeLight=reflectedLight.directSpecular; ' +
+                match +
+                ' if(sourceUV[UNROLLED_LOOP_INDEX].x>.5){vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);reflectedLight.directSpecular=mix(beforeLight,reflectedLight.directSpecular,apertureMask(UNROLLED_LOOP_INDEX,shadowWorld,rv));}}'
+        )
     const patched = new WeakSet()
     const covers = []
     let bottle = null
@@ -350,7 +409,14 @@ export async function createOptics(canvas) {
         c.updateProjectionMatrix()
     }
     function setup(settings, d, center, changed, moving) {
-        const {lamps, bg, ambient, exposure, solo, shadow} = settings
+        const {bg, ambient, exposure, solo, shadow} = settings
+        const lamps = settings.lamps.map(resolve)
+        locations.hide()
+        sourceRoot.visible = false
+        for (const [i, q] of sourceUV.entries()) {
+            const l = lamps[i]
+            q.set(l?.source ? ids.indexOf(l.source) + 1 : 0, l?.amount || 0, (l?.w || 1) * d, (l?.h || 1) * d)
+        }
         const room = environments[settings.room] || environments.studio
         scene.environment = room.env.texture
         raw = room.raw
@@ -477,6 +543,8 @@ export async function createOptics(canvas) {
             renderer.render(scene, mirror)
             renderer.setClearColor(0, 1)
         }
+        locations.sync({...settings, lamps}, d, center, pose)
+        showSources(lamps, solo, d, center)
         sky.visible = true
         renderer.setRenderTarget(previous)
     }

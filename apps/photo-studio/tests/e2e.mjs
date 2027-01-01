@@ -269,6 +269,35 @@ const scenarios = {
         equal(await power(there), '3.3', 'the preset lights as it was saved')
         return [page, there]
     },
+    // the studios and the sets with a light of their own: picked from pictures, kept over a reload, animated in a film
+    async sets(browser) {
+        const ctx = await context(browser), page = await open(ctx)
+        const room = () => page.$eval('#room', e => e.textContent)
+        await click(page, '#rail [data-panel=set]')
+        await click(page, '[data-studio="Light box"]')
+        equal([await room(), await page.evaluate(() => document.body.dataset.mode)], ['Jewelry Lightbox', 'set'], 'the light box for a bottle')
+        await click(page, '#rail [data-panel=set]')
+        equal(await page.$eval('#studioTiles .on span', e => e.textContent), 'Jewelry Lightbox', 'its picture is marked')
+        await click(page, '#setTiles [data-source=blinds]')
+        equal(await room(), 'Wood blinds set', 'a set')
+        await page.evaluate(() => {
+            const e = document.querySelector('#quick [data-key=amount]')
+            e.value = .2
+            e.dispatchEvent(new Event('input', {bubbles: true}))
+            e.dispatchEvent(new Event('change', {bubbles: true}))
+        })
+        await page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
+        await page.waitForTimeout(3000)
+        await page.reload()
+        await ready(page)
+        equal(await room(), 'Wood blinds set', 'the set after a reload')
+        await click(page, '#lamp0')
+        equal(await page.$eval('#quick [data-key=amount]', e => +e.value), .2, 'its slats after a reload')
+        await click(page, '#sourceMotion')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        equal(await page.$$eval('#motionEditor button', b => b.some(x => x.textContent === 'Hold source still')), true, 'the light moves in the film')
+        return [page]
+    },
     // a film is part of the project; a preset opens from a link of the catalog
     async film(browser) {
         const ctx = await context(browser)

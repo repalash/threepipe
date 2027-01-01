@@ -1,0 +1,83 @@
+body #controls [hidden] {
+    display: none !important;
+}
+body #contents #lightingTabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+}
+body #contents #lightingTabs button {
+    font-size: 11px;
+    min-width: 0;
+    padding: 5px 1px;
+}
+#controls #quick:has(.sourceTitle) {
+    background: #ffffff05;
+    border: 1px solid #ffffff0d;
+    border-radius: 10px;
+    padding: 11px;
+    margin: 0 0 14px;
+    display: grid;
+    gap: 10px;
+}
+#quick .sourceTitle,
+.sourceTools,
+.sourceSelect {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+}
+.sourceTools {
+    margin-bottom: 12px;
+}
+#quick .sourceTitle a,
+.sourceTools a {
+    padding: 0;
+    font-size: 11px;
+    color: #ffa566;
+}
+#quick .sourceTitle select {
+    font-size: 12px;
+    max-width: 68%;
+}
+.sourceSelect button,
+#quick #sourceMotion {
+    background: #ffffff0c;
+    padding: 4px 10px;
+    height: 33px;
+}
+.sourceSelect button {
+    font-size: 19px;
+}
+#quick :is(.sourceSelect button, #sourceMotion):hover {
+    background: #ffffff19;
+}
+#quick #sourceMotion {
+    font-size: 12px;
+    color: #ffc594;
+}
+#quick .sourceSelect select {
+    max-width: calc(100% - 76px);
+    flex: 1;
+    width: 0;
+}
+#quick #sourceShow {
+    accent-color: #ff882f;
+    width: 16px;
+    height: 16px;
+}
+#quick:has(.sourceTitle) .range {
+    margin: 0;
+}
+.check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 18px;
+    font-size: 13px;
+}
+#contents :is(#studioTiles, #setTiles) {
+    margin-top: 10px;
+}

@@ -1,3 +1,4 @@
+import {resolve} from './sources.js'
 import * as T from 'threepipe'
 import {StudioPathTracer} from './path-tracer.js'
 import {surfaceImage, swatches} from './materials.js'
@@ -72,7 +73,8 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
     shot.environment.needsUpdate = true
     shot.environmentIntensity = scene.environmentIntensity
     const floor = sweep(eye, rig)
-    shot.add(floor)
+    const set = scene.children.find(o => o.visible && o.userData.location === rig.lamps[0]?.source && o.userData.location)
+    if (!set) shot.add(floor)
     const cache = new Map()
     function physical(src) {
         if (cache.has(src)) return cache.get(src)
@@ -115,7 +117,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
     })
     let j = 0
     for (const light of scene.children.filter(o => o.isRectAreaLight)) {
-        const lamp = rig.lamps[j++]
+        const lamp = resolve(rig.lamps[j++])
         if (!light.intensity) continue
         const emitter = new T.RectAreaLight2()
         emitter.position.copy(light.position).divideScalar(d)
@@ -134,6 +136,38 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
         shot.add(emitter)
     }
     const objects = shot.children.filter(o => o.isMesh && o !== floor).map(m => [m, m.matrix.clone()])
+    // Keep the stationary scenery separate from rotating subject meshes.
+    if (set) {
+        set.updateWorldMatrix(true, true)
+        set.traverseVisible(o => {
+            if (!o.isMesh) return
+            const m = o.material
+            if (m.transparent && m.isMeshBasicMaterial) return
+            const mat = physical(m)
+            if (m.isMeshBasicMaterial && m.map) {
+                mat.emissive.copy(m.color)
+                mat.emissiveMap = m.map
+                mat.emissiveIntensity = 1.5
+            } else if (m.isMeshBasicMaterial && (!m.toneMapped || m.vertexColors)) {
+                mat.emissive.copy(m.color)
+                mat.emissiveIntensity = 2.2
+            }
+            const matrix = unit.clone().multiply(o.matrixWorld)
+            if (o.isInstancedMesh) {
+                const copy = new T.InstancedMesh(o.geometry, mat, o.count)
+                copy.instanceMatrix = o.instanceMatrix
+                copy.instanceColor = o.instanceColor
+                copy.matrixAutoUpdate = false
+                copy.matrix.copy(matrix)
+                shot.add(copy)
+            } else {
+                const copy = new T.Mesh(o.geometry, mat)
+                copy.matrixAutoUpdate = false
+                copy.matrix.copy(matrix)
+                shot.add(copy)
+            }
+        })
+    }
     const initial = eye.position.clone(),
         rotation = eye.quaternion.clone(),
         y = new T.Vector3(0, 1, 0)

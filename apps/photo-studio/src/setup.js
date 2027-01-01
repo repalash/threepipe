@@ -1,3 +1,4 @@
+import {ids} from './sources.js'
 import {swatches} from './materials.js'
 import {byGoal} from './goals.js'
 // Names are drawn into the page: no characters that mean something in HTML, whoever wrote the file
@@ -39,8 +40,19 @@ function lamp(l) {
         on: !!l.on,
     }
     if (l.pattern == null) light.pattern = 0
+    if (l.source != null) {
+        check(ids.includes(l.source))
+        Object.assign(light, {
+            source: l.source,
+            meter: finite(l.meter ?? l.ev, -5, 5),
+            amount: finite(l.amount, 0, 1),
+            outside: l.outside === 'sunset' ? 'sunset' : 'daylight',
+            straight: !!l.straight,
+            showSource: l.showSource !== false,
+        })
+    }
     if (l.pattern != null) {
-        light.pattern = finite(l.pattern, 0, 6)
+        light.pattern = finite(l.pattern, 0, 9)
         check(Number.isInteger(light.pattern))
     }
     if (l.cone != null) light.cone = finite(l.cone, 6, 140)
@@ -63,6 +75,7 @@ export function readLighting(l) {
     const surface = l.surface ?? 'auto'
     check(typeof surface === 'string' && (['auto', 'plain'].includes(surface) || Object.hasOwn(swatches, surface)))
     return {
+        scenery: l.scenery !== false,
         surface,
         textureAmount: finite(l.textureAmount ?? (l.surface ? 1 : 0), 0, 1),
         textureScale: finite(l.textureScale ?? 1, 0.25, 4),

@@ -3,6 +3,7 @@ import {setScreen, wasFullStudio} from './page.js'
 import './studio.css'
 import './mobile.css'
 import './workspace.css'
+import './sources.css'
 import './motion/director.css'
 
 // the pages draw <i data-lucide="name"> and ask for the icons after each change

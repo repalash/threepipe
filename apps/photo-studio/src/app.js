@@ -1,3 +1,4 @@
+import {sources, ids} from './sources.js'
 import {workspace} from './workspace.js'
 import {mobileStudio} from './mobile.js'
 import {navigation} from './navigation.js'
@@ -5,12 +6,12 @@ import {swatches} from './materials.js'
 import {profiles, defaults} from './profiles.js'
 import {subjects, stageSample} from './catalogue.js'
 import * as T from 'threepipe'
-import {ASSETS, DOCS, FORMS as asset} from './assets.js'
+import {ASSETS, DOCS, FORMS as asset, SETS} from './assets.js'
 import {createOptics, MAX} from './optics.js'
 import {makeRing} from './solitaire.js'
 import {makeFlacon} from './flacon.js'
 import {buildSet} from './set.js'
-import {addRig, BUILT_IN, listed, removeRig, rigInfo, rigs, recipe, recommended} from './recipes.js'
+import {addRig, BUILT_IN, listed, removeRig, rigInfo, rigs, recipe, recommended, SOURCES_AT} from './recipes.js'
 import {mainFile} from './files.js'
 import {disposeModel, readModel} from './model-file.js'
 import {colorOfKelvin, drawBeam, fixtures, modifiers, setModifier} from './equipment.js'
@@ -710,15 +711,7 @@ async function start({resume, choice}) {
             light(+e.target.value)
             e.target.blur()
         }
-        function room(value) {
-            mark()
-            stage = value
-            updateRoom()
-            dirty = true
-            $('setHome').click()
-            if (which === 'set') $('roomChoice').value = value
-            if (document.body.dataset.mode === 'shot') mode('set')
-        }
+        const room = pickStudio
         $('pickStage').onchange = e => {
             room(e.target.value)
             e.target.blur()
@@ -877,18 +870,53 @@ async function start({resume, choice}) {
         prepare(group)
         dirty = true
     }
+    const studios = [
+        ['Light box', 'Jewelry Lightbox', 'lightbox'],
+        ['Tabletop', 'Product Atelier', 'atelier'],
+        ['Studio', 'Portrait Loft', 'loft'],
+        ['Soundstage', 'Automotive Soundstage', 'soundstage'],
+    ]
+    const hasSet = () => !!rig?.lamps[0]?.source && rig.scenery !== false
+    const studioNow = () => (stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage)
+    const pictureTile = (data, title, picture, on) =>
+        `<button ${data} class="${on ? 'on' : ''}"><div class="pic" style="background:url(${SETS}${picture}.webp) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${title}</span></button>`
+    const studioTiles = () =>
+        studios.map(([id, title, picture]) => pictureTile(`data-studio="${id}"`, title, 'studios/' + picture, false)).join('')
+    const sourceTiles = () =>
+        ids
+            .map((id, j) => pictureTile(`data-source="${id}"`, sources[id][0], 'sources/' + id, current === SOURCES_AT + j && hasSet()))
+            .join('')
+    /** Puts the equipment in this studio (`auto`: the one of the subject's size) and shows it. A source of light keeps its place, without its own set. */
+    function pickStudio(value) {
+        mark()
+        stage = value
+        if (rig.lamps[0]?.source) {
+            rig.scenery = value === 'auto'
+            if ($('builtSet')) $('builtSet').checked = rig.scenery
+        }
+        dirty = true
+        showSet()
+    }
+    function showSet() {
+        updateRoom()
+        $('setHome').click()
+        if (document.body.dataset.mode === 'shot') mode('set')
+    }
+    function markStudio() {
+        if (which !== 'set') return
+        $('roomAuto').checked = stage === 'auto'
+        all('#studioTiles button').forEach(b => b.classList.toggle('on', !hasSet() && b.dataset.studio === studioNow()))
+        all('#setTiles button').forEach((b, j) => b.classList.toggle('on', hasSet() && ids[j] === rig.lamps[0].source))
+    }
     function updateRoom() {
-        const active = stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage
-        $('room').textContent = {
-            'Light box': 'Jewelry Lightbox',
-            Tabletop: 'Product Atelier',
-            Studio: 'Portrait Loft',
-            Soundstage: 'Automotive Soundstage',
-        }[active]
+        const active = studioNow()
+        $('room').textContent =
+            rig?.lamps[0]?.source && rig.scenery !== false ? rig.lamps[0].name + ' set' : studios.find(([id]) => id === active)[1]
         $('sizeNow').querySelector('span').textContent = units(1)
         $('sizeNow').title = 'Set longest dimension · ' + units(1)
         $('room').title = 'Choose studio layout'
         $('pickStage').value = stage
+        markStudio()
         touch?.sync()
     }
     const editsByModel = new Map(),
@@ -976,6 +1004,7 @@ async function start({resume, choice}) {
         $('name').title = subjectTitle()
         stage = spec?.stage || 'auto'
         updateRoom()
+        if (id === 0 && rig.lamps[0]?.source) Object.assign(cam, {zoom: 0.79, elevation: 5.5, angle: 6})
 
         const prior = opening || sessions.get(id)
         if (fresh || (own(spec) && !prior)) {
@@ -1122,6 +1151,7 @@ async function start({resume, choice}) {
         device.angle = Math.round(a * 10) / 10
         device.elevation = clamp(b, i === MAX ? 2 : -8, 88)
         device.dist = clamp(r, i === MAX ? 0.75 : 0.35, 9)
+        if (device.source === 'sun') device.amount = clamp((device.elevation - 9) / 71, 0, 1)
         if (i === MAX && which === 'camera') syncRanges($('contents'))
         syncRanges($('controls'))
         dirty = true
@@ -1349,6 +1379,7 @@ async function start({resume, choice}) {
         for (const el of parent.querySelectorAll('[data-c]')) el.onclick = () => apply(el.dataset.c)
     }
     function fixtureInfo() {
+        if (cam && rig) updateRoom()
         refreshStrip()
         if ($('beamScope') && rig.lamps[sel]) drawBeam($('beamScope'), rig.lamps[sel])
         activeShape()
@@ -1448,6 +1479,77 @@ async function start({resume, choice}) {
                     button('centerLight', 'Aim at center', '', 'short') +
                     '</div>'
             )
+            if (l.source) {
+                const info = sources[l.source]
+                const scenePicker = ids.map((v, j) => '<option value="' + (j + SOURCES_AT) + '">' + sources[v][0] + '</option>').join('')
+                const portal = ['blinds', 'curtain', 'doorway', 'window', 'foliage', 'skylight'].includes(l.source)
+                html(
+                    'quick',
+                    '<div class="sourceTitle"><strong>Motivated lighting</strong></div>' +
+                        '<div class="sourceSelect"><button id="srcPrev" title="Previous lighting scene" aria-label="Previous lighting scene">‹</button><select aria-label="Lighting scene" id="sourceLook">' +
+                        scenePicker +
+                        '</select><button id="srcNext" title="Next lighting scene" aria-label="Next lighting scene">›</button></div>' +
+                        range('amount', l.straight ? 'Tube width' : info[1], 0, 1, 0.01, '%') +
+                        (portal
+                            ? '<label class="sourceTitle">Outside<select id="sourceOutside"><option value="daylight">Daylight</option><option value="sunset">Warm coast</option></select></label>'
+                            : '') +
+                        '<label class="sourceTitle">Visible in shot<input id="sourceShow" type="checkbox"></label>' +
+                        (i === 0 ? '<label class="sourceTitle">Full set<input id="builtSet" type="checkbox"></label>' : '') +
+                        '<button id="sourceMotion"  class="full"><i data-lucide="clapperboard"></i>Animate light</button>'
+                )
+                const n = ids.indexOf(l.source)
+                $('sourceLook').value = SOURCES_AT + n
+                const pickScene = j => {
+                    mark()
+                    preset(j)
+                    showDevice(0)
+                }
+                $('sourceLook').onchange = e => pickScene(+e.target.value)
+                $('srcPrev').onclick = () => pickScene(SOURCES_AT + ((n + 9) % 10))
+                $('srcNext').onclick = () => pickScene(SOURCES_AT + ((n + 1) % 10))
+                if (portal) {
+                    $('sourceOutside').value = l.outside
+                    $('sourceOutside').onchange = e => {
+                        mark()
+                        l.outside = e.target.value
+                        l.color = l.outside === 'sunset' ? '#ffaf77' : recipe(n + SOURCES_AT).lamps[0].color
+                        $('lampColor').value = l.color
+                        dirty = true
+                    }
+                }
+                if (i === 0) {
+                    $('builtSet').checked = rig.scenery !== false
+                    $('builtSet').onchange = e => {
+                        mark()
+                        rig.scenery = e.target.checked
+                        if (rig.scenery) stage = 'auto'
+                        dirty = true
+                        updateRoom()
+                    }
+                }
+                $('sourceShow').checked = l.showSource
+                $('sourceShow').onchange = e => {
+                    mark()
+                    l.showSource = e.target.checked
+                    dirty = true
+                }
+                $('sourceMotion').onclick = () => openMotion(i)
+                for (const name of ['pattern', 'cone', 'shift', 'w', 'h', 'elevation', 'roll']) {
+                    if (name === 'pattern') {
+                        $('pattern').closest('.profileRow').hidden = true
+                        continue
+                    }
+                    if (
+                        (name === 'elevation' && l.source !== 'sun') ||
+                        (name === 'w' && !['blinds', 'doorway', 'foliage'].includes(l.source)) ||
+                        (name === 'h' && !['blinds', 'doorway', 'foliage'].includes(l.source)) ||
+                        (name === 'roll' && l.pattern)
+                    )
+                        continue
+                    const el = $('controls').querySelector('[data-key="' + name + '"]')
+                    if (el) el.parentNode.hidden = true
+                }
+            }
             if (l.kind !== 'spot' && l.kind !== 'silk' && l.kind !== 'panel') {
                 $('quick').insertAdjacentHTML(
                     'beforeend',
@@ -1466,11 +1568,11 @@ async function start({resume, choice}) {
             $('pattern').onchange = e => {
                 mark()
                 l.pattern = +e.target.value
-                l.feather = [0.2, 0.38, 0.048, 0.032, 0.04, 0.04, 0.12][l.pattern]
+                l.feather = [0.2, 0.38, 0.048, 0.032, 0.04, 0.04, 0.12, 0.018, 0.024, 0.024][l.pattern]
                 if (l.pattern && l.cone === 68) l.cone = 38
                 select(i)
             }
-            connectModifiers($('quick'))
+            if (!l.source) connectModifiers($('quick'))
             $('lampColor').oninput = e => {
                 l.color = e.target.value
                 fixtureInfo()
@@ -1562,6 +1664,7 @@ async function start({resume, choice}) {
         syncRanges($('controls'))
     }
     function preset(i) {
+        const wasSource = rig.lamps[0]?.source
         current = i
         rig = recipe(i)
         // a preset of the person or the catalog can have an environment that is not loaded yet
@@ -1570,7 +1673,13 @@ async function start({resume, choice}) {
                 () => (dirty = true),
                 () => toast('Could not load environment')
             )
+        if (rig.lamps[0]?.source) {
+            stage = 'auto'
+            if (!wasSource && subject === 0 && cam.angle === 14 && cam.zoom === 1)
+                Object.assign(cam, {zoom: 0.79, elevation: 5.5, angle: 6})
+        }
         syncWorkflow()
+        updateRoom()
         all('#looks button').forEach(b => b.classList.toggle('on', +b.dataset.look === i))
         roomTicket++
         select(0)
@@ -1610,6 +1719,10 @@ async function start({resume, choice}) {
                 (b.onclick = () => {
                     const j = sel === MAX ? 0 : sel,
                         l = rig.lamps[j]
+                    if (l.source) {
+                        delete l.source
+                        l.pattern = 0
+                    }
                     l.name = setModifier(l, i) + ' ' + (j + 1)
                     select(j)
                 })
@@ -1643,13 +1756,14 @@ async function start({resume, choice}) {
             .map(([label, from]) => [label, [...rigs.keys()].filter(i => rigInfo(i)?.from === from && listed(i)).join(',')])
             .filter(([, list]) => list)
     function lighting() {
-        const tabs = ['Rigs', 'Lights', 'Rooms']
+        const tabs = ['Rigs', 'Lights', 'Rooms', 'Sources']
         const categories = [
             ['All lighting', ''],
+            ['Motivated lighting', ids.map((_, j) => j + SOURCES_AT).join(',')],
             [
                 'New in Studio',
                 rigs
-                    .slice(26, BUILT_IN)
+                    .slice(26, SOURCES_AT)
                     .map((_, j) => j + 26)
                     .join(','),
             ],
@@ -1674,9 +1788,11 @@ async function start({resume, choice}) {
                       categories.map(([label, val]) => '<option value="' + val + '">' + label + '</option>').join('') +
                       '</select>'
                     : '<p class="hint">' +
-                      (lightTab === 1
-                          ? 'Combine up to eight lights. Each new light can be moved and adjusted independently.'
-                          : 'Choose the environment for reflections and ambient fill.') +
+                      (lightTab === 3
+                          ? 'Choose a scene to replace the rig, or add a single source. Thumbnails are reference photos.'
+                          : lightTab === 1
+                            ? 'Combine up to eight lights. Each new light can be moved and adjusted independently.'
+                            : 'Choose the environment for reflections and ambient fill.') +
                       '</p>') +
                 '<div class="tiles" id="browse"></div><p class="hint" id="noResults" hidden>No matches in this category.</p>'
         )
@@ -1747,6 +1863,29 @@ async function start({resume, choice}) {
                 if ($('morePresets')) $('morePresets').hidden = !any
             })
             renderTiles()
+        } else if (lightTab === 3) {
+            $('browse').insertAdjacentHTML(
+                'beforebegin',
+                '<div class="sourceTools"><select id="sourceAction" aria-label="Apply source"><option value="rig">Replace rig</option><option value="add">Add one source</option></select></div>'
+            )
+            html('browse', sourceTiles())
+            all('[data-source]').forEach(
+                (b, j) =>
+                    (b.onclick = () => {
+                        if ($('sourceAction').value === 'add') {
+                            if (rig.lamps.length >= MAX) return toast('All eight lights are in use')
+                            mark()
+                            rig.lamps.push(recipe(j + SOURCES_AT).lamps[0])
+                            rig.solo = -1
+                            showDevice(rig.lamps.length - 1)
+                        } else {
+                            mark()
+                            preset(SOURCES_AT + j)
+                            all('[data-source]').forEach(el => el.classList.toggle('on', el === b))
+                        }
+                    })
+            )
+            filterLights()
         } else if (lightTab === 1) {
             html('browse', modifierTiles())
             connectModifiers($('browse'))
@@ -1932,9 +2071,11 @@ async function start({resume, choice}) {
         } else {
             html(
                 'contents',
-                '<strong>Set layout</strong><select id="roomChoice"><option value="auto">Auto · match size</option><option value="Light box">Jewelry Lightbox</option><option value="Tabletop">Product Atelier</option><option value="Studio">Portrait Loft</option><option value="Soundstage">Automotive Soundstage</option></select><p class="hint">Changes the working set. The shot keeps its lighting and scale.</p><a href="' +
-                    DOCS +
-                    'studios/index.html" target="_blank" class="flat full" style="display:block;margin-bottom:12px">Explore four studios ↗</a>' +
+                '<strong>Studios</strong><p class="hint">Where the equipment stands. The photo keeps its light and scale.</p><div id="studioTiles" class="tiles">' +
+                    studioTiles() +
+                    '</div><label class="check"><input id="roomAuto" type="checkbox">Match the size of the subject</label><strong>Sets with a light of their own</strong><p class="hint">A window, a lamp, neon: they light the photo and stand in it.</p><div id="setTiles" class="tiles">' +
+                    sourceTiles() +
+                    '</div><div class="line"></div>' +
                     materialPanel() +
                     '<strong>Backdrop tint</strong>' +
                     tints(['#f1d5ae', '#ffffff', '#c3c6cc', '#797d86', '#262427', '#14333c'], rig.bg) +
@@ -1968,14 +2109,17 @@ async function start({resume, choice}) {
                         $('contents').scrollTop = y
                     })
             )
-            $('roomChoice').value = stage
-            $('roomChoice').onchange = e => {
-                mark()
-                stage = e.target.value
-                updateRoom()
-                dirty = true
-                $('setHome').click()
-            }
+            $('roomAuto').onchange = () => pickStudio($('roomAuto').checked ? 'auto' : studioNow())
+            all('#studioTiles button').forEach(b => (b.onclick = () => pickStudio(b.dataset.studio)))
+            all('#setTiles button').forEach(
+                (b, j) =>
+                    (b.onclick = () => {
+                        mark()
+                        preset(SOURCES_AT + j)
+                        showSet()
+                    })
+            )
+            markStudio()
             bindTints($('contents'), c => (rig.bg = c))
             $('shade').onclick = () => {
                 rig.shadow = !rig.shadow
@@ -2016,7 +2160,11 @@ async function start({resume, choice}) {
     const strip = $('looks')
     function looks() {
         const top = recommended
-        const order = new Set([...(top[models[subject]?.id] || []), ...rigs.keys()])
+        const order = new Set([
+            ...(current >= SOURCES_AT && current < BUILT_IN ? ids.map((_, j) => SOURCES_AT + j) : []),
+            ...(top[models[subject]?.id] || []),
+            ...rigs.keys(),
+        ])
         strip.replaceChildren()
         for (const i of order) {
             if (!listed(i)) continue
@@ -2282,6 +2430,10 @@ async function start({resume, choice}) {
     if (rigId >= 0) {
         current = rigId
         rig = recipe(rigId)
+    }
+    if (rigId >= SOURCES_AT && rigId < BUILT_IN) {
+        lightTab = 3
+        category = ''
     }
     if (rigId >= 20 && rigId <= 25) category = '20,21,22,23,24,25'
     mode(['set', 'split'].includes(view) ? view : 'shot')
@@ -2582,7 +2734,8 @@ async function start({resume, choice}) {
         draw()
     }
     cloud.start()
-    async function openMotion() {
+    async function openMotion(index) {
+        const lightIndex = Number.isInteger(index) ? index : -1
         if (recording || loading || !group || quick?.active() || $('dialog').open) return
         const wasLive = live,
             wasSpin = spin
@@ -2608,6 +2761,7 @@ async function start({resume, choice}) {
                 takes: [saveState('Current photo'), ...structuredClone(shots)],
                 title: subjectTitle(),
                 id: models[subject].id,
+                lightIndex,
                 project: editsByModel.get(subject),
                 saved: savedMotion.get(subject),
                 remember: p => {
@@ -2615,7 +2769,7 @@ async function start({resume, choice}) {
                     editsByModel.set(subject, p)
                 },
             }
-            await direct(api, params.get('template'))
+            await direct(api, lightIndex >= 0 ? 'source' : params.get('template') || (rig.lamps[0]?.source ? 'source' : null))
         } catch (e) {
             console.error(e)
             toast('Motion Studio · ' + e.message)
@@ -2636,6 +2790,7 @@ async function start({resume, choice}) {
     }
     $('motionStudio').disabled = false
     $('motionStudio').onclick = openMotion
+    window.addEventListener('outside-ready', () => (dirty = true))
     if (view === 'motion' && !quick?.active()) openMotion()
     if (params.get('trace') === '1' && view !== 'motion') toggleTrace(true)
     if (['render', 'trace', 'film'].includes(view)) openRender({first: view})
