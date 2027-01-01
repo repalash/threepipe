@@ -1,7 +1,8 @@
 import {CanvasTexture, Color, IcosahedronGeometry, InstancedMesh, Matrix4, PhysicalMaterial, PlaneGeometry, Quaternion, ThreeViewer, Vector3} from 'threepipe'
 import type {Sim} from '../physics/sim.js'
 
-const N = 160
+const N = 260
+const Z = new Vector3(0, 0, 1)
 
 /**
  * Dirt kicked up by the driven wheels (Prime Peaks' dust clods): small opaque clods, so they sit in the G-buffer and
@@ -24,16 +25,16 @@ export class Dirt {
     private _pos = new Vector3()
     private _seed = 1
 
-    constructor(readonly viewer: ThreeViewer, color = '#5a4330') {
-        const mat = new PhysicalMaterial({color: new Color(color), roughness: 0.95, flatShading: true} as any)
-        mat.name = 'Dirt'
-        this._im = new InstancedMesh(new IcosahedronGeometry(1, 0), mat, N)
+    constructor(readonly viewer: ThreeViewer, color = '#35261a', readonly water = false) {
+        const mat = new PhysicalMaterial((water ? {color: new Color(color), roughness: 0.04, transparent: false} : {color: new Color(color), roughness: 0.8, flatShading: true}) as any)
+        mat.name = water ? 'Drops' : 'Dirt'
+        this._im = new InstancedMesh(new IcosahedronGeometry(1, water ? 2 : 0), mat, N)
         this._im.count = 0
         this._im.castShadow = false
         this._im.userData.__keepShadowDef = true // threepipe sets castShadow on add otherwise
         this._im.receiveShadow = true
         this._im.frustumCulled = false
-        this._im.name = 'Dirt clods'
+        this._im.name = water ? 'Water drops' : 'Dirt clods'
         viewer.scene.addObject(this._im as any)
     }
 
@@ -48,15 +49,26 @@ export class Dirt {
         this._p.set([x, y, (this._rand() - 0.5) * 1.8], i * 3)
         this._v.set([vx, vy, (this._rand() - 0.5) * 1.5], i * 3)
         this._life[i] = 0.5 + this._rand() * 0.5
-        this._size[i] = 0.035 + this._rand() * 0.05
+        this._size[i] = this.water ? 0.012 + 0.04 * this._rand() ** 3 : 0.014 + this._rand() ** 2 * 0.055
         this._spin[i] = this._rand() * 6
+    }
+
+    /** Water thrown up by a wheel at (x, y): a fan back and out, higher with speed (0..1). */
+    splash(x: number, y: number, vx: number, speed: number, n: number) {
+        for (let k = 0; k < n; k++) {
+            const s = this._rand()
+            this._emit(x + (this._rand() - 0.5) * 0.5, y, vx * (0.15 + 0.5 * s) + (this._rand() - 0.6) * 3.2 * speed, (1.2 + 4.6 * this._rand()) * (0.35 + 0.65 * speed))
+            const i = (this._next + N - 1) % N
+            this._v[i * 3 + 2] = (this._rand() - 0.35) * 4.5 * speed
+            this._p[i * 3 + 2] = (this._rand() < 0.5 ? -0.75 : 0.75) + (this._rand() - 0.5) * 0.4
+        }
     }
 
     update(sim: Sim, dt: number, landed = 0) {
         const v = sim.vehicle
         // emit from each driven wheel on the ground
         v.wheels.forEach((w, i) => {
-            if (!v.grounded[i] || v.cfg.wheels[i].drive <= 0) return
+            if (this.water || !v.grounded[i] || v.cfg.wheels[i].drive <= 0) return
             const r = v.cfg.wheels[i].radius
             const surf = -(w.getAngularVelocity()) * r // ground speed the tyre surface drives
             const car = w.getLinearVelocity()
@@ -84,7 +96,13 @@ export class Dirt {
             const sc = this._size[i] * Math.min(1, this._life[i] * 4)
             this._q.setFromAxisAngle(this._ax, this._spin[i] + this._life[i] * 8)
             this._pos.set(this._p[i * 3], this._p[i * 3 + 1], this._p[i * 3 + 2])
-            this._im.setMatrixAt(n++, this._m.compose(this._pos, this._q, this._s.setScalar(sc)))
+            if (this.water) {
+                // a drop is drawn out along its way
+                const vx = this._v[i * 3], vy = this._v[i * 3 + 1], sp = Math.hypot(vx, vy)
+                this._q.setFromAxisAngle(Z, Math.atan2(vy, vx))
+                this._s.set(sc * (1 + Math.min(2.2, sp * 0.3)), sc, sc)
+            } else this._s.setScalar(sc)
+            this._im.setMatrixAt(n++, this._m.compose(this._pos, this._q, this._s))
         }
         this._im.count = n
         this._im.instanceMatrix.needsUpdate = true

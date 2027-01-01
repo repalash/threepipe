@@ -24,6 +24,8 @@ export interface Biome {
     blurb?: string
     /** The stage's own physics: gravity, grip, bounce, drag, surface patches (track/surface.ts). */
     rules?: import('../track/surface.js').StageRules
+    /** Damp earth: the wheels leave tracks and throw clods, no dust. */
+    softGround?: boolean
     credits: string
     /** Camera framing, focus, light shafts and the car it starts with. */
     real: RealStage
@@ -129,6 +131,10 @@ export interface ScatterSpec {
     lip?: boolean
     /** In the open land in front of the track (GroundStyle.front): `z` is metres in front of the lip. */
     front?: boolean
+    /** Instead of single models, patches of `count` of them over `radius` (in the model's own units), in `kinds` variations. */
+    patch?: {count: number, radius: number, kinds: number}
+    /** How far ahead of the view its shadow is still seen, metres (default: its height). */
+    reach?: number
     /** Only where the water's depth is in this range (negative: that far above its level). Without it, off the water. */
     water?: [number, number]
     /** On the flanks of the track's logs (perMeter along each). */

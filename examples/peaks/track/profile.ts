@@ -63,6 +63,8 @@ export interface PlaceSpec {
     scale?: number
     /** Metres over the ground. */
     up?: number
+    /** Level, clear ground around it, at the track's height: metres. */
+    pad?: number
 }
 
 /** The camera along a stretch of a level: metres of track across the screen, pitch in degrees, blur of the background (0..1). */

@@ -139,6 +139,9 @@ export class Hud {
         document.addEventListener('webkitfullscreenchange', onFs)
     }
 
+    /** The game's sound, for its button in the pause panel. */
+    sound?: {muted: boolean, toggle: () => void}
+    refreshSound() { const b = this.el.querySelector('#pk-sound'); if (b) b.textContent = this.sound?.muted ? 'Sound on' : 'Sound off' }
     /** The pause button was pressed. */
     onPause?: () => void
     private _last = ''
@@ -250,7 +253,7 @@ export class Hud {
 ${first ? `<button class="pk-go" data-id="${first.id}">${first.label}</button>` : ''}
 <div class="pk-section">More roads</div><div class="pk-grid">${[...stages, ...levels].map(card).join('')}${garage?.editor ? '<button class="pk-card" data-editor><b>Editor</b><small>Shape a track, tune a car, share a link</small><i></i></button>' : ''}</div>
 ${garage ? `<div class="pk-section">Car</div><div class="pk-grid pk-cars">${garage.cars.map(c => `<button class="pk-card pk-car${c.id === garage.car ? ' on' : ''}" data-car="${c.id}"><b>${c.label}</b><small>${c.sub}</small></button>`).join('')}</div>` : ''}
-<p>Gas: Right or D &nbsp; Brake: Left or A &nbsp; Pause: P &nbsp; Restart: R</p>
+<p>Gas: Right or D &nbsp; Brake: Left or A &nbsp; Pause: P &nbsp; Restart: R &nbsp; Sound: M</p>
 <p class="credits">${CREDITS}</p>`)
         p.classList.add('pk-menu')
         p.querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', () => pick((b as HTMLElement).dataset.id!)))
@@ -259,7 +262,9 @@ ${garage ? `<div class="pk-section">Car</div><div class="pk-grid pk-cars">${gara
     }
 
     pausePanel(name: string, resume: () => void, restart: () => void, menu: () => void) {
-        const p = this.panel(`<h1>Paused</h1><h2>${name}</h2><button id="pk-go">Keep driving</button><button class="alt" id="pk-again">Restart</button><button class="alt" id="pk-menu">Menu</button>`)
+        const p = this.panel(`<h1>Paused</h1><h2>${name}</h2><button id="pk-go">Keep driving</button><button class="alt" id="pk-again">Restart</button><button class="alt" id="pk-sound"></button><button class="alt" id="pk-menu">Menu</button>`)
+        this.refreshSound()
+        p.querySelector('#pk-sound')!.addEventListener('click', () => { this.sound?.toggle(); this.refreshSound() })
         p.querySelector('#pk-go')!.addEventListener('click', resume)
         p.querySelector('#pk-again')!.addEventListener('click', restart)
         p.querySelector('#pk-menu')!.addEventListener('click', menu)

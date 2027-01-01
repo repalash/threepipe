@@ -183,7 +183,7 @@ export class GameCamera {
         cam.lookAt(this._look)
         cam.updateProjectionMatrix()
         cam.setDirty()
-        return {x: this._look.x, d}
+        return {x: this._look.x, d, w: W}
     }
 
     private _shotView(cam: any, aspect: number, dt: number, x: number, y: number, vx: number, vy: number, speed01: number) {
@@ -207,7 +207,8 @@ export class GameCamera {
         cam.lookAt(this._look)
         cam.updateProjectionMatrix()
         cam.setDirty()
-        return {x: tx, d: cam.position.distanceTo(this._look)}
+        // (a film shot can look along the track: keep all that is built)
+        return {x: tx, d: cam.position.distanceTo(this._look), w: 90}
     }
 
     private _cinematic(cam: any, aspect: number, dt: number, x: number, y: number, vx: number, vy: number, speed01: number, air: number) {
@@ -230,6 +231,6 @@ export class GameCamera {
         cam.lookAt(this._look)
         cam.updateProjectionMatrix()
         cam.setDirty()
-        return {x: this._look.x, d}
+        return {x: this._look.x, d, w: 90}
     }
 }

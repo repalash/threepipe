@@ -233,6 +233,8 @@ export interface CarDesign {
 }
 
 export interface JeepVisual {
+    /** Adds mud to the body (or washes it off). */
+    dirty?: (by: number) => void
     root: Object3D
     update: (sim: Sim) => void
     /** Interpolated wheel poses of the last update. */

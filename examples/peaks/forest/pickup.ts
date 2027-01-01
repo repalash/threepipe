@@ -27,11 +27,12 @@ export const PICKUP: VehicleConfig = {
 }
 
 /** Dried mud on the lower body: thick on the sills and behind the wheels, thinning upward. Car space: x forward, y up. */
-function muddy(m: PhysicalMaterial, toCar: {value: Matrix4}) {
+function muddy(m: PhysicalMaterial, toCar: {value: Matrix4}, level: {value: number}) {
     m.registerMaterialExtensions([{
-        extraUniforms: {toCar} as any,
+        extraUniforms: {toCar, mudLevel: level} as any,
         parsVertexSnippet: 'uniform mat4 toCar;\nvarying vec3 vCar;\n',
         parsFragmentSnippet: /* glsl */`varying vec3 vCar;
+uniform float mudLevel;
 float mudHash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
 float mudNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(mudHash(i), mudHash(i + vec3(1,0,0)), f.x), mix(mudHash(i + vec3(0,1,0)), mudHash(i + vec3(1,1,0)), f.x), f.y),
@@ -44,9 +45,9 @@ float mudAmount;
     {
         float big = 0.6 * mudNoise(vCar * 4.0) + 0.3 * mudNoise(vCar * 11.0) + 0.1 * mudNoise(vCar * 31.0);
         float spray = exp(-3.0 * abs(abs(vCar.x + 0.1) - ${HALF.toFixed(3)}));
-        mudAmount = smoothstep(0.42, 0.62, big + 0.12 - 0.95 * (vCar.y + 0.2 - 0.24 * spray));
+        mudAmount = smoothstep(0.42, 0.62, big + 0.02 + 0.34 * mudLevel - 0.95 * (vCar.y + 0.2 - 0.24 * spray));
         // fine specks and a film of dust higher up
-        float specks = smoothstep(0.80, 0.86, mudNoise(vCar * 46.0)) * smoothstep(0.75, 0.1, vCar.y);
+        float specks = smoothstep(0.86 - 0.12 * mudLevel, 0.92 - 0.12 * mudLevel, mudNoise(vCar * 46.0)) * smoothstep(0.75, 0.1, vCar.y);
         mudAmount = max(mudAmount * 0.92, specks * 0.8);
         vec3 mud = mix(vec3(0.075, 0.045, 0.026), vec3(0.17, 0.115, 0.072), mudNoise(vCar * 17.0));
         diffuseColor.rgb = mix(diffuseColor.rgb, mud, mudAmount);
@@ -94,7 +95,7 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
     const root = new Object3D(), body = new Object3D()
     root.name = 'Pickup'
     root.add(body)
-    const toCar = {value: new Matrix4()}
+    const toCar = {value: new Matrix4()}, mud = {value: 0.3}
     const mats = jeepMaterials(undefined, design.paint, design.rim)
     const wheelPoses: Pose[] = design.config.wheels.map(() => ({x: 0, y: 0, angle: 0}))
     const wheels = design.config.wheels.map(w => {
@@ -104,12 +105,17 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
         root.add(o)
         return o
     })
-    for (const part of [mats.tyre.mat, mats.rim.mat]) if (!part.userData.__mud) { part.userData.__mud = true }
-    const cargo = acorn()
-    cargo.scale.setScalar(0.92)
-    cargo.position.set(-0.98, 0.42, 0.02)
-    cargo.rotation.set(0.35, 0.3, -0.5)
-    body.add(cargo)
+    // two acorns loose in the bed: they hop when the truck does (their own height and fall, in its frame)
+    const nut = acorn()
+    const cargo = [{x: -1.24, z: 0.16, k: 0.84, r: [0.35, 0.3, -0.5]}, {x: -0.7, z: -0.1, k: 0.78, r: [-0.3, 1.4, 0.35]}].map(({x, z, k, r}) => {
+        const o = nut.clone(true)
+        o.scale.setScalar(k)
+        o.position.set(x, 0.4, z)
+        o.rotation.set(r[0], r[1], r[2])
+        body.add(o)
+        return {o, x, r: r[2], h: 0, v: 0, tilt: 0, w: 0}
+    })
+    const last = {t: NaN, vx: 0, vy: 0}
     viewer.scene.addObject(root as any)
     let disposed = false
     const ready = loadTemplate(viewer, TRUCK).then((t?: IObject3D) => {
@@ -132,14 +138,14 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
             const m = m0.clone() as PhysicalMaterial
             m.name = m0.name
             if (/Red/.test(m.name)) m.color.set(design.paint)
-            if (!/Glass/.test(m.name)) muddy(m, toCar)
+            if (!/Glass/.test(m.name)) muddy(m, toCar, mud)
             const mesh = new Mesh(g, m)
             mesh.name = m.name
             mesh.castShadow = mesh.receiveShadow = true
             body.add(mesh)
         }
         const sign = new PhysicalMaterial({roughness: 0.5, map: roundel(), transparent: false, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2} as any)
-        muddy(sign, toCar)
+        muddy(sign, toCar, mud)
         for (const s of [1, -1]) {
             const d = new Mesh(new CircleGeometry(0.2, 40), sign)
             d.position.set((0.06 - MID) * S, -0.34 + (1.18 - HUB) * S, s * 0.905 * S)
@@ -161,8 +167,24 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
         })
         root.updateMatrixWorld(true)
         toCar.value.copy(body.matrixWorld).invert()
+        const c = sim.vehicle.chassis, vel = c.getLinearVelocity(), dt = sim.time - last.t
+        if (dt > 0 && dt < 0.2) {
+            const ca = Math.cos(pose.angle), sa = Math.sin(pose.angle), ax = (vel.x - last.vx) / dt, ay = (vel.y - last.vy) / dt + 9.8
+            const down = Math.min(40, -ax * sa + ay * ca), along = ax * ca + ay * sa
+            for (const [i, n] of cargo.entries()) {
+                n.v -= down * dt
+                n.h += n.v * dt
+                if (n.h < 0) { n.h = 0; n.v = n.v < -0.7 ? -0.32 * n.v : 0 }
+                n.h = Math.min(n.h, 0.6)
+                n.w += (-60 * n.tilt - 5 * n.w - along * (i ? 1.1 : 0.9)) * dt
+                n.tilt += n.w * dt
+                n.o.position.set(n.x + 0.1 * Math.max(-1, Math.min(1, n.tilt * 2)), 0.4 + n.h, n.o.position.z)
+                n.o.rotation.z = n.r + Math.max(-0.5, Math.min(0.5, n.tilt))
+            }
+        } else for (const n of cargo) { n.h = n.v = n.tilt = n.w = 0 }
+        Object.assign(last, {t: sim.time, vx: vel.x, vy: vel.y})
     }
-    return {root, update, materials: mats, wheelPoses, ready, dispose: () => { disposed = true; root.removeFromParent() }}
+    return {root, update, dirty: (d: number) => { mud.value = Math.max(0, Math.min(1, mud.value + d)) }, materials: mats, wheelPoses, ready, dispose: () => { disposed = true; root.removeFromParent() }}
 }
 
 export const PICKUP_DESIGN: CarDesign = {

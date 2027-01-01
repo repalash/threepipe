@@ -1,4 +1,4 @@
-import {Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, CircleGeometry, SRGBColorSpace, IObject3D, InstancedMesh, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, ThreeViewer, Vector3} from 'threepipe'
+import {Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, CircleGeometry, Euler, mergeGeometries, SRGBColorSpace, IObject3D, InstancedMesh, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, ThreeViewer, Vector3} from 'threepipe'
 import {loadTerrainLayers, terrainMaterial} from '../kit/terrain.js'
 import {Noise2, smoothstep} from '../kit/noise.js'
 import {loadTemplate, variants} from '../kit/models.js'
@@ -98,7 +98,8 @@ export class GroundBand {
                 })
             }
             t.updateMatrixWorld(true)
-            this._templates.set(s.asset + (s.material ? ':' + s.seed : ''), (s.variants ? variants(t as any).slice(0, s.maxVariants ?? 2) : [t as any]).map(v => s.unit ? unitSize(v, s.unit) : v))
+            this._templates.set(s.asset + (s.material || s.tint ? ':' + s.seed : ''), s.patch ? patches((s.variants ? variants(t as any).slice(0, s.maxVariants ?? 2) : [t as any]).map(v => s.unit ? unitSize(v, s.unit) : v), s.patch, s.seed)
+                : (s.variants ? variants(t as any).slice(0, s.maxVariants ?? 2) : [t as any]).map(v => s.unit ? unitSize(v, s.unit) : v))
         }))
         this._makePools()
         const R = this._rows.length, CMAX = 230, slots = 10
@@ -142,6 +143,19 @@ export class GroundBand {
         const v = this.waters.valley(px, 12)
         // the valley climbs behind the track, in the steps of its falls; in front it stays higher than the land around it
         return v ? y + v * (z < 0 ? 0.35 * smoothstep(-2.5, -4, z) + 1.5 * smoothstep(-7.5, -9, z) + 0.9 * smoothstep(-14, -16, z) + 1.6 * smoothstep(-22, -25, z) : 0) : y
+    }
+
+    /** How much (x, z) is on the cleared ground of a placed model, 0..1. */
+    padAt(x: number, z: number) {
+        let k = 0
+        for (const p of this.profile.places ?? []) if (p.pad) k = Math.max(k, 1 - smoothstep(p.pad, p.pad * 1.5, Math.hypot((x - p.x) * 0.8, z - p.z * 0.8)))
+        return k
+    }
+
+    private _padded(x: number, z: number, y: number) {
+        if (!this.profile.places?.length || z > 0) return y
+        const k = this.padAt(x, z)
+        return k ? y + (this.profile.height(x) - 0.08 - y) * k : y
     }
 
     private _dry(x: number, z: number) {
@@ -257,7 +271,8 @@ export class GroundBand {
 
     /** Ground height of the top surface at (x, z) (for props; z behind the lip). */
     groundAt(x: number, z: number) {
-        return this.waters.any ? this.waters.bowl(x, z, this._dry(x, z)) : this._dry(x, z)
+        const y = this._padded(x, z, this._dry(x, z))
+        return this.waters.any ? this.waters.bowl(x, z, y) : y
     }
 
     /** Height offset of the open land in front of the lip (GroundStyle.front) at (x, z). */
@@ -428,10 +443,10 @@ export class GroundBand {
         const w = [0, 0, 0, 0], tint = [1, 1, 1]
         const sample: GroundSample = {x: 0, z: 0, y: 0, dy: 0, up: 1, zone: 'back', mud: 0, wet: -99}
         const feats = this.profile.features(x0, x1)
-        const patches = this.surface?.patches(x0 - 2, x1 + 2) ?? []
+        const spots = this.surface?.patches(x0 - 2, x1 + 2) ?? []
         // the row's point at x (its zones have their own heights; the water shapes the ground under it)
         const Y = (x: number) => {
-            const y = this.baseY(x, row.z) + row.dy
+            const y = this._padded(x, row.z, this.baseY(x, row.z) + row.dy)
             return this.waters.any && row.zone !== 'face' && row.z > -g.back ? this.waters.bowl(x, row.z, y) : y
         }
         const P = (x: number, r: number, o: Vector3) => {
@@ -470,7 +485,7 @@ export class GroundBand {
                 tint[0] = tint[1] = tint[2] = 1
                 g.paint(sample, w, tint)
                 // a surface patch on the road (ice, an oil slick, mud): its tint over the road and its edges, soft at the ends
-                if (patches.length && (row.zone === 'road' || row.zone === 'verge')) for (const q of patches) {
+                if (spots.length && (row.zone === 'road' || row.zone === 'verge')) for (const q of spots) {
                     const along = Math.min(x - q.x0, q.x1 - x)
                     if (along < -0.8) continue
                     const k2 = Math.min(1, (along + 0.8) / 1.6) * (1 - smoothstep(g.road + 0.2, g.road + 0.9, Math.abs(row.z)))
@@ -515,7 +530,7 @@ export class GroundBand {
         const g = this.biome.ground
         let work = 0
         for (const [si, s] of this.biome.scatter.entries()) {
-            const vs = this._templates.get(s.asset + (s.material ? ':' + s.seed : ''))
+            const vs = this._templates.get(s.asset + (s.material || s.tint ? ':' + s.seed : ''))
             if (!vs?.length) continue
             const rand = rng(i * 7349 + s.seed * 131 + 5)
             if (s.onLogs) {
@@ -545,6 +560,7 @@ export class GroundBand {
                 const wet = this.waters.any ? this.wetAt(x, z) : -99
                 if (s.water ? wet < s.water[0] || wet > s.water[1] : wet > -0.06) continue
                 if (s.density && rand() > s.density(x, z)) continue
+                if (this.padAt(x, z) > rand() * 0.9 + 0.1) continue
                 const sc = s.scale[0] + (s.scale[1] - s.scale[0]) * rand()
                 const nrm = this.normalAt(x, z)
                 if (nrm.y < 0.55 && !s.lip) continue
@@ -587,7 +603,7 @@ export class GroundBand {
     /** Creates the global instanced meshes of every scatter variant. */
     private _makePools() {
         this.biome.scatter.forEach((s, si) => {
-            const vs = this._templates.get(s.asset + (s.material ? ':' + s.seed : ''))
+            const vs = this._templates.get(s.asset + (s.material || s.tint ? ':' + s.seed : ''))
             if (!vs) return
             const cap = Math.ceil(s.perMeter * CHUNK * 5 / vs.length * 1.6) + 16
             vs.forEach((v, k) => {
@@ -614,7 +630,6 @@ export class GroundBand {
     }
 
     private _refill() {
-        const m = new Matrix4()
         if (this._puddles) {
             let n = 0
             for (const c of this._chunks.values()) for (const M of [...c.puddles, ...c.oil]) {
@@ -624,18 +639,52 @@ export class GroundBand {
             this._puddles.count = n
             this._puddles.instanceMatrix.needsUpdate = true
         }
+        this._seen.x = NaN
+    }
+
+    private _seen = {x: NaN, w: 0}
+    private _m = new Matrix4()
+
+    /**
+     * Draws only the scatter the camera sees: it looks along -z at x from `d` metres, with `w` metres of track across the
+     * screen. What casts a shadow is kept as far as its shadow reaches into the view (ScatterSpec.reach).
+     */
+    cull(x: number, w: number, d: number) {
+        if (Math.abs(x - this._seen.x) < 1.2 && Math.abs(w - this._seen.w) < 1) return
+        this._seen.x = x
+        this._seen.w = w
         for (const [key, pool] of this._pools) {
-            for (const {im, local} of pool.meshes) {
-                let n = 0
-                const cap = im.instanceMatrix.count
-                for (const c of this._chunks.values()) for (const M of c.placements.get(key) ?? []) {
-                    if (n >= cap) break
-                    im.setMatrixAt(n++, m.multiplyMatrices(M, local))
+            const s = this.biome.scatter[parseInt(key)], size = s.scale[1] * (s.unit === 'width' ? 0.6 : 1) + 1.5
+            const reach = s.castShadow === false ? 0 : s.reach ?? s.scale[1]
+            let n = 0
+            const cap = pool.meshes[0]?.im.instanceMatrix.count ?? 0
+            for (const [ci, c] of this._chunks) {
+                const list = c.placements.get(key)
+                if (!list || (ci + 1) * CHUNK < x - 2.2 * w - size || ci * CHUNK > x + 2.2 * w + size + reach) continue
+                for (const M of list) {
+                    const e = M.elements, half = w / 2 * Math.max(0.15, 1 - e[14] / d) + size
+                    // the sun stands ahead (+x) and behind the track: shadows fall toward -x
+                    if (e[12] < x - half || e[12] > x + half + reach || n >= cap) continue
+                    for (const {im, local} of pool.meshes) im.setMatrixAt(n, this._m.multiplyMatrices(M, local))
+                    n++
                 }
+            }
+            for (const {im} of pool.meshes) {
+                if (!n && !im.count) continue
                 im.count = n
+                im.visible = n > 0
+                im.instanceMatrix.clearUpdateRanges()
+                im.instanceMatrix.addUpdateRange(0, n * 16)
                 im.instanceMatrix.needsUpdate = true
             }
         }
+    }
+
+    /** Triangles on screen per scattered model, the most first. */
+    weights() {
+        const by = new Map<string, number>()
+        for (const p of this._pools.values()) for (const {im} of p.meshes) { const k = im.name.split(' ')[0] + ' ' + im.name.split(' ')[1]?.replace(/\d+:.*/, ''); by.set(k, (by.get(k) ?? 0) + (im.geometry.index?.count ?? im.geometry.attributes.position.count) / 3 * im.count) }
+        return [...by].sort((a, b) => b[1] - a[1]).map(([k, v]) => k + Math.round(v / 1000) + 'k')
     }
 
     /** Draw calls and triangles of the ground and its scatter, for the frame budget. */
@@ -664,6 +713,33 @@ function unitSize(v: IObject3D, by: 'height' | 'width') {
     root.add(at)
     root.updateMatrixWorld(true)
     return root as any as IObject3D
+}
+
+/** Patches of many small copies of a few models, merged: a carpet of moss from single tufts, at one instance per patch. */
+function patches(vs: IObject3D[], o: {count: number, radius: number, kinds: number}, seed: number) {
+    const src: {g: BufferGeometry, m: any}[] = []
+    for (const v of vs) v.traverse((c: any) => {
+        if (!c.isMesh) return
+        const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrixWorld)
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k)
+        src.push({g, m: c.material})
+    })
+    const out: IObject3D[] = []
+    for (let k = 0; k < o.kinds; k++) {
+        const r = rng(seed * 977 + k), parts: BufferGeometry[] = [], m = new Matrix4()
+        for (let i = 0; i < o.count; i++) {
+            // evenly over the disc (golden angle), smaller toward its edge
+            const t = (i + 0.5) / o.count, a = i * 2.39996 + k, d = o.radius * Math.sqrt(t) + 0.3 * (r() - 0.5), sc = (1.1 - 0.5 * t) * (0.7 + 0.6 * r())
+            m.compose(new Vector3(Math.cos(a) * d, 0.35 * (1 - t) - 0.15, Math.sin(a) * d), new Quaternion().setFromEuler(new Euler(0.5 * (r() - 0.5), r() * 6.283, 0.5 * (r() - 0.5))), new Vector3(sc, sc, sc))
+            parts.push(src[Math.floor(r() * src.length)].g.clone().applyMatrix4(m))
+        }
+        const root = new Object3D(), g = mergeGeometries(parts)
+        if (!g) continue
+        root.add(new Mesh(g, src[0].m))
+        root.updateMatrixWorld(true)
+        out.push(root as any)
+    }
+    return out
 }
 
 let propsMat: PhysicalMaterial | undefined
