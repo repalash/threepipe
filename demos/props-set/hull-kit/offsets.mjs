@@ -215,3 +215,98 @@ export const BRIG = {
             ['17-4½', '16-10', '15-7½', '14-9', '13-9', '12-5', '10-8', '7-11'], ['17-2', '16-9½', '16-1', '15-5¼', '14-9½', '13-9¼', '12-7¼', '10-5']],
     },
 }
+
+// ---------------------------------------------------------------- A.3 Coasting sloop of 60 tons (Steel 1805)
+// Steel, The Shipwright's Vade-Mecum (1805), "Bodies of a coasting sloop of 60 tons", PDF leaves 277-278 (printed pp.
+// 264-265). Heights from the upper edge of the rabbet of the keel (square to the keel: the keel has 2 ft of drag, load
+// draught 7-0 afore, 9-0 abaft); fore-body stations from the fore perpendicular, after-body from the after perpendicular
+// (52'0" apart). Diagonals 3 to 5 end up the side line (the main half-breadth at dead-flat, 8'3"). `stemRabbet`: the
+// lower edge of the rabbet of the stem (the forefoot). After body timber 4, diagonal 3 is printed "7-4½", less than
+// timber 6's 7-9 where the row falls aft: read as 8-4½ (a misprinted 8; the other diagonals' steps 2-4-6 give 0.36 of
+// the 2-6 fall there, 8-4½ gives 0.37), faired and recorded (spec 11.3).
+export const SLOOP = {
+    lbp: '52-0', halfBreadth: '8-3',
+    diagonals: [{mid: '4-6', base: '4-11½'}, {mid: '5-10½', base: '6-4½'}, {mid: '7-7', side: '0-10½'}, {mid: '9-4', side: '3-2½'}, {mid: '12-3', side: '4-9'}],
+    fore: {
+        names: ['⊕', 'A', 'C', 'E', 'F', 'G'],
+        station: ['19-5', '15-8½', '11-5½', '7-3½', '5-2', '3-0¼'],
+        lowerBreadth: ['5-10', '6-1½', '6-7', '7-4', '7-11¾', '8-9'],
+        upperBreadth: ['7-2', '7-4½', '7-8', '8-3', '8-7', '9-1'],
+        topTimber: ['10-10', '10-11½', '11-2½', '11-6', '11-9', '12-0½'],
+        cuttingDown: ['0-10', '0-10¼', '1-0¼', '1-6', null, null],
+        rising: ['0-5', '0-6½', '0-11', '1-11', '2-9½', '4-3½'],
+        stemRabbet: [null, null, null, '0-2½', '1-2', '3-4'],
+        halfBreadth: ['8-3', '8-2½', '7-11½', '7-3', '6-5', '4-9'],
+        topTimberHB: ['7-8', '7-8', '7-5', '6-10', '6-2', '4-8'],
+        diag: [['5-11', '5-9½', '5-2¾', '4-2¼', '3-1½', '1-1'], ['7-5', '7-3½', '6-8½', '5-7', '4-4', '2-3'], ['9-0', '8-11', '8-4', '7-2¼', '6-0', '3-8'],
+            ['9-10', '9-9', '9-3', '8-2¼', '7-1', '4-10'], ['11-0', '10-11½', '10-6', '9-6', '8-5', '6-2½']],
+    },
+    aft: {
+        names: ['2', '4', '6', '8', '10', '12', '13'],
+        station: ['26-8', '22-4', '18-2½', '13-11', '9-10', '5-7½', '3-6'],
+        lowerBreadth: ['5-10½', '6-0½', '6-4', '6-10¼', '7-8', '8-8½', '9-4¼'],
+        upperBreadth: ['7-2½', '7-4', '7-7', '8-0', '8-6', '9-3', '9-8¼'],
+        topTimber: ['10-10', '10-11½', '11-2', '11-5', '11-9', '12-3', '12-7'],
+        topside: [null, null, '11-6', '11-9', '12-1', '12-7', '12-11'],
+        cuttingDown: ['0-10¼', '0-11½', '1-1½', '1-6', '2-2', '3-8', null],
+        rising: ['0-7¼', '0-11½', '1-6', '2-6', '3-11½', '6-0', '7-7'],
+        halfBreadth: ['8-1', '7-11½', '7-9¼', '7-5', '7-0', '6-6', '6-2'],
+        topTimberHB: ['7-8', '7-6', '7-4', '7-0¼', '6-8', '6-2', '5-9½'],
+        topsideHB: [null, null, '7-3¼', '6-11½', '6-7½', '6-1', null],
+        diag: [['5-8', '5-3', '4-7', '3-9', '2-8', '1-3½', null], ['7-2', '6-9', '6-0', '5-0', '3-9', '2-2', '0-9'], ['8-9', '8-4½', '7-9', '6-8', '5-5', '3-7', '1-10'],
+            ['9-7', '9-4', '8-11', '8-1', '7-2', '5-5', '3-8'], ['10-10', '10-8¼', '10-4', '9-9', '9-0½', '7-10', '6-11']],
+    },
+    faired: [{body: 'aft', row: 'diag', j: 2, s: 1, printed: '7-4½', used: '8-4½'}],
+}
+
+// ---------------------------------------------------------------- A.2 Frigate of 36 guns and 877 tons (Steel 1805)
+// Steel, The Shipwright's Vade-Mecum (1805), "Bodies of the frigate of 36 guns and 877 tons", PDF leaves 271-272
+// (printed pp. 258-259), transcribed from 400-dpi renders (scratchpad boats/frig/). Heights from the upper edge of the
+// rabbet of the keel; fore-body stations from the fore perpendicular, after-body from the after perpendicular (140'8"
+// apart: the length from the stem to the post at the wing transom, the table of dimensions). Diagonals 4 to 6 end up
+// the side line (the main half-breadth at dead-flat, 18'10"). Whole-moulded by sweeps: the lower breadth sweep's length
+// per timber and the upper breadth sweep (11'3" throughout) are given, and the floor sweep sits on the rising line:
+// "Rising height is 12 feet at dead flat; above which, all the other rising heights must be set off" (the footnote: the
+// floor sweep's centre is 12 ft over the rising, so the rising row is the floor's height at the rising half-breadth, 0 at
+// dead-flat, where the cell prints the 12 ft itself). The rising stops at L and 15 (at 15 its half-breadth is "Outside").
+export const FRIGATE = {
+    lbp: '140-8', halfBreadth: '18-10',
+    diagonals: [{mid: '8-0', base: '7-4'}, {mid: '12-0', base: '13-2'}, {mid: '15-8', base: '18-1'}, {mid: '19-2½', side: '3-8½'}, {mid: '22-2', side: '7-10½'}, {mid: '28-0', side: '11-8'}],
+    fore: {
+        names: ['⊕', 'C', 'G', 'L', 'P', 'T', 'W', 'X'],
+        station: ['61-7', '49-7', '39-11', '30-3', '20-7', '10-11½', '6-1½', '3-8½'],
+        lowerBreadth: ['17-3', '17-4¼', '17-9¼', '18-6½', '19-11', '22-1½', '23-8', '24-7'],
+        upperBreadth: ['18-11', '18-11½', '19-1', '19-6½', '20-7½', '22-6', '23-11¼', '24-9½'],
+        topTimber: ['27-0', '27-0', '27-0½', '27-3½', '27-7', '28-0½', '28-4½', '28-7½'],
+        topside: [null, null, null, '29-1¼', '29-5½', '29-10½', '30-3', '30-6'],
+        cuttingDown: ['1-8', '1-8', '1-8', '2-0½', '3-0½', '5-0½', '6-8', null],
+        rising: ['0-0', '1-0', '4-9¼', '13-10', null, null, null, null], // the cell at ⊕ prints the 12 ft (the footnote)
+        risingHB: ['4-3½', '3-7', '0-9', null, null, null, null, null],
+        halfBreadth: ['18-10', '18-10', '18-10', '18-5½', '17-1½', '13-9', '10-7½', '8-3'],
+        topTimberHB: ['16-9', '16-9', '16-9', '16-6', '15-9½', '13-7', '11-1', '9-1'],
+        topsideHB: [null, null, null, '16-2½', '15-8', '13-9½', '11-7½', '9-10'],
+        lowerSweep: ['14-2', '13-8', '13-1', '12-8', '12-9', '13-5', '14-0', '14-0'],
+        diag: [['9-4', '9-3', '8-10', '7-11¼', '6-6½', '4-2', '2-1', '0-8'], ['13-11½', '13-9', '13-1', '11-10½', '9-10½', '6-9½', '4-4½', '2-8½'],
+            ['17-0', '16-10', '16-2¼', '14-11½', '12-10¼', '9-4½', '6-6½', '4-7'], ['19-4', '19-1½', '18-8', '17-7½', '15-7½', '11-9½', '8-8', '6-5½'],
+            ['20-10½', '20-9', '20-5', '19-6', '17-7½', '13-8½', '10-4', '7-11'], [null, null, null, null, null, null, null, null]],
+    },
+    aft: {
+        names: ['7', '11', '15', '19', '23', '25', '27', '29', '30'],
+        station: ['58-5', '48-9', '39-1', '29-5', '19-9', '14-11', '10-1', '5-3', '2-10'],
+        lowerBreadth: ['17-5½', '17-9½', '18-5', '19-3', '20-4', '20-11½', '21-8½', '22-3', '22-11'], // 29: printed 22-9, over its upper 22-6: read 22-3
+        upperBreadth: ['18-10½', '19-1', '19-5½', '20-1½', '20-11', '21-6', '22-1', '22-6', '23-1½'],
+        topTimber: ['27-4', '27-8', '28-1', '28-8', '29-4', '29-8½', '30-2', '30-6¼', '30-9¾'],
+        topside: ['29-1½', '30-0½', '30-6', '31-1', '31-9½', '32-1¾', '32-7', '33-0', '33-4'],
+        cuttingDown: ['1-8', '1-10', '2-4½', '3-6', '5-4½', '6-10½', '8-9', '11-0', null],
+        rising: ['2-2½', '7-10', '18-0', null, null, null, null, null, null],
+        risingHB: ['2-7¼', '1-8', null, null, null, null, null, null, null], // 15: "Outside"
+        halfBreadth: ['18-9', '18-6½', '18-1½', '17-5', '16-5', '15-9', '15-0', '14-0', '13-7'],
+        topTimberHB: ['16-8½', '16-6½', '16-1', '15-5', '14-6', '13-11', '13-3½', '12-7', '12-2½'],
+        topsideHB: [null, '16-3', '15-8½', '15-0', '14-1', '13-6¼', '12-11', '12-2½', '11-10½'],
+        lowerSweep: ['12-7', '12-0', '10-6', '9-1½', '7-7', '6-9', '5-9½', '4-6', '3-9'],
+        diag: [['8-10', '8-3', '7-1', '5-6½', '3-9', '2-10', '1-11½', '1-1½', '0-8'], ['13-4', '12-5', '10-10', '8-9½', '6-4', '5-0', '3-6½', '2-0', '1-2'],
+            ['16-4¼', '15-5½', '13-10½', '11-10½', '9-2', '7-7½', '5-9½', '3-8', '2-3'], ['18-10¾', '18-8', '16-8', '14-9¼', '12-3', '10-8', '8-9½', '6-3½', '4-6'],
+            ['20-8', '19-11', '18-9', '17-2½', '14-11', '13-5½', '11-8', '9-2½', '7-4½'], [null, null, null, null, '19-2', '18-0', '16-7¼', '14-9½', '13-5½']],
+    },
+    upperSweep: '11-3', floorSweep: '12-0',
+}

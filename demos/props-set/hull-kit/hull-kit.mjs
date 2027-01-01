@@ -119,20 +119,34 @@ export function resample(P, n) {
  * the points, split at the feature points named in `breaks` (e.g. ['chine']): each piece is resampled by girth to its
  * count (+1 shared), so a chine stays a crease and a vertex row.
  */
-export function fitSection(ordered, counts, breaks = [], {snapAll = false} = {}) {
+export function fitSection(ordered, counts, breaks = [], {snapAll = false, insert = false, nearEnd: nearK = 1.0} = {}) {
     const pieces = [[]]
     for (const p of ordered) { pieces.at(-1).push([p.x, p.y]); if (breaks.includes(p.tag)) pieces.push([[p.x, p.y]]) }
     if (pieces.length !== counts.length) throw new Error(`fitSection: ${pieces.length} pieces for ${counts.length} counts`)
     const out = []
     pieces.forEach((pc, i) => {
         const dense = pc.length >= 3 ? spline(pc.map(([x, y]) => [x, y, 0]), 16).map(([x, y]) => [x, y]) : pc
+        if (insert && pc.length > 2) { // (insert: every table point a vertex, the piece's count shared between the spans
+            // between them by girth, each span resampled evenly: table points too close for snapAll's even spacing)
+            const cum = [0]; for (let k = 1; k < dense.length; k++) cum.push(cum[k - 1] + Math.hypot(dense[k][0] - dense[k - 1][0], dense[k][1] - dense[k - 1][1]))
+            const at = pc.map(q => { let best = 0, bd = Infinity; dense.forEach((d, k) => { const e = Math.hypot(d[0] - q[0], d[1] - q[1]); if (e < bd) { bd = e; best = k } }); return cum[best] })
+            at[0] = 0; at[at.length - 1] = cum.at(-1)
+            const spans = at.length - 1; if (counts[i] < spans) throw new Error(`fitSection: ${spans} spans for ${counts[i]} segments: more points in its piece`)
+            const n = at.slice(1).map((g, k) => Math.max(1, Math.round(counts[i] * (g - at[k]) / cum.at(-1))))
+            while (n.reduce((a, c) => a + c, 0) > counts[i]) { let k = n.indexOf(Math.max(...n)); n[k]-- }
+            while (n.reduce((a, c) => a + c, 0) < counts[i]) { const per = n.map((c, k) => (at[k + 1] - at[k]) / c); n[per.indexOf(Math.max(...per))]++ }
+            const lin_ = g => { let k = 1; while (k + 1 < cum.length && cum[k] < g) k++; const f = (g - cum[k - 1]) / ((cum[k] - cum[k - 1]) || 1e-12); return [dense[k - 1][0] + (dense[k][0] - dense[k - 1][0]) * f, dense[k - 1][1] + (dense[k][1] - dense[k - 1][1]) * f] }
+            const r = [[pc[0][0], pc[0][1]]]
+            n.forEach((c, k) => { for (let j = 1; j <= c; j++) r.push(j === c ? [pc[k + 1][0], pc[k + 1][1]] : lin_(at[k] + (at[k + 1] - at[k]) * j / c)) })
+            out.push(...(i === 0 ? r : r.slice(1))); return
+        }
         const r = resample(dense, counts[i] + 1)
         // an offset next to a piece's end (a chine's hook just inside it) takes the vertex next to that end, so the chord
         // from the end does not cut across it; elsewhere the girth spacing keeps the chord's sag under a millimetre
         const taken = new Set([0, r.length - 1]), sp = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])
         // (snapAll: every table point takes its nearest vertex, where the girth spacing's chords would sag more than
         // the table's tolerance: a big ship's long pieces)
-        const nearEnd = q => snapAll || [pc[0], pc.at(-1)].some(e => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1.0 * sp)
+        const nearEnd = q => snapAll || [pc[0], pc.at(-1)].some(e => Math.hypot(q[0] - e[0], q[1] - e[1]) < nearK * sp)
         for (const q of pc.slice(1, -1).filter(nearEnd)) {
             let best = -1, bd = Infinity
             for (let k = 1; k < r.length - 1; k++) { if (taken.has(k)) continue; const d = Math.hypot(r[k][0] - q[0], r[k][1] - q[1]); if (d < bd) { bd = d; best = k } }
@@ -198,7 +212,14 @@ export function halfShell(rows, t, xEdge, side = 1, outerRows = null) {
         else inner[0][k] = [xe, p0[1], p0[2]]
         // the rim at the sheer is cut level: the inner top point slid down its skin to the outer top's height
         { const q1 = inner[N - 1][k], q0 = inner[N - 2][k], yT = rows[N - 1][k][1]
-          if (q1[1] > yT && q0[1] < yT) { const f = (yT - q0[1]) / (q1[1] - q0[1]); inner[N - 1][k] = [q0[0] + (q1[0] - q0[0]) * f, yT, q1[2]] } }
+          if (q1[1] > yT && q0[1] < yT) { const f = (yT - q0[1]) / (q1[1] - q0[1]); inner[N - 1][k] = [q0[0] + (q1[0] - q0[0]) * f, yT, q1[2]] }
+          else if (q1[1] > yT && q0[1] >= yT) {
+              // (a flared top: the inner skin's offset rises over the outer top for several rows; the highest row under it is
+              // slid to the top's height and the rows over it laid along the level rim toward the outer top, in order)
+              let i0 = N - 2; while (i0 > 0 && inner[i0][k][1] >= yT) i0--
+              const a = inner[i0][k], c = inner[i0 + 1][k], f = (yT - a[1]) / ((c[1] - a[1]) || 1e-12), S = [a[0] + (c[0] - a[0]) * f, yT, c[2]], po = rows[N - 1][k]
+              inner[i0 + 1][k] = S
+              for (let j = i0 + 2; j < N; j++) { const e = 0.02 * (j - i0 - 1); inner[j][k] = [S[0] + (po[0] - S[0]) * e, yT, S[2]] } } }
         let top = inner[0][k][1]
         for (let i = 0; i < N; i++) if (inner[i][k][0] <= xe + 1e-9) top = Math.max(top, inner[i][k][1])
         edgeTop.push(top)

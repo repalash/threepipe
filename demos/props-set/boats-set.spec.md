@@ -720,7 +720,7 @@ every camera).
 
 | Asset | Triangles | Variants / poses | Key measured rows |
 | --- | --- | --- | --- |
-| brig | 63,356 / 29,828 / 12,560 | `copper` (65,818); pose sails furled (50,432) | 112 offsets (16 timbers, 4 diagonals) worst 1.0 mm; displacement 285.93 m³ kernel = JS (293 t); C_B 0.549; waterlines fair between the quarter points; 16 spars ±5 mm of Steel's rules; masts at 1/7 and 3/5, raked 1° and 3°; extreme length 25.298 ±0.03, moulded B_WL 6.858 ±0.02; sail camber 10 ± 0.5%; 22 resting pairs; ~680 box-overlapping pairs checked clear; rudder ±35° clear |
+| brig | 63,356 / 29,828 / 12,348 | `copper` (65,818 / 31,340 / 13,112); pose sails furled (50,432) | 112 offsets (16 timbers, 4 diagonals) worst 1.0 mm; displacement 285.93 m³ kernel = JS (293 t); C_B 0.549; waterlines fair between the quarter points; 16 spars ±5 mm of Steel's rules; masts at 1/7 and 3/5, raked 1° and 3°; extreme length 25.298 ±0.03, moulded B_WL 6.858 ±0.02; sail camber 10 ± 0.5%; 22 resting pairs; ~680 box-overlapping pairs checked clear; rudder ±35° clear |
 | gillnet-boat | 30,768 / 11,880 / 4,878 | `net` (31,150 / 11,998 / 4,924); pose rudder 35° | 118 offsets worst 3.2 mm; WL beam 2.318 m (2.321 ±4 mm); displacement 4.763 m³ kernel = JS; rudder ±35° clear; the net roller turns about its 25.5° axis (45-270°) clear |
 | motor-launch | 14,122 / 6,746 / 2,630 | — | 86 offsets worst 1.4 mm; floating WL 0.175 ft under the scribed WL (sheet 2, measured); 0.776 m³ |
 | runabout | 29,092 / 10,702 / 3,600 | pose engine hatch 80° | 131 offsets worst 1.0 mm (with the seams' grooves); DWL solved for 2.700 m³; 7 seams a side, grooves' floors 1.86-1.90 mm in; hatch 0-80° and rudder ±35° clear |
@@ -730,6 +730,8 @@ every camera).
 | ship-anchor | 2,026 / 894 / 352 | — | length 2,700.0 mm; stock/length and span/length within 1% of RMG EQS0014 (mesh); arms 45.0° |
 | ship-cannon | 4,484 / 2,092 / 792 | `pounds-12`, `pounds-24` | bore 25/24 shot (probes ±0.5 mm clear/meet); 15 calibres; trunnions at 3/7; cheek 4⅔ shot |
 | windlass | 2,688 / 1,192 / 392 | `sloop` (2,212 / 1,076 / 308) | barrel 4,521 mm (14'10"); Ø 394 / 292 mm across the flats; spindles 1,372 / 1,219 mm; barrel turns 0-270° clear |
+| coasting-sloop | 46,428 / 23,162 / 8,416 | pose sails furled (36,712) | 103 offsets (13 timbers, 5 diagonals) worst 1.2 mm; displacement 103.40 m³ kernel = JS (106 t); C_B 0.540 (mean draught 8 ft); waterlines at 2, 4, 5.5 ft fair above the rising line; 8 spars ±5 mm of Steel's sloop rules (mast 19.050, boom 12.700, bowsprit 10.583 m steeved 6.1°, derived), topgallant mast 2.721 m to its stop; mast 5.283 m abaft the fore perpendicular, raked 2.00° to the load line; extreme length 17.077 m (56-1 ±0.03); breadth 5.131 m over the planking; 15 resting pairs; rudder ±35° clear about the raked post; windlass barrel 0-270° clear |
+| frigate | 151,646 / 61,948 / 18,836 | pose sails furled (133,910) | 139 offsets (17 timbers, 6 diagonals) worst 9.3 mm; displacement 1310.70 m³ kernel = JS (1343 t); C_B 0.497; waterlines at 6, 12, 16 ft fair above the rising line; 22 spars ±5 mm of Steel's ship rules (main mast 26.695 m); masts at 1/9, 5/9 and 4/26 from the after perpendicular, raked 1°, 3°, 4°; gun-port sills 7.666 ft over the water at dead-flat (Steel 7'8"); extreme length 49.301 m to the billet; breadth 11.684 m over the planking; 104 resting pairs (52 gun trucks on the deck among them); rudder ±35° clear |
 | life-ring | 2,976 / 1,152 / 256 | — | OD 750 mm (≤ 800); ID probes 438 clear / 442 meet on the union of the body (no longer one probe per sector: the kernel's union is sound now, and the row checks the union keeps every part's volume); grabline 3.0 m in 4 equal loops; Ø 9.5 mm |
 
 Changed by the kernel fix: gillnet −150 triangles, anchor −14 / −40, launch +10 / −8 / −2, runabout −158 before its
@@ -816,11 +818,57 @@ seams, skiff −6 / −126 / −22 (polyfill triangulation); no row changed from
   and stock turn in a helm port through the counter, ±35° with the tiller. Not built: the stern lights, the hawse holes
   and scuppers, running rigging (braces, halyards, sheets), the bolt-ropes and cloths, the billet head, catheads' anchors.
 
+- **coasting-sloop** (phase 3 finish; coasting-sloop/coasting-sloop.mjs): built square to the keel and turned by the keel's
+  drag (steelHull `trim`: every mesh through W, the load line level at y = 0, the hull centred after the turn; the brig's
+  result is byte-identical, 12 of 12 command and GLB files). Departures: after body timber 4, diagonal 3 printed 7-4½ read
+  8-4½ (the other diagonals' steps); timber 2's main half-breadth faired out 1.5 mm (the battens from the dead-flat's
+  maximum reverse 0.073 in there); the breadth row checks the table's 16'6" moulded + 2 in plank (16'10", 5.131 m), not the
+  dimension table's 16'8" (the body table is 1 in a side wider than its 16'4" moulded; the frigate's likewise); the
+  fairness row counts only above the rising line (below it a waterline runs into the floor's hollow against the deadwood;
+  the brig's row label changed, its result did not); LOD 1 keeps LOD 0's floor-to-breadth vertices and the table points on
+  vertices (with fewer, a 2 mm reversal at timber 2). A scan of every half foot finds one more reversal, 0.078 in at 3.5 ft,
+  36.7 ft abaft the fore perpendicular: the run's hollow inside the after quarter point, left as the table gives it.
+  Chosen: the stem's rabbet through the table's forefoot (E, F, G) meeting the keel 8.85 ft abaft the perpendicular; the
+  wing transom 9 ft; the head raked 1 ft, so the counter overhangs 3.08 ft; the deck 9'8" over the ceiling at dead-flat,
+  2 in under the top-timber line (a low rail: the table's topside is 4 in over the top timber); one wale high, 1 ft under
+  the top-timber line (the brig's wale heights are at the sloop's load line) and the ochre sheer strake; the mast's taper;
+  the stop trees, cap and topgallant mast's pole (1/3 of it); the yards' slings; the square sails' feet straight and leaned
+  0.5 m forward (no roach); boom 4°, gaff 40°. Steel's sloop windlass (its bitts outside the barrel, 4.57 m) fits only
+  where the deck is widest: it stands 14.0 ft abaft the perpendicular (LOD 2: 14.7), against the mast, squared to the
+  deck's 5.5° slope, the rail notched round its bitts (the bitts against the side, as small craft had them); no fore
+  hatch. The rail starts where the planking lies under its rim (at the stem's face the sections are thinner than the
+  plank). Not built: running rigging, the cloths and bolt-ropes, hawse holes, scuppers, stern lights.
+- **frigate** (phase 3 finish; frigate/frigate.mjs): the table transcribed in full (hull-kit/offsets.mjs FRIGATE, the
+  renders in scratchpad boats/frig/). Read: the rising row is the floor's height at the rising half-breadth ("rising height
+  is 12 feet at dead flat; above which all the other rising heights must be set off"); after body timber 29's lower height
+  of breadth printed 22-9 (over its upper 22-6) read 22-3. The first diagonal at X and 30 (0'8" long) lies within the
+  stem's and post's chosen siding: those two entries are on the deadwood and not probed (the offsets row's 139 are the rest). Timber 11's fifth diagonal faired out 3 mm. The sweeps' radii are not
+  used (the section passes through the diagonals and breadths, as the brig's). The floor-to-breadth piece is resampled at 24
+  with the points within two spacings of the fin taken onto vertices (hull-kit fitSection `nearEnd`; even spacing alone
+  sagged 16 mm at timber 25); halfShell cuts a flared top level (the bow's topside leans out; the brig and sloop are
+  unchanged). Breadth as the sloop's: the table's 37'8" + 4 in plank (11.684 m), not 38'2". Chosen: the stem (moulded 1'5",
+  sided 1'2"-1'4", rabbet meeting the keel 8.2 ft abaft, head 33 ft, raked 2.5 ft); the wing transom 22 ft; the counter 6 ft;
+  the knee of the head and a plain billet (no figure) reach the extreme 161'9"; the gun deck with its ports' sills 2'0"
+  over it (so 7'8" over the water at dead-flat, Steel), 13 ports a side 2'9" x 2'8", 8'6" apart from 20 ft, the lids raised
+  100°; the forecastle (to 32 ft) and quarterdeck (from 88 ft) 6'6" over the gun deck; the mizen topmast 3/5 of its mast;
+  masts' rake fore 1°, main 3°, mizen 4° to the load line; 6 (mizen 5) shrouds a side; backstays on stools 18, 30 and 14 ft
+  abaft their masts (the mizen's cannot go far enough aft: its topmast backstays bear on the top's after rim, an allowed
+  overlap); topsail and topgallant yards lowered onto the caps when furled (the brig's departure). Guns: 26 eighteen-pounders
+  (the cannon model, 20 calibres) run out at the gun-deck ports, each squared to the plane through three of its trucks on
+  the deck as laid and 0.3 mm over it; at the frigate's LOD 0 and 1 they are the cannon's LOD 1 and 2 (26 guns at 4,484
+  triangles would be 117k), at LOD 2 only the muzzles. Not built: the 10 quarterdeck and forecastle guns and their ports,
+  the capstan's bars, the wheel (a tiller under the quarterdeck), stern galleries and lights, gangways, hammock nettings,
+  running rigging, the spritsail yard.
+
 ### 11.4 Not done
-- **frigate, coasting-sloop**: not built (time). A.3 is transcribed; the frigate's table still needs transcribing from
-  the 400-dpi renders of leaves 271-272. hull-kit/steel.mjs and rig.mjs take them; the sloop also needs the keel's drag
-  (2 ft, 2.2°) in steelHull.
-- **Photo comparisons** (solved cameras, IoU, feature lines): not done (time).
+- **Photo comparisons** (solved cameras, IoU, feature lines): not done. The ships' references are plans and their
+  spec ratios (measured on the models, 2027-01-01): sloop boom / extreme length 0.743 (Trial 0.74); mast truck over the
+  load line / length between perpendiculars 1.10 (topgallant truck 1.30; Trial 1.0); brig main truck / length 1.159
+  (ZAZ4648 1.15), fore yard / breadth 1.85 (1.85); frigate gun-deck length / breadth 3.59 (spec 3.6). The HAER craft have
+  LoC photographs (ny2433, or0592, ny2456, wa0807, wa0865) and the anchor RMG's object photo: none solved yet.
+- (fixed) Brig `copper` variant: its LOD 2 / LOD 0 was 0.202 once run.mjs built every variant at every level; the brig's
+  LOD 2 deck and fit-out now sample 12 stations, 2.2 m apart (was 16; the sheer's chord sag under a pixel at 445 m):
+  LOD 2 12,348 (default) and 13,112 (copper, 0.199); LOD 0 and 1 unchanged.
 - The era facet (question 6) is the parent's; the catalog data is in boats-set.catalog.json.
 
 ## Appendix A. Transcribed offsets (ft-in-eighths unless said; `+` = +1/16 in; `-` before = below the datum)
@@ -858,7 +906,7 @@ Diagonals: 1st middle-line height 7-4, base 4-5½; 2d 12-3½, 7-5¾; 3d 17-5¼, 
 | diagonal 3 | 17-4½ | 16-10 | 15-7½ | 14-9 | 13-9 | 12-5 | 10-8 | 7-11 |
 | diagonal 4 | 17-2 | 16-9½ | 16-1 | 15-5¼ | 14-9½ | 13-9¼ | 12-7¼ | 10-5 |
 
-### A.2 Frigate of 36 guns (Steel 1805, leaves 271-272), transcribed so far
+### A.2 Frigate of 36 guns (Steel 1805, leaves 271-272): transcribed in full in hull-kit/offsets.mjs FRIGATE (phase 3)
 Diagonals: 1st middle 8-0, base 7-4; 2d 12-0, 13-2; 3d 15-8, 18-1; 4th 19-2½, side 3-8½; 5th 22-2, side 7-10½;
 6th 28-0, side 11-8. Fore ⊕: station 61-7, lower/upper height of breadth 17-3 / 18-11, top-timber 27-0, main
 half-breadth 18-10, top-timber half-breadth 16-9, diagonals 9-4, 13-11½, 17-0, 19-4, 20-10½. After timber 30: station

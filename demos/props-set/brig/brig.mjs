@@ -128,7 +128,7 @@ export function build(b) {
     // ======== the floors, keelson and deck ========
     importMesh(b, '__inner', null, innerSolid(ctx.port.inner))
     if (transomPending) b.run({op: 'boolean', object: 'transom', with: '__inner', operation: 'INTERSECT', cutters: 'keep'}) // fitted inside the planking
-    const zsAll = []; { const z0 = zBow - 0.05, z1 = zTaff + 0.05, n = [60, 30, 16][lod]; for (let i = 0; i <= n; i++) zsAll.push(z0 + (z1 - z0) * i / n) }
+    const zsAll = []; { const z0 = zBow - 0.05, z1 = zTaff + 0.05, n = [60, 30, 12][lod]; for (let i = 0; i <= n; i++) zsAll.push(z0 + (z1 - z0) * i / n) } // (LOD 2: 2.2 m apart, the deck's sheer chord under a pixel at 445 m)
     const xs = lod < 2 ? [-4, -2, -1, 0, 1, 2, 4] : [-4, -1.5, 0, 1.5, 4]
     // floors (the floor timbers and the ceiling over them, as one fill) up to the cutting-down line
     const zsF = zsAll.filter(z => zf(z) >= timbers[0].z - 1 && zf(z) <= timbers.at(-1).z + 1)
