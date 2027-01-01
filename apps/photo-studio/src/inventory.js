@@ -88,10 +88,17 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
             place = new T.Matrix4().makeTranslation(...(mine.parts ? mine.origin : middle.toArray())).multiply(size)
         const put = (meshes, to, matrix) => {
             for (const o of meshes) {
-                o.updateMatrix()
-                const geometry = unpacked(o.geometry).applyMatrix4(o.matrix).applyMatrix4(matrix),
+                const all = new T.Matrix4().multiplyMatrices(matrix, o.matrix), // the file's own and the place here
+                    geometry = unpacked(o.geometry).applyMatrix4(all),
                     material = live.get(o.material.name) ?? o.material
-                if (matrix.determinant() < 0 && geometry.index) geometry.index.array.reverse() // mirrored: the faces turn around
+                // mirrored, here or in the file: the faces turn around
+                if (all.determinant() < 0) {
+                    geometry.index ??= new T.BufferAttribute(
+                        Uint32Array.from({length: geometry.attributes.position.count}, (_, i) => i),
+                        1
+                    )
+                    geometry.index.array.reverse()
+                }
                 const {peak} = o.material.userData
                 if (peak && geometry.attributes.color) geometry.attributes.color.array.forEach((x, i, list) => (list[i] = x * peak))
                 if (material.vertexColors && !geometry.attributes.color)
@@ -123,9 +130,7 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
             }
             node.traverse(o => {
                 if (!o.isMesh || (node === root && moving(o))) return
-                const flat = new T.Mesh(o.geometry, o.material)
-                new T.Matrix4().multiplyMatrices(back, o.matrixWorld).decompose(flat.position, flat.quaternion, flat.scale)
-                list.push(flat)
+                list.push({geometry: o.geometry, material: o.material, matrix: new T.Matrix4().multiplyMatrices(back, o.matrixWorld)})
             })
             return list
         }
