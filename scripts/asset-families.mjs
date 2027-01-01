@@ -159,6 +159,7 @@ export async function pending(rows, families) {
         if (!family) p.push('no family: which thing is it? (find, or add)')
         else if (!families.has(family)) p.push(`no family "${family}"`)
         if (asset.source !== SOURCE) p.push(`source ${asset.source}: only our own models have a family`)
+        if (!row.thumb_url) p.push('no picture (thumb_url): it is reviewed by it')
         if (seen.has(row.name)) p.push('twice')
         seen.add(row.name)
         problems.push(...p.map(x => `${row.name}: ${x}`))

@@ -64,6 +64,13 @@ function hashTexture(hash: Hash, t: Texture) {
     if (data) hash.add(data)
 }
 
+/** Puts a skinned mesh's bones where they are now, as Box3B does: without the bind inverse a moved mesh counts its move twice */
+function poseSkin(mesh: SkinnedMesh) {
+    mesh.bindMatrixInverse.copy(mesh.bindMode === 'detached' ? mesh.bindMatrix : mesh.matrixWorld).invert()
+    for (const bone of mesh.skeleton.bones) bone.updateWorldMatrix(true, false)
+    mesh.skeleton.update()
+}
+
 /** Counts, measures and hashes what an object draws, as it stands in its parent (or in the world, without one) */
 export function measureObject(root: Object3D): PackMeasure {
     root.updateWorldMatrix(true, true)
@@ -83,7 +90,10 @@ export function measureObject(root: Object3D): PackMeasure {
         }
         if (!drawn.length) return
         // where a vertex is drawn: moved by its morph targets and its bones
-        if ((mesh as SkinnedMesh).isSkinnedMesh) (mesh as SkinnedMesh).skeleton.update()
+        if ((mesh as SkinnedMesh).isSkinnedMesh) {
+            poseSkin(mesh as SkinnedMesh)
+            hash.add((mesh as SkinnedMesh).skeleton.boneMatrices ?? [])
+        }
         const vertex = (i: number) => mesh.getVertexPosition(i, v)
         if (mesh.morphTargetInfluences) hash.add(mesh.morphTargetInfluences)
         triangles += drawn.length / 3 * times
@@ -92,6 +102,8 @@ export function measureObject(root: Object3D): PackMeasure {
             hash.text(name)
             hash.add(g.attributes[name].array)
         }
+        for (const name of Object.keys(g.morphAttributes).sort()) for (const a of g.morphAttributes[name as 'position'] ?? []) hash.add(a.array)
+        if (many?.instanceColor) hash.add(many.instanceColor.array)
         // its parts: vertices at one place are one, and a triangle joins its three
         const ids = new Map<string, number>(), own = new Map<number, number>(), join: number[] = []
         const find = (i: number) => { while (join[i] !== i) i = join[i] = join[join[i]]; return i }

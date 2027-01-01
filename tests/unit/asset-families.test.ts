@@ -14,7 +14,7 @@ const doc = () => ({
 })
 const models = [{name: 'oak_a', status: 'ok'}, {name: 'oak_b', status: 'pending'}, {name: 'yew_a', status: 'pending', label: 'Churchyard tree'}]
 const by = {by: 'Ann', where: 'PR 1', date: '2027-01-01'}
-const row = (r = {}) => ({name: 'elm_a', label: 'Elm', family: 'elm', license: 'MIT', url: 'https://files.threepipe.org/a/0123456789abcdef/elm.glb', tags: '[]', metadata: '{}', ...r})
+const row = (r = {}) => ({name: 'elm_a', label: 'Elm', family: 'elm', license: 'MIT', url: 'https://files.threepipe.org/a/0123456789abcdef/elm.glb', thumb_url: 'https://files.threepipe.org/p/samples/threepipe/elm_a/thumb-512.webp', tags: '[]', metadata: '{}', ...r})
 
 describe('asset families', () => {
     test('where a family stands is worked out from the catalog, the projects and the claims', () => {
@@ -76,6 +76,7 @@ describe('asset families', () => {
         const bad = async(r: any) => (await pending([r], families)).problems.join()
         expect(await bad(row({family: undefined}))).toContain('no family')
         expect(await bad(row({family: 'palm'}))).toContain('no family "palm"')
+        expect(await bad(row({thumb_url: undefined}))).toContain('no picture')
         expect(await bad(row({source: 'kenney'}))).toContain('only our own models')
         expect(await bad(row({url: 'elm.glb'}))).toContain('elm_a:')
         expect((await pending([row(), row()], families)).problems.join()).toContain('twice')

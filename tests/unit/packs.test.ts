@@ -138,6 +138,24 @@ describe('the checks: each finds what is broken', () => {
         skinned.bind(new tp.Skeleton([bone]))
         bone.position.y = 0.4
         expect(measureObject(skinned).box.min.y).toBeCloseTo(0)
+        // moved since it was last drawn, and with its bones beside it: the move counts once
+        bone.position.y = 0
+        skinned.position.y = 0.4
+        expect(measureObject(skinned).box.min.y).toBeCloseTo(0)
+        const root = new tp.Object3D().add(skinned, bone)
+        bone.position.y = 0.4
+        skinned.position.y = 3
+        expect(measureObject(root).box.min.y).toBeCloseTo(0)
+    })
+    test('another pose, morph target or instance colour each time', async() => {
+        const color = new tp.Color()
+        const many = (n: number) => { const m = new tp.InstancedMesh(new tp.BoxGeometry(), new tp.PhysicalMaterial(), 1); m.setColorAt(0, color.setRGB(n, 0, 0)); return m }
+        const morph = (n: number) => { const g = new tp.BoxGeometry(); g.morphAttributes.position = [new tp.Float32BufferAttribute(new Array(72).fill(n), 3)]; return new tp.Mesh(g, new tp.PhysicalMaterial()) }
+        const print = (make: (n: number) => any, n: number) => packs.measureObject(make(n)).fingerprint
+        for (const make of [many, morph]) {
+            expect(print(make, 1)).toBe(print(make, 1))
+            expect(print(make, 1)).not.toBe(print(make, 0.5))
+        }
     })
     test('only what is drawn counts', async() => {
         expect(await found({more: root => root.children[0].geometry.setDrawRange(0, 0)})).toEqual(['error builds'])
