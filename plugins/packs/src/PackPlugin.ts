@@ -2,7 +2,7 @@ import {
     AViewerPluginEventMap, AViewerPluginSync, IMaterial, IObject3D, Mesh, Object3D2, PhysicalMaterial, RuntimeGeneratorPlugin, ThreeViewer,
 } from 'threepipe'
 import {LookMaterial, PackError, PackItem, PackManifest, parsePack} from './manifest'
-import {isMaterialRole} from './roles'
+import {isMaterialRole, MaterialRole} from './roles'
 
 /** What a game uses, its `game.json`: URLs are relative to the file */
 export interface PackGame {
@@ -34,6 +34,8 @@ export interface PackMakeOptions {
 export interface PackPluginEventMap extends AViewerPluginEventMap {
     packAdd: {pack: LoadedPack}
     lookChange: {look: LoadedPack | undefined}
+    /** a material of the look was made, before anything wears it: a game adds its own shading here (`material.registerMaterialExtensions`) */
+    dressMaterial: {material: IMaterial, role: MaterialRole}
 }
 
 /**
@@ -192,6 +194,7 @@ export class PackPlugin extends AViewerPluginSync<PackPluginEventMap> {
         made.userData.role = role
         this._dressed.set(key, made)
         this._originals.set(made, own)
+        this.dispatchEvent({type: 'dressMaterial', material: made, role: role as MaterialRole})
         return made
     }
 

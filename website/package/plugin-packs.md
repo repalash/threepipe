@@ -44,6 +44,7 @@ await packs.setLook() // as the packs made it
 - `items`: what the packs have, by name.
 - `scale`: for a world that is not at real size. `25` makes 4 cm of the real world one unit. A thing has that size in itself, and its own `scale` is 1, so a game places and scales it as any model. Set it before making things.
 - `dress(object)`: gives any object whose materials have roles the look, like the ground of a level.
+- The event `dressMaterial` (`{material, role}`) comes for each material of a look when it is made: a game with a shading of its own adds it there, with `material.registerMaterialExtensions`.
 
 ## Trust
 

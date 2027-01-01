@@ -157,6 +157,16 @@ describe('looks', () => {
         generators.dispatchEvent({type: 'generate', object: fill(log)})
         expect(colors(log)).toEqual(['00ff00', '0000ff'])
     })
+    test('a game adds its own shading to each material of a look, once', async() => {
+        const seen: any[] = []
+        plugin.addEventListener('dressMaterial', ({material, role}) => seen.push([material, role]))
+        const log = await plugin.make('wood/log')
+        expect(seen).toEqual([])
+        await plugin.setLook(A + 'painted/')
+        await plugin.make('wood/log')
+        expect(seen).toEqual([[materials(log)[0], 'bark']])
+        expect(seen[0][0]).not.toBe(own.bark)
+    })
     test('any object with roles can be dressed', async() => {
         await plugin.setLook(A + 'painted/')
         const two = new tp.Mesh(new tp.BoxGeometry(), [own.bark, own.moss]), root = new tp.Object3D().add(two)
