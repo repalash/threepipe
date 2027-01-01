@@ -1,5 +1,8 @@
 import {Box3, type Object3D, Ray, Raycaster, Vector3} from 'threepipe'
 
+/** in this layer a thing is there to be pointed at, and is not drawn (stands.ts) */
+export const UNSEEN = 7
+
 // What a click means. First what the ray really meets, the nearest first; only when it meets nothing, whatever small thing is
 // beside it: a person is hard to hit, a house is not.
 
@@ -22,6 +25,8 @@ export function meant<P, S, H>(m: Meant<P, S, H>, gathers: boolean, reach: numbe
 
 const shown = (o: Object3D | null): boolean => { for (let c = o; c; c = c.parent) if (!c.visible) return false; return true }
 const caster = new Raycaster()
+// (what is drawn with all that stands is still there itself: stands.ts)
+caster.layers.enable(UNSEEN)
 /** where a ray first meets what is drawn of an object (Infinity: nowhere) */
 export function meets(ray: Ray, o: Object3D): {far: number, object: Object3D | null, instance: number} {
     caster.ray.copy(ray)

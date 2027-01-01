@@ -1,5 +1,5 @@
 import {
-    BackSide, type BufferGeometry, type DataArrayTexture, DataTexture, DoubleSide, FloatType, FrontSide, type IMaterial, LinearFilter, LinearMipmapLinearFilter, type Material, type MaterialExtension, Mesh, NearestFilter, NoBlending, NoColorSpace, OrthographicCamera,
+    BackSide, type BufferGeometry, Color, type DataArrayTexture, DataTexture, DoubleSide, FloatType, FrontSide, type IMaterial, LinearFilter, LinearMipmapLinearFilter, type Material, type MaterialExtension, Mesh, NearestFilter, NoBlending, NoColorSpace, OrthographicCamera,
     PhysicalMaterial, PlaneGeometry, RedFormat, RepeatWrapping, RGBAFormat, RGFormat, Scene, ShaderMaterial, type Texture, WebGLArrayRenderTarget, type WebGLRenderer, WebGLRenderTarget,
 } from 'threepipe'
 import {KIND, LAB, surfaces} from './style.js'
@@ -14,7 +14,7 @@ export type Way = 'front' | 'double' | 'cut'
 export interface Stuff {way: Way, row: number}
 
 /** texels a row has */
-const WIDE = 8, ROWS = 512
+const WIDE = 9, ROWS = 512
 const table = new Float32Array(WIDE * ROWS * 4)
 const rows = new DataTexture(table, WIDE, ROWS, RGBAFormat, FloatType)
 rows.minFilter = rows.magFilter = NearestFilter
@@ -83,12 +83,28 @@ const tones = new Pile(1024, 16, RedFormat, TONE + 'gl_FragColor = vec4(k, 0.0, 
 const small = new Pile(128, 64, RGFormat, TONE + 'gl_FragColor = vec4(k, t.a, 0.0, 1.0);')
 const normals = new Pile(512, 8, RGBAFormat, 'gl_FragColor = vec4(texture2D(from, at).rgb, 1.0);')
 
-/** an extension that only knows what style.ts says, or none of the corner's business */
-const known = (e: MaterialExtension) => { const key = typeof e.computeCacheKey === 'string' ? e.computeCacheKey : ''; return /^(look-lab|architecture-climate)/.test(key) || !key && !e.parsVertexSnippet }
+/** an extension of the look, or one that says nothing of corners. (The weather of the kit and of the grammars works on colours that the look
+ * puts its own in place of) */
+const known = (e: MaterialExtension) => { const key = typeof e.computeCacheKey === 'string' ? e.computeCacheKey : ''; return /^(look-lab|architecture-climate|grammar-weather)/.test(key) || !key && !e.parsVertexSnippet }
 const found = new WeakMap<object, Stuff | null>()
 /** the average light of a texture (linear), as its smallest size on the card has it; before it is known, a middling one */
 const averages = new WeakMap<object, number>()
 const average = (t: Texture) => averages.get(t) ?? 0.2
+const WHITE = [1, 1, 1]
+const hues = new WeakMap<object, number[]>()
+/** what a picture's colour as a whole is beside its light */
+function hue(t: Texture): number[] {
+    let h = hues.get(t)
+    if (h) return h
+    const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently: true})!, n = 16, one = new Color(), sum = [0, 0, 0]
+    c.width = c.height = n
+    g.drawImage(t.image as CanvasImageSource, 0, 0, n, n)
+    const d = g.getImageData(0, 0, n, n).data
+    for (let k = 0; k < d.length; k += 4) { one.setRGB(d[k] / 255, d[k + 1] / 255, d[k + 2] / 255, 'srgb'); sum[0] += one.r; sum[1] += one.g; sum[2] += one.b }
+    const light = Math.max(1e-4, sum[0] * 0.2126 + sum[1] * 0.7152 + sum[2] * 0.0722)
+    hues.set(t, h = sum.map(v => v / light))
+    return h
+}
 const all: [PhysicalMaterial, Stuff, {sway?: number} | undefined][] = []
 let next = 0
 /** a kind of number for how a thing goes with the wind: 0 not at all, 1 as leaves, 2 as reeds */
@@ -100,10 +116,9 @@ export function stuffOf(m: Material, as?: {sway?: number}): Stuff | null {
     if (was !== undefined) { if (was) written(m as PhysicalMaterial, was, as); return was }
     const p = m as PhysicalMaterial, s = surfaces.get(m), map = p.map
     let way: Way | null = null
-    if (s && s.kind !== KIND.water && !(s.kind === KIND.figure && map) && s.kind !== KIND.ground && !m.transparent && !p.transmission && !p.emissiveMap && !p.emissive?.getHex() && !p.flatShading && (as || ((m as unknown as IMaterial).materialExtensions ?? []).every(known)) && p.side !== BackSide && next < ROWS) {
+    if (s && s.kind !== KIND.water && !(s.kind === KIND.figure && map) && s.kind !== KIND.ground && !m.transparent && !p.transmission && !p.emissiveMap && !p.flatShading && (as || ((m as unknown as IMaterial).materialExtensions ?? []).every(known)) && p.side !== BackSide && next < ROWS) {
         const image = map?.image as {width: number} | undefined
-        // (a photo that is shown as it is, with its own colours, is not in the pile)
-        if (map && (!image?.width || s.kind !== KIND.leaf && s.kind !== KIND.thatch && s.kind !== KIND.plaster && s.kind !== KIND.paving && !s.clean && !s.accent)) way = null
+        if (map && !image?.width) way = null
         else if (m.alphaTest) way = map && image!.width <= 256 ? 'cut' : null
         else way = m.userData.renderToGBuffer === false ? 'cut' : p.side === DoubleSide ? 'double' : 'front'
     }
@@ -117,9 +132,12 @@ export function stuffOf(m: Material, as?: {sway?: number}): Stuff | null {
 function written(m: PhysicalMaterial, {way, row}: Stuff, as?: {sway?: number}) {
     const s = surfaces.get(m)!, g = LAB.greens(s), c = LAB.linear(s.clean), a = LAB.linear(s.accent), k = row * WIDE * 4, map = m.map, tiny = !!map && ((map.image as {width: number}).width <= 256)
     const layer = map ? (tiny ? 1000 + small.layer(map) : tones.layer(map)) : -1, bumps = m.normalMap && way === 'front' ? normals.layer(m.normalMap) : -1, up = s.up ?? [0, 1]
+    // (a photo whose own colours are seen: as a whole it has them still; leaves give no light of their own, whatever they say)
+    const tint = map && !s.clean && !s.accent && (s.kind === KIND.plain || s.kind === KIND.painted) ? hue(map) : WHITE, glows = s.kind === KIND.leaf || s.kind === KIND.green ? 0 : m.emissiveIntensity ?? 1
     const now = [
-        m.color.r, m.color.g, m.color.b, m.metalness, c.x, c.y, c.z, s.kind, a.x, a.y, a.z, s.ref ?? 0.2, ...g.labDeep.value.toArray(), s.span ?? 1.76, ...g.labSunny.value.toArray(), layer, ...g.labCool.value.toArray(), bumps,
+        m.color.r * tint[0], m.color.g * tint[1], m.color.b * tint[2], m.metalness, c.x, c.y, c.z, s.kind, a.x, a.y, a.z, s.ref ?? 0.2, ...g.labDeep.value.toArray(), s.span ?? 1.76, ...g.labSunny.value.toArray(), layer, ...g.labCool.value.toArray(), bumps,
         up[0], up[1], s.up ? 29.6 : 0, s.plain ? 1 : 0, s.shore ?? -1e6, m.normalScale?.x ?? 1, map ? average(map) : 1, (as?.sway ?? (s.kind === KIND.leaf ? SWAYS.leaf : SWAYS.none)) + (m.alphaTest ? 10 : 0),
+        m.emissive.r * glows, m.emissive.g * glows, m.emissive.b * glows, 0,
     ]
     let same = true
     for (let n = 0; n < now.length; n++) { const v = Math.fround(now[n]); if (table[k + n] !== v) { table[k + n] = v; same = false } }
@@ -167,6 +185,7 @@ const READ = /* glsl */`
 #ifdef STUFF_CUT
     if (r7.w >= 10.0 && texture(stuffSmall, vec3(stuffUv, stuffLayer - 1000.0)).g < 0.42) discard;
 #endif
+    totalEmissiveRadiance = texelFetch(stuffRows, ivec2(8, stuffRow), 0).rgb;
     diffuseColor.rgb = r0.rgb * stuffColour;
     if (stuffLayer >= 0.0) diffuseColor.rgb *= stuffLight(0.0);
 }

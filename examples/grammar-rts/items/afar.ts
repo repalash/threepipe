@@ -1,11 +1,12 @@
-import {BufferAttribute, BufferGeometry, type Camera, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Vector3} from 'threepipe'
+import {BufferAttribute, BufferGeometry, type Material, type Matrix4, type PhysicalMaterial, Vector3} from 'threepipe'
 import {lighter} from '../looklab/plants.js'
+import {laidBy, stuffOf, wholeStuff} from '../looklab/stuff.js'
 import {heart, mesh as leavesMesh, thin} from './woods.js'
 
 // Homes from afar. The nearer ones are drawn each by itself, in every piece. From where a board is a few dots wide it has no cut
-// corners any more, and fewer, larger leaves stand before the dark of a crown, as those of the woods do (woods.ts); and all that
-// stand together on a square of the land are drawn at once. All of it is made from the pieces of that very home: its size, its roof,
-// its garden and its colours are its own at any distance.
+// corners any more, and fewer, larger leaves stand before the dark of a crown, as those of the woods do (woods.ts); from farther
+// still only what is as large as a door has a shape. All of it is made from the pieces of that very home: its size, its roof, its
+// garden and its colours are its own at any distance. Which is drawn when, and how so many of them are: stands.ts.
 
 /** `near`: as it is; `light`: with the leaves a garden has from there; `far`, `off`: its main shapes, simpler */
 export type How = 'near' | 'light' | 'far' | 'off'
@@ -39,17 +40,22 @@ function foliage(g: BufferGeometry, how: How): BufferGeometry {
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3()
 /** no wider than this is a board or a post (metres) */
 const BOARD = 0.42
-/** Its boards and posts as plain boxes, everything else as it is. A board is what hangs together by its corners and is long and thin */
-export function boards(g: BufferGeometry): BufferGeometry {
+/** its triangles by what hangs together by its corners */
+function apart(g: BufferGeometry): Map<number, number[]> {
     const p = g.attributes.position, ix = g.index, count = ix?.count ?? p.count, at = (k: number) => ix ? ix.getX(k) : k, of = new Int32Array(count / 3).map((_, k) => k), top = (k: number) => { while (of[k] !== k) k = of[k] = of[of[k]]; return k }, seen = new Map<number, number>()
-    if (count < 60) return g
     for (let t = 0; t < of.length; t++) for (let q = 0; q < 3; q++) {
         const k = at(t * 3 + q), key = (Math.round(p.getX(k) * 500) * 40009 + Math.round(p.getY(k) * 500)) * 40009 + Math.round(p.getZ(k) * 500), was = seen.get(key)
         if (was === undefined) seen.set(key, t); else of[top(t)] = top(was)
     }
     const all = new Map<number, number[]>()
     for (let t = 0; t < of.length; t++) { const k = top(t), l = all.get(k); if (l) l.push(t); else all.set(k, [t]) }
-    const names = Object.keys(g.attributes), out = Object.fromEntries(names.map(k => [k, [] as number[]]))
+    return all
+}
+/** Its boards and posts as plain boxes, everything else as it is. A board is what hangs together by its corners and is long and thin */
+export function boards(g: BufferGeometry): BufferGeometry {
+    const p = g.attributes.position, ix = g.index, at = (k: number) => ix ? ix.getX(k) : k
+    if ((ix?.count ?? p.count) < 60) return g
+    const all = apart(g), names = Object.keys(g.attributes), out = Object.fromEntries(names.map(k => [k, [] as number[]]))
     const copy = (k: number) => { for (const w of names) { const from = g.attributes[w]; for (let d = 0; d < from.itemSize; d++) out[w].push(from.getComponent(k, d)) } }
     let less = false
     for (const l of all.values()) {
@@ -106,28 +112,35 @@ function boxOf(p: BufferGeometry['attributes'][string], corners: number[]): {mid
 
 /** a piece at its place */
 export interface Laid extends Part {matrix: Matrix4}
-/** Pieces at their places as one for each material, bit by bit: the caller goes on when it has time. What some have and others lack is
- * one (a colour) or nothing (a place on a photo) */
-export function* gathering(all: Laid[]): Generator<void, Part[]> {
-    const by = new Map<Material, Laid[]>(), out: Part[] = []
-    for (const p of all) { const l = by.get(p.material); if (l) l.push(p); else by.set(p.material, [p]) }
+/** Pieces at their places as one for each material. What some have and others lack is one (a colour) or nothing (a place on a photo). `plain`:
+ * by their own materials; else all that can be are of the one for all (looklab/stuff.ts) */
+export function gathered(all: Laid[], plain = false): Part[] {
+    const by = new Map<Material, [Laid, number][]>(), out: Part[] = []
+    for (const p of all) { const stuff = plain ? null : stuffOf(p.material), m = stuff ? wholeStuff(stuff.way) : p.material, l = by.get(m), one: [Laid, number] = [p, stuff ? stuff.row : -1]; if (l) l.push(one); else by.set(m, [one]) }
     for (const [material, l] of by) {
-        const sizes = new Map<string, number>(), geometry = new BufferGeometry()
+        const sizes = new Map<string, number>(), geometry = new BufferGeometry(), one = l[0][1] >= 0
         let corners = 0, count = 0, from = 0, k = 0
-        for (const {geometry: g} of l) { corners += g.attributes.position.count; count += g.index?.count ?? g.attributes.position.count; for (const [name, v] of Object.entries(g.attributes)) sizes.set(name, v.itemSize) }
-        const index = new Uint32Array(count), to = [...sizes].map(([name, size]) => [name, size, new Float32Array(corners * size)] as const)
-        for (const {geometry: g, matrix} of l) {
+        for (const [{geometry: g}] of l) { corners += g.attributes.position.count; count += g.index?.count ?? g.attributes.position.count; for (const [name, a] of Object.entries(g.attributes)) if (!one || name === 'position' || name === 'normal') sizes.set(name, a.itemSize) }
+        const index = new Uint32Array(count), to = [...sizes].map(([name, size]) => [name, size, new Float32Array(corners * size)] as const), stuff = new Float32Array(one ? corners * 4 : 0), uv = new Float32Array(one ? corners * 2 : 0)
+        for (const [{geometry: g, matrix, material: own}, row] of l) {
             const many = g.attributes.position.count, x = g.index, ends = x?.count ?? many, turned = matrix.determinant() < 0
             for (const [name, size, into] of to) laid(g, name, size, into, from, matrix.elements)
+            if (one) {
+                const {color: c, uv: u} = g.attributes, [a0, b0, c0, d0, e0, f0] = laidBy(own), tint = (own as PhysicalMaterial).vertexColors && c
+                for (let i = 0; i < many; i++) {
+                    const o = (from + i) * 4, w = (from + i) * 2, s = u ? u.getX(i) : 0, t = u ? u.getY(i) : 0
+                    stuff[o] = tint ? c.getX(i) : 1; stuff[o + 1] = tint ? c.getY(i) : 1; stuff[o + 2] = tint ? c.getZ(i) : 1; stuff[o + 3] = row
+                    uv[w] = a0 * s + b0 * t + c0; uv[w + 1] = d0 * s + e0 * t + f0
+                }
+            }
             for (let i = 0; i < ends; i++) { const q = turned ? i - i % 3 + (i % 3 ? 3 - i % 3 : 0) : i; index[k++] = from + (x ? x.getX(q) : q) }
             from += many
-            yield
         }
         for (const [name, size, into] of to) geometry.setAttribute(name, new BufferAttribute(into, size))
+        if (one) { geometry.setAttribute('stuff', new BufferAttribute(stuff, 4)); geometry.setAttribute('stuffUv0', new BufferAttribute(uv, 2)) }
         geometry.setIndex(new BufferAttribute(index, 1))
         geometry.computeBoundingSphere()
         out.push({geometry: keep(geometry), material})
-        yield
     }
     return out
 }
@@ -149,96 +162,46 @@ function laid(g: BufferGeometry, name: string, size: number, to: Float32Array, a
         }
     } else if (own) to.set(own.length === many * size ? own : own.subarray(0, many * size), k); else for (let i = 0; i < many; i++) for (let d = 0; d < size; d++) to[k++] = from.getComponent(i, d)
 }
-/** the same at once */
-export function gathered(all: Laid[]): Part[] { const g = gathering(all); for (;;) { const r = g.next(); if (r.done) return r.value } }
 
-/** one that can be drawn with its neighbours */
-export interface Home {id: number, x: number, z: number, /** what it looks like: another one is another key */ key: string, place: Matrix4, /** what it is made of, each piece as it was made (its geometry from there: `simpler`) */ pieces(how: 'far' | 'off'): Laid[], /** it can be drawn by itself at once, as it should be from here */ ready: boolean}
-interface Square {of: string, meshes: Mesh[], used: number}
-/** a square of the land, so many metres a side: what stands in it is drawn at once; farther off the larger one */
-const SIDE = {far: 80, off: 160}
-
-/** All homes that are far off, by squares of the land */
-export class Afar {
-    readonly root = new Object3D()
-    private _squares = new Map<string, Square>()
-    /** those still to be made, the nearest first; the first of them is being made */
-    private _due: {k: string, of: string, homes: Home[], how: 'far' | 'off', far: number}[] = []
-    private _now: {of: string, k: string, go: Generator<void, Part[]>} | null = null
-    constructor() { this.root.name = 'Homes afar' }
-
-    /** Draws those it can and says which (`drawn`); and those that need a version of their own from here (`own`): somebody of their square
-     * is near. What is to come next is made first (`step`): till then the square stays as it was, or each is drawn by itself */
-    draw(homes: Home[], camera: Camera, now = performance.now()): {drawn: Set<number>, own: Set<number>} {
-        const eye = a.setFromMatrixPosition(camera.matrixWorld).clone(), drawn = new Set<number>(), own = new Set<number>(), shown = new Set<Square>()
-        this._due = []
-        const groups = (l: Home[], how: 'far' | 'off') => { const by = new Map<string, Home[]>(); for (const h of l) { const k = `${how} ${Math.floor(h.x / SIDE[how])} ${Math.floor(h.z / SIDE[how])}`, o = by.get(k); if (o) o.push(h); else by.set(k, [h]) } return by }
-        const near = (l: Home[]) => Math.min(...l.map(h => Math.hypot(eye.x - h.x, eye.y - h.place.elements[13], eye.z - h.z)))
-        const key = (l: Home[]) => l.map(h => `${h.id} ${h.key} ${[12, 13, 14, 0, 2].map(i => h.place.elements[i].toFixed(2)).join()}`).join('|')
-        /** the square, if it is made as it is now; else it is asked for */
-        const square = (k: string, l: Home[], how: 'far' | 'off', far: number, wanted: boolean) => { const of = key(l), s = this._squares.get(k); if (s?.of === of) return s; if (wanted) this._due.push({k, of, homes: l, how, far}); return null }
-        const show = (s: Square, l: Home[]) => { s.used = now; shown.add(s); for (const h of l) drawn.add(h.id) }
-        for (const [k, all] of groups(homes, 'off')) {
-            const far = near(all), off = far > FROM.off, whole = square(k, all, 'off', far, off)
-            if (off && whole) { show(whole, all); continue }
-            let ok = true
-            const then: (() => void)[] = []
-            for (const [q, l] of groups(all, 'far')) {
-                const d = near(l), away = d > FROM.far, s = square(q, l, 'far', d, away && !off)
-                if (away) { if (s) then.push(() => show(s, l)); else ok = false; continue }
-                for (const h of l) own.add(h.id)
-                if (l.some(h => !h.ready)) { ok = false; if (s) then.push(() => show(s, l)) }
-            }
-            if (whole && !ok) show(whole, all); else for (const f of then) f()
+/** nothing smaller is seen from where a home is `off` (metres) */
+export const COARSE = 0.45
+const coarse = new WeakMap<BufferGeometry, BufferGeometry>()
+/** A shape for so far off that no detail as small as `cell` (metres) is seen: corners that lie in one cell are one, the outermost of them, and what
+ * falls flat is gone; thin things stay as they are if they are long enough to be seen, else they go */
+export function coarser(g: BufferGeometry, cell: number): BufferGeometry {
+    const was = coarse.get(g)
+    if (was) return was
+    const p = g.attributes.position, ix = g.index, at = (k: number) => ix ? ix.getX(k) : k, lo = new Vector3(), hi = new Vector3(), mid = new Vector3(), keep_: number[] = [], moved = new Map<number, number>()
+    for (const l of apart(g).values()) {
+        lo.setScalar(Infinity)
+        hi.setScalar(-Infinity)
+        for (const t of l) for (let q = 0; q < 3; q++) { a.fromBufferAttribute(p, at(t * 3 + q)); lo.min(a); hi.max(a) }
+        const [long, wide] = b.subVectors(hi, lo).toArray().sort((x, y) => y - x)
+        // (a beam lies aslant: as thick as its triangles are at most)
+        let thick = 0
+        if (l.length <= 12) for (const t of l) { const [i, j, k] = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)], e = a.fromBufferAttribute(p, i).distanceTo(b.fromBufferAttribute(p, j)), f = b.distanceTo(c.fromBufferAttribute(p, k)), d = c.distanceTo(a), big = n.subVectors(b, a).cross(c.sub(a)).length(); thick = Math.max(thick, big / Math.max(e, f, d, 1e-6)) }
+        if (l.length <= 12) { if (Math.hypot(long, wide) * Math.max(thick, 0.02) > cell * cell * 0.9) for (const t of l) keep_.push(t); continue }
+        if (long * wide < cell * cell * 2) continue
+        mid.addVectors(lo, hi).multiplyScalar(0.5)
+        const best = new Map<string, number>(), name = (k: number) => [p.getX(k), p.getY(k), p.getZ(k)].map(v => Math.floor(v / cell)).join(), far = (k: number) => a.fromBufferAttribute(p, k).distanceToSquared(mid), done = new Set<string>()
+        for (const t of l) for (let q = 0; q < 3; q++) { const k = at(t * 3 + q), m = name(k), o = best.get(m); if (o === undefined || far(k) > far(o)) best.set(m, k) }
+        for (const t of l) {
+            const [i, j, k] = [0, 1, 2].map(q => best.get(name(at(t * 3 + q)))!)
+            if (i === j || j === k || i === k) continue
+            const key = [i, j, k].sort((x, y) => x - y).join()
+            if (done.has(key)) continue
+            done.add(key)
+            for (let q = 0; q < 3; q++) moved.set(t * 3 + q, [i, j, k][q])
+            keep_.push(t)
         }
-        this._due.sort((p, q) => p.far - q.far)
-        for (const [k, s] of this._squares) {
-            const on = shown.has(s)
-            for (const m of s.meshes) m.visible = on
-            // (one that was not looked at for a while is made again when it is)
-            if (!on && now - s.used > 20000) this._away(k, s)
-        }
-        return {drawn, own}
     }
-    /** some squares are still to be made */
-    get waits() { return this._due.length > 0 }
-    /** Goes on with the squares that are still to be made, for so many milliseconds; whether one of them is ready to be drawn */
-    step(ms: number): boolean {
-        const until = performance.now() + ms
-        if (this._now && !this._due.some(d => d.k === this._now!.k && d.of === this._now!.of)) this._now = null
-        while (this._due.length) {
-            const d = this._now ? this._due.find(q => q.k === this._now!.k)! : this._due[0]
-            this._now ??= {k: d.k, of: d.of, go: this._make(d.homes, d.how)}
-            let r = this._now.go.next()
-            while (!r.done && performance.now() < until) r = this._now.go.next()
-            if (!r.done) return false
-            const was = this._squares.get(d.k)
-            if (was) this._away(d.k, was)
-            this._squares.set(d.k, {of: d.of, used: performance.now(), meshes: r.value.map(p => this._mesh(p, d.k))})
-            this._now = null
-            this._due.splice(this._due.indexOf(d), 1)
-            return true
-        }
-        return false
+    const r = new BufferGeometry()
+    for (const [name, from] of Object.entries(g.attributes)) {
+        const to = new Float32Array(keep_.length * 3 * from.itemSize)
+        let o = 0
+        for (const t of keep_) for (let q = 0; q < 3; q++) { const k = name === 'position' ? moved.get(t * 3 + q) ?? at(t * 3 + q) : at(t * 3 + q); for (let d = 0; d < from.itemSize; d++) to[o++] = from.getComponent(k, d) }
+        r.setAttribute(name, new BufferAttribute(to, from.itemSize))
     }
-    private* _make(homes: Home[], how: 'far' | 'off'): Generator<void, Part[]> {
-        const all: Laid[] = []
-        for (const h of homes) for (const p of h.pieces(how)) { all.push({geometry: simpler(p.geometry, how), material: p.material, matrix: p.matrix.clone().premultiply(h.place)}); yield }
-        return yield* gathering(all)
-    }
-    private _mesh(p: Part, k: string) {
-        const m = new Mesh(p.geometry, p.material as PhysicalMaterial)
-        m.name = 'Homes ' + k
-        m.visible = false
-        m.castShadow = m.receiveShadow = true
-        m.matrixAutoUpdate = false
-        m.userData.__keepShadowDef = true
-        m.userData.userSelectable = false
-        // (what a ray meets here is asked of each home: buildings.ts)
-        m.raycast = () => { /* nothing */ }
-        this.root.add(m)
-        return m
-    }
-    private _away(k: string, s: Square) { for (const m of s.meshes) { m.removeFromParent(); m.geometry.dispose() } this._squares.delete(k) }
-    clear() { for (const [k, s] of [...this._squares]) this._away(k, s); this._due = []; this._now = null }
+    coarse.set(g, keep(r))
+    return r
 }

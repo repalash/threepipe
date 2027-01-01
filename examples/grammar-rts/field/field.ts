@@ -1058,6 +1058,7 @@ export class Field {
         this.sky.mesh.visible = this.ground.root.visible
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
         if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        if (this.many.waits && this.many.work(6)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         const on = this.ground.root.visible
         this.crags?.update(on && !!this.land.big)
         this.dry.update(on)

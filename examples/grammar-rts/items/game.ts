@@ -13,7 +13,8 @@ import type {BuildingType} from '../sim/defs.js'
 import {Land as Fine} from '../field/land.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
-import {Buildings, NOT_HERE} from './buildings.js'
+import {Buildings, NOT_HERE, pieces} from './buildings.js'
+import {Resting, Stands} from './stands.js'
 import {homeTable, isHome, isTown, PLOT} from './own-home.js'
 import {type Piece, layoutNow} from './plot.js'
 import {Fight} from './fight.js'
@@ -154,8 +155,11 @@ export class Game {
     private _gone = new Set<number>()
     /** what is built while one plays */
     readonly town: Buildings
+    /** the first things, drawn with all others while they rest */
+    private _first_: Resting
     private _fight: Fight
     private _drawnAt = 0
+    private _restAt = 0
     /** a wall being drawn: a plate on each step of it */
     private _line = new Object3D()
     /** their lots: the ground levelled for them, no grass on them, nothing of the first things left there */
@@ -169,7 +173,8 @@ export class Game {
         _field.lifted = part => { this.lift(part) }
         _field.stands = () => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).map(h => [h.x, h.z, h.wide, h.deep])
         _field.lies = part => { this.shaped(part) }
-        this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
+        this.town = new Buildings(_table, (x, z) => _field.land.height(x, z), _field.many)
+        this._first_ = new Resting(new Stands(_field.many, 'First things'), pieces)
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
         this.root.add(this.hanging.root, this.things.root)
@@ -454,6 +459,7 @@ export class Game {
         const dt = (now - this._last) / 1000, play = this.play, s = play.state, f = this._field
         this._last = now
         this._woods?.update(this._viewer.scene.mainCamera as any)
+        if (now - this._restAt > (this._held ? 30 : 130)) { this._restAt = now; if (this._first_.step(this.root.visible ? [...this._things.values()].flatMap(o => o.children) : [], now)) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() } }
         const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt), this._viewer.scene.mainCamera.target) || ducks
         const hangs = this.hanging.any && this.hanging.step(Math.min(0.05, dt))
         if (this._woods?.step(Math.min(0.05, dt)) || ducks || hangs) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
@@ -806,7 +812,7 @@ export class Game {
         const air = this.hanging.parts, land = this._field.land, all: Still[] = this._given.filter(k => !air.has(k) && (m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape))).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill([...all, ...this._rocks()])
         // (from near, from afar: each the first time it is seen so would hold the picture up)
-        for (const k of new Set(all.map(a => a.look))) for (const parts of this._looks.get(k)!.levels) this.town.warm(parts, false, true)
+        for (const k of new Set(all.map(a => a.look.split('.').slice(0, 2).join('.')))) { const one = all.find(a => a.look.startsWith(k))!; this.town.warm(this._looks.get(one.look)!.levels[1], true, true) }
         this._woods.update(this._viewer.scene.mainCamera as any)
         this.hanging.swept()
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))
@@ -915,7 +921,8 @@ export class Game {
             const one = (await preview(i, t_, true)).object
             if (!one) return
             if (!this._ones.has(id)) {
-                one.traverse(c => { if ((c as any).isMesh && !c.userData.__keepShadowDef) c.castShadow = c.receiveShadow = true })
+                // (what is there many times is drawn so: stands.ts)
+                one.traverse(c => { if (!(c as Mesh).isMesh) return; if (!c.userData.__keepShadowDef) c.castShadow = c.receiveShadow = true; if (!STOOD.includes(id) && i.of !== 'plot') (c as Mesh).geometry.userData.many = true })
                 this._ones.set(id, one)
                 if (!this._things.has(id)) {
                     const o = new Object3D()

@@ -64,7 +64,7 @@ async function settled(page, most = 240000) {
     await page.evaluate(async most => {
         const {game, viewer} = window.__items, b = game.town, until = performance.now() + most, wait = ms => new Promise(r => setTimeout(r, ms))
         let good = 0
-        while (good < 8 && performance.now() < until) { viewer.setDirty(); const all = [...game.play.state.houses, ...game.play.state.theirs].filter(h => h.looks), made = all.every(h => b.has(h)); good = made && !b._busy && !b._dues.size && !b._afar.waits && !b._making && !(b._later?.size) ? good + 1 : 0; await wait(150) }
+        while (good < 8 && performance.now() < until) { viewer.setDirty(); const all = [...game.play.state.houses, ...game.play.state.theirs].filter(h => h.looks), made = all.every(h => b.has(h)); good = made && !b._busy && (b._dues ? !b._dues.size && !b._afar.waits && !b._making : !window.__items.field.many.waits && ![...window.__items.game._first_._all.values()].some(r => r.sign && !r.hidden.length)) ? good + 1 : 0; await wait(150) }
     }, most)
     await page.waitForTimeout(600)
 }

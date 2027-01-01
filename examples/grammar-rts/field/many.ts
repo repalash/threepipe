@@ -1,5 +1,6 @@
-import {BufferAttribute, type BufferGeometry, type Camera, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, type Material, type Matrix4, Mesh, MeshDepthMaterial, NearestFilter, Object3D, type PhysicalMaterial, RGBADepthPacking, RGBAFormat, RGBAIntegerFormat, UnsignedIntType, type WebGLRenderer} from 'threepipe'
-import {laidBy, shaped, type Stuff, STUFF_VERTEX, stuffMaterial, stuffOf, UNIFORMS, type Way} from '../looklab/stuff.js'
+import {BufferAttribute, type BufferGeometry, type Camera, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, type Material, Matrix3, type Matrix4, Mesh, MeshDepthMaterial, NearestFilter, Object3D, type PhysicalMaterial, RGBADepthPacking, RGBAFormat, RGBAIntegerFormat, UnsignedIntType, Vector3, type WebGLRenderer} from 'threepipe'
+import {laidBy, shaped, STUFF_VERTEX, stuffMaterial, stuffOf, UNIFORMS, type Way} from '../looklab/stuff.js'
+import {KIND, surfaces} from '../looklab/style.js'
 import {sight} from './squares.js'
 
 // Things of which there are many: trees, bushes, weeds, stones, what stands in gardens. Each kind is a few shapes, from near to far.
@@ -7,27 +8,36 @@ import {sight} from './squares.js'
 // shape's next thirty-two triangles, at that place. So however many kinds there are and wherever they stand, all that is in the
 // picture is one drawing for each of the three ways a thing is seen (looklab/stuff.ts), and one each for their shadows. A thing that
 // is moved, put down or taken away changes its place in that picture and no other; how near each is, is looked at one by one.
+// What there is only one of, a house, is a kind too: a large one, whose shapes are laid down only when somebody sees them from
+// there, a few thousandths of a second a picture, and are gone again when nobody did for a while and the room is needed.
 
 /** corners in a piece of a shape: the last one of a shape is filled up with corners that show nothing */
 export const PIECE = 96
-/** dots a side of the shapes' picture, and places in a row of the places' */
-const WIDE = 2048, ROW = 256
+/** the shapes' pictures: dots a side and high, and how many there can be; places in a row of the places' */
+const WIDE = 2048, HIGH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1024 : 2048, PAGES = 3, ROW = 256
+/** pieces that lie in one of them */
+const HOLDS = Math.floor(WIDE * HIGH / PIECE)
 const WAYS: Way[] = ['front', 'double', 'cut']
 
-interface Part {geometry: BufferGeometry, material: Material}
+export interface Part {geometry: BufferGeometry, material: Material, /** where it lies in the thing (none: as it is) */ matrix?: Matrix4}
 /** some pieces of the shapes' picture, drawn in one way */
 interface Run {way: number, first: number, pieces: number}
 /** a kind: its shapes from near to far */
-export interface Kind {/** every corner lies so near to its middle (metres, before its size) */ reach: number, levels: Run[][], triangles: number[]}
-
-const bits = new Float32Array(1), word = new Uint32Array(bits.buffer)
-/** a number as sixteen bits with a sign, a place after the point and five for its size (IEEE half) */
-function half(v: number): number {
-    bits[0] = v
-    const x = word[0], sign = x >>> 16 & 0x8000, e = (x >>> 23 & 255) - 112
-    if (e <= 0) { if (e < -10) return sign; const m = (x & 0x7fffff | 0x800000) >> 1 - e; return sign | m + 0x1000 >> 13 }
-    return e > 30 ? sign | 0x7bff : Math.min(sign | 0x7bff, (sign | e << 10 | (x & 0x7fffff) >> 13) + (x >>> 12 & 1))
+export interface Kind {
+    /** every corner lies so near to its middle (metres, before its size) */
+    reach: number
+    /** null: of a large one, not laid down now */
+    levels: (Run[] | null)[]
+    triangles: number[]
+    /** of a large one: what it is made of from there, bit by bit */
+    make?: (level: number) => Generator<void, Part[]>
+    /** when each level was seen last (the count of pictures) */
+    seen?: number[]
 }
+
+/** how far a place on a texture can be from its corner, in textures */
+const FAR_ON = 16
+const along = (v: number) => Math.min(65535, Math.max(0, Math.round((v / FAR_ON + 1) * 32767.5)))
 const byte = (v: number) => Math.min(255, Math.max(0, Math.round(v)))
 /** colours go up to this, darker ones in finer steps */
 const LIGHTEST = 2
@@ -39,16 +49,17 @@ export function corner(out: Uint32Array, at: number, x: number, y: number, z: nu
     const s = (p: number) => byte(Math.sqrt(Math.max(0, p) / LIGHTEST) * 255)
     out[at] = (q(x) | q(y) << 16) >>> 0
     out[at + 1] = (q(z) >> 1 | row >> 8 << 15 | byte((a + 1) * 127.5) << 16 | byte((c + 1) * 127.5) << 24) >>> 0
-    out[at + 2] = (half(u) | half(v) << 16) >>> 0
+    out[at + 2] = (along(u) | along(v) << 16) >>> 0
     out[at + 3] = (s(r) | s(g) << 8 | s(b) << 16 | (row & 255) << 24) >>> 0
 }
 const READ = /* glsl */`
-uniform highp usampler2D manyShapes; uniform highp sampler2D manyPlaces;
+uniform highp usampler2D manyShapes[${PAGES}]; uniform highp sampler2D manyPlaces;
 attribute uvec2 many;
 vec3 manyAt, manyNormal;
 void manyRead() {
-    int v = int(many.y) + gl_VertexID, s = int(many.x);
-    uvec4 q = texelFetch(manyShapes, ivec2(v & ${WIDE - 1}, v >> 11), 0);
+    int page = int(many.y >> 24), v = int(many.y & 16777215u) + gl_VertexID, s = int(many.x);
+    ivec2 d = ivec2(v & ${WIDE - 1}, v >> 11);
+    uvec4 q = ${Array.from({length: PAGES}, (_, k) => k < PAGES - 1 ? `page == ${k} ? texelFetch(manyShapes[${k}], d, 0) : ` : `texelFetch(manyShapes[${k}], d, 0)`).join('')};
     ivec2 p = ivec2((s & ${ROW - 1}) * 4, s >> 8);
     vec4 a = texelFetch(manyPlaces, p, 0), b = texelFetch(manyPlaces, p + ivec2(1, 0), 0), c = texelFetch(manyPlaces, p + ivec2(2, 0), 0), t = texelFetch(manyPlaces, p + ivec2(3, 0), 0);
     vec3 at = vec3(uvec3(q.x & 65535u, q.x >> 16, (q.y & 32767u) * 2u)) / 32767.5 - 1.0;
@@ -65,7 +76,7 @@ const NORMAL = /* glsl */`
     stuffColour = k * k * ${LIGHTEST.toFixed(1)} * t.rgb;
 `
 const REST = /* glsl */`
-    stuffUv = unpackHalf2x16(q.z);
+    stuffUv = (vec2(q.z & 65535u, q.z >> 16) / 32767.5 - 1.0) * ${FAR_ON.toFixed(1)};
     stuffRow = int(q.w >> 24 | (q.y >> 15 & 1u) << 8);
 }
 `
@@ -159,13 +170,14 @@ export class Layer {
 /** all of them, whoever they are of */
 export class Many {
     readonly root = new Object3D()
-    private _shapes = new Numbers(n => new Uint32Array(n), WIDE, 256)
+    private _pages: Numbers<Uint32Array>[] = []
+    /** what is free of each: [first piece, how many] */
+    private _room: [number, number][][] = []
     private _places = new Numbers(n => new Float32Array(n), ROW * 4, 16)
-    private _u = {manyShapes: {value: this._shapes.texture}, manyPlaces: {value: this._places.texture}, manyTime: {value: 0}}
+    private _u = {manyShapes: {value: Array.from({length: PAGES}, () => EMPTY)}, manyPlaces: {value: this._places.texture}, manyTime: {value: 0}}
     private _used = 0
     private _slots = 0
     private _spare: number[] = []
-    private _runs = new WeakMap<BufferGeometry, Map<string, Run>>()
     private _lists: {seen: Mesh, shade: Mesh, n: number, m: number, a: Uint32Array, b: Uint32Array}[] = []
     readonly layers: Layer[] = []
     /** triangles drawn of each layer */
@@ -219,46 +231,153 @@ export class Many {
     }
 
     // ── shapes
+    /** room for so many pieces in a row: where they begin (its page over 24 bits); null: there is none left */
+    private _take(pieces: number): number | null {
+        for (let p = 0; ; p++) {
+            if (p === this._pages.length) {
+                if (p === PAGES || pieces > HOLDS) return null
+                this._pages.push(new Numbers(n => new Uint32Array(n), WIDE, HIGH))
+                this._room.push([[0, HOLDS]])
+                this._u.manyShapes.value[p] = this._pages[p].texture
+            }
+            const l = this._room[p], k = l.findIndex(r => r[1] >= pieces)
+            if (k < 0) continue
+            const r = l[k], first = r[0]
+            r[0] += pieces
+            r[1] -= pieces
+            if (!r[1]) l.splice(k, 1)
+            this._used += pieces
+            return p * 2 ** 24 + first * PIECE
+        }
+    }
+    private _give({first, pieces}: Run) {
+        const l = this._room[Math.floor(first / 2 ** 24)], from = first % 2 ** 24 / PIECE
+        let k = l.findIndex(r => r[0] > from)
+        if (k < 0) k = l.length
+        l.splice(k, 0, [from, pieces])
+        this._used -= pieces
+        // (with what is free on either side)
+        if (l[k + 1] && l[k][0] + l[k][1] === l[k + 1][0]) { l[k][1] += l[k + 1][1]; l.splice(k + 1, 1) }
+        if (k && l[k - 1][0] + l[k - 1][1] === l[k][0]) { l[k - 1][1] += l[k][1]; l.splice(k, 1) }
+    }
+    /** whether a thing of this stuff and shape can be drawn so */
+    static can({geometry, material}: Part, as?: {sway?: number}): boolean {
+        const s = stuffOf(material, as)
+        if (!s || s.row > 511 || !shaped(geometry)) return false
+        const {uv} = geometry.attributes
+        // (straw runs on over its roof by where it lies on the picture: that must fit into a number here. All else can be laid down a whole picture farther on)
+        if (!uv || surfaces.get(material)?.kind !== KIND.thatch) return true
+        const [a, b, c, d, e, f] = laidBy(material)
+        for (let k = 0; k < uv.count; k++) { const u = uv.getX(k), v = uv.getY(k); if (Math.abs(a * u + b * v + c) > FAR_ON || Math.abs(d * u + e * v + f) > FAR_ON) return false }
+        return true
+    }
+    /** how far a part reaches from the thing's middle */
+    static reach({geometry: g, matrix}: Part): number {
+        if (!g.boundingBox) g.computeBoundingBox()
+        const {min, max} = matrix ? g.boundingBox!.clone().applyMatrix4(matrix) : g.boundingBox!
+        return Math.max(-min.x, -min.y, -min.z, max.x, max.y, max.z, 1e-3) * 1.0001
+    }
     /** A kind by its shapes from near to far (what is none is not drawn from there); null: some of it cannot be drawn so */
     kind(levels: (Part[] | null)[], as?: {sway?: number}): Kind | null {
-        let reach = 0
-        for (const l of levels) for (const {geometry: g, material} of l ?? []) {
-            const s = stuffOf(material, as)
-            if (!s || s.row > 511 || !shaped(g)) { console.warn('many: cannot be drawn with the others:', material.name); return null }
-            if (!g.boundingBox) g.computeBoundingBox()
-            const {min, max} = g.boundingBox!
-            reach = Math.max(reach, -min.x, -min.y, -min.z, max.x, max.y, max.z)
+        const parts = levels.flatMap(l => l ?? [])
+        for (const p of parts) if (!Many.can(p, as)) { console.warn('many: cannot be drawn with the others:', p.material.name); return null }
+        const kind: Kind = {reach: Math.max(1e-3, ...parts.map(Many.reach)), levels: [], triangles: []}, known = new Map<string, Run[] | null>(), id = new Map<object, number>(), name = (o: object) => { let n = id.get(o); if (n === undefined) id.set(o, n = id.size); return n }
+        for (const [k, l] of levels.entries()) {
+            // (from two distances the same: laid down once)
+            const key = (l ?? []).map(o => name(o.geometry) + '.' + name(o.material) + '.' + (o.matrix ? name(o.matrix) : '')).join()
+            if (!known.has(key)) { const g = this._lay(l ?? [], kind.reach); let r = g.next(); while (!r.done) r = g.next(); known.set(key, r.value) }
+            const runs = known.get(key)
+            if (!runs) return null
+            kind.levels[k] = runs
+            kind.triangles[k] = runs.reduce((n, r) => n + r.pieces * PIECE / 3, 0)
         }
-        reach = (reach || 1) * 1.0001
-        const own = new Map<Part['geometry'], Map<Material, Run>>(), triangles: number[] = []
-        const run = (p: Part, k: number) => {
-            let by = own.get(p.geometry), r = by?.get(p.material)
-            if (!by) own.set(p.geometry, by = new Map())
-            if (!r) by.set(p.material, r = this._run(p, stuffOf(p.material, as)!, reach))
-            triangles[k] = (triangles[k] ?? 0) + r.pieces * PIECE / 3
-            return r.pieces ? [r] : []
-        }
-        return {reach, triangles, levels: levels.map((l, k) => (l ?? []).flatMap(p => run(p, k)))}
+        return kind
     }
-    private _run({geometry: g, material}: Part, {way, row}: Stuff, reach: number): Run {
-        let by = this._runs.get(g)
-        const key = row + ' ' + reach
-        if (!by) this._runs.set(g, by = new Map())
-        const was = by.get(key)
-        if (was) return was
-        const {position: p, normal: n, uv, color: c} = g.attributes, ix = g.index, from = g.drawRange.start, all = Math.min(g.drawRange.count, (ix?.count ?? p.count) - from), pieces = Math.ceil(all / PIECE), first = this._used, [a0, b0, c0, d0, e0, f0] = laidBy(material), tint = (material as PhysicalMaterial).vertexColors && c
-        if (this._shapes.room(first + pieces * PIECE)) this._u.manyShapes.value = this._shapes.texture
-        const {data} = this._shapes
-        for (let k = 0; k < all; k++) {
-            const i = ix ? ix.getX(from + k) : from + k, u = uv ? uv.getX(i) : 0, v = uv ? uv.getY(i) : 0
-            corner(data, (first + k) * 4, p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), a0 * u + b0 * v + c0, d0 * u + e0 * v + f0, tint ? c.getX(i) : 1, tint ? c.getY(i) : 1, tint ? c.getZ(i) : 1, row, reach)
+    /** a large one: each level is made when it is first seen from there. What it is made of can be drawn so (`can`) */
+    large(reach: number, levels: number, make: NonNullable<Kind['make']>): Kind { return {reach, levels: Array.from({length: levels}, () => null), triangles: new Array<number>(levels).fill(0), make, seen: new Array<number>(levels).fill(0)} }
+    /** it is drawn, from wherever one looks: as it should be from there, or as it is from another distance */
+    static has(k: Kind) { return !k.make || k.levels.some(l => l) }
+    /** nobody needs it any more */
+    drop(k: Kind) { if (!k.make) return; for (const [n, l] of k.levels.entries()) if (l) { for (const r of l) this._give(r); k.levels[n] = null } if (this._job?.kind === k) this._job = null; this._wanted.delete(k); this._asked.delete(k); this.stir() }
+
+    /** Parts laid into the pictures, all of one way in a row; bit by bit. Null: there is no room */
+    private* _lay(parts: Part[], reach: number): Generator<void, Run[] | null> {
+        const out: Run[] = [], v = new Vector3(), m3 = new Matrix3()
+        for (let way = 0; way < WAYS.length; way++) {
+            const mine = parts.map(p => ({...p, stuff: stuffOf(p.material)!})).filter(p => p.stuff.way === WAYS[way]), sizes = mine.map(({geometry: g}) => { const from = g.drawRange.start, all = (g.index?.count ?? g.attributes.position.count) - from; return Math.floor(Math.min(g.drawRange.count, all) / 3) * 3 }), corners = sizes.reduce((a, b) => a + b, 0), pieces = Math.ceil(corners / PIECE)
+            if (!pieces) continue
+            const first = this._take(pieces)
+            if (first === null) { for (const r of out) this._give(r); return null }
+            const page = this._pages[Math.floor(first / 2 ** 24)], {data} = page, start = first % 2 ** 24
+            let at = start
+            out.push({way, first, pieces})
+            for (const [n, {geometry: g, material, matrix, stuff}] of mine.entries()) {
+                const {position: p, normal: q, uv, color: c} = g.attributes, ix = g.index, from = g.drawRange.start, [a0, b0, c0, d0, e0, f0] = laidBy(material), tint = (material as PhysicalMaterial).vertexColors && c, turned = !!matrix && matrix.determinant() < 0
+                if (matrix) m3.getNormalMatrix(matrix)
+                let su = 0, sv = 0
+                for (let k = 0; k < sizes[n]; k++) {
+                    if (uv && k % 3 === 0) {
+                        su = sv = 0
+                        let most = 0
+                        for (let d = 0; d < 3; d++) { const i = ix ? ix.getX(from + k + d) : from + k + d, u = uv.getX(i), w = uv.getY(i), x = a0 * u + b0 * w + c0, y = d0 * u + e0 * w + f0; su += x / 3; sv += y / 3; most = Math.max(most, Math.abs(x), Math.abs(y)) }
+                        if (most < FAR_ON) su = sv = 0; else { su = Math.round(su); sv = Math.round(sv) }
+                    }
+                    const o = from + (turned && k % 3 ? k - k % 3 + 3 - k % 3 : k), i = ix ? ix.getX(o) : o, u = uv ? uv.getX(i) : 0, w = uv ? uv.getY(i) : 0
+                    let x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = q.getX(i), ny = q.getY(i), nz = q.getZ(i)
+                    if (matrix) { v.set(x, y, z).applyMatrix4(matrix); x = v.x; y = v.y; z = v.z; v.set(nx, ny, nz).applyMatrix3(m3); nx = v.x; ny = v.y; nz = v.z }
+                    corner(data, at++ * 4, x, y, z, nx, ny, nz, a0 * u + b0 * w + c0 - su, d0 * u + e0 * w + f0 - sv, tint ? c.getX(i) : 1, tint ? c.getY(i) : 1, tint ? c.getZ(i) : 1, stuff.row, reach)
+                    if (k % 1500 === 1499) { page.changed(start, at - start); yield }
+                }
+            }
+            for (; at < start + pieces * PIECE; at++) data.copyWithin(at * 4, (start + corners - 1) * 4, (start + corners) * 4)
+            page.changed(start, pieces * PIECE)
         }
-        for (let k = all; k < pieces * PIECE; k++) data.copyWithin((first + k) * 4, (first + all - 1) * 4, (first + all) * 4)
-        this._used += pieces * PIECE
-        if (pieces) this._shapes.changed(first, pieces * PIECE)
-        const r = {way: WAYS.indexOf(way), first, pieces}
-        by.set(key, r)
-        return r
+        return out
+    }
+    /** large ones that are seen from where they have no shape yet, and how near they are */
+    private _wanted = new Map<Kind, [level: number, away: number]>()
+    private _job: {kind: Kind, level: number, go: Generator<void, Run[] | null>} | null = null
+    private _pictures = 0
+    /** somebody will look at it from there: laid down before it is seen */
+    want(k: Kind, n: number, away: number) { if (k.make && !k.levels[n] && !(this._job?.kind === k && this._job.level === n)) this._asked.set(k, [n, away]) }
+    private _asked = new Map<Kind, [level: number, away: number]>()
+    /** something is still to be laid down */
+    get waits() { return this._wanted.size > 0 || this._asked.size > 0 || !!this._job }
+    /** Goes on laying down what is seen, the nearest first, for so many milliseconds; whether one of them is ready */
+    work(ms: number): boolean {
+        const until = performance.now() + ms
+        let some = false
+        while (performance.now() < until) {
+            if (!this._job) {
+                let best: Kind | null = null, near = Infinity
+                for (const l of [this._asked, this._wanted]) for (const [k, [, away]] of l) if (away < near) { near = away; best = k }
+                if (!best) return some
+                const [level_] = (this._asked.get(best) ?? this._wanted.get(best))!, kind = best, lay = (parts: Part[]) => this._lay(parts, kind.reach)
+                if (!this._asked.delete(kind)) this._wanted.delete(kind)
+                if (kind.levels[level_]) continue
+                this._job = {kind, level: level_, go: (function* () { return yield* lay(yield* kind.make!(level_)) })()}
+            }
+            const {kind, level, go} = this._job, r = go.next()
+            if (!r.done) continue
+            this._job = null
+            if (!r.value) { if (!this._clean(kind)) return some; this._wanted.set(kind, [level, 0]); continue }
+            kind.levels[level] = r.value
+            kind.seen![level] = this._pictures
+            kind.triangles[level] = r.value.reduce((n, q) => n + q.pieces * PIECE / 3, 0)
+            some = true
+            this.stir()
+        }
+        return some
+    }
+    /** Room is made: the shapes of large ones that nobody saw for the longest time go. Whether there were any */
+    private _clean(but: Kind): boolean {
+        const all: [Kind, number, number][] = []
+        for (const l of this.layers) for (const b of l.bunches.values()) for (const k of b.kinds) if (k.make && k !== but) k.levels.forEach((r, n) => { if (r && k.seen![n] < this._pictures - 120) all.push([k, n, k.seen![n]]) })
+        all.sort((a, b) => a[2] - b[2])
+        const gone = all.slice(0, Math.max(1, Math.ceil(all.length / 4)))
+        for (const [k, n] of gone) if (k.levels[n]) { for (const r of k.levels[n]!) this._give(r); k.levels[n] = null }
+        if (gone.length) this.stir()
+        return gone.length > 0
     }
 
     // ── places
@@ -303,11 +422,13 @@ export class Many {
     /** Who is in the picture, and as what; whether anything is other than before. Once for each picture, before it is drawn */
     update(camera: Camera, renderer: WebGLRenderer): boolean {
         const e = camera.matrixWorld.elements, p = camera.projectionMatrix.elements, looked = [e[0], e[1], e[2], e[8], e[9], e[10], e[12], e[13], e[14], p[0], p[5]].map(v => v.toFixed(4)).join() + this.layers.map(l => l.on ? l.sharp : 'x').join()
-        this._shapes.send(renderer)
+        for (const page of this._pages) page.send(renderer)
         this._places.send(renderer)
         if (!this._stirred && looked === this._looked) return false
         this._looked = looked
         this._stirred = false
+        this._pictures++
+        this._wanted.clear()
         const seen = sight(camera), ex = e[12], ey = e[13], ez = e[14], bunches: [Bunch, number][] = []
         this.drawn.clear()
         for (const l of this.layers) if (l.on) for (const b of l.bunches.values()) if (seen(b.x, b.y, b.z, b.r)) bunches.push([b, Math.hypot(ex - b.x, ey - b.y, ez - b.z) - b.r])
@@ -322,17 +443,24 @@ export class Many {
                 if (!size) continue
                 const away = Math.sqrt(dx * dx + dy * dy + dz * dz) / sharp
                 if (away > b.most[k]) continue
-                let n = 0
-                while (n < b.far.length && away >= b.far[n]) n++
-                if (n < levels.length && n < b.far.length) for (const r of levels[n]) { this._put(this._lists[r.way], r, slot, false); triangles += r.pieces * PIECE / 3 }
-                n = 0
-                while (n < b.shadow.length && away >= b.shadow[n]) n++
-                if (n < levels.length && n < b.shadow.length) for (const r of levels[n]) this._put(this._lists[r.way], r, slot, true)
+                const n = level(b.far, away, levels.length), m = b.shadow === b.far ? n : level(b.shadow, away, levels.length), seen_ = n < 0 ? null : this._there(kind, n, away)
+                if (seen_) for (const r of seen_) { this._put(this._lists[r.way], r, slot, false); triangles += r.pieces * PIECE / 3 }
+                const shade = m < 0 ? null : m === n ? seen_ : this._there(kind, m, away)
+                if (shade) for (const r of shade) this._put(this._lists[r.way], r, slot, true)
             }
             this.drawn.set(b.layer, (this.drawn.get(b.layer) ?? 0) + triangles)
         }
         for (const l of this._lists) { this._send(l.seen, l.a, l.n); this._send(l.shade, l.b, l.m); l.shade.userData.count = l.m; (l.shade.geometry as InstancedBufferGeometry).instanceCount = 0 }
         return true
+    }
+    /** its shape from there; until that is laid down the next simpler one that is, or else the next better one */
+    private _there(k: Kind, n: number, away: number): Run[] | null {
+        if (!k.make) return k.levels[n]
+        k.seen![n] = this._pictures
+        if (k.levels[n]) return k.levels[n]
+        if (this._job?.kind !== k || this._job.level !== n) { const w = this._wanted.get(k); if (!w || away < w[1]) this._wanted.set(k, [n, away]) }
+        for (let d = 1; d < k.levels.length; d++) { const l = k.levels[n + d] ?? k.levels[n - d]; if (l) return l }
+        return null
     }
     private _put(l: Many['_lists'][number], r: Run, slot: number, shade: boolean) {
         let list = shade ? l.b : l.a, n = shade ? l.m : l.n
@@ -352,7 +480,12 @@ export class Many {
         g.instanceCount = n
     }
     /** how much it holds */
-    get holds() { return {corners: this._used, places: this._slots - this._spare.length, pieces: this._lists.map(l => [l.n, l.m])} }
+    get holds() { return {corners: this._used * PIECE, pages: this._pages.length, waits: this._wanted.size, places: this._slots - this._spare.length, pieces: this._lists.map(l => [l.n, l.m])} }
 }
+/** which of its levels a thing is drawn with, so far off (-1: none) */
+const level = (far: ArrayLike<number>, away: number, levels: number) => { for (let n = 0; n < far.length && n < levels; n++) if (away < far[n]) return n; return -1 }
+const EMPTY = new DataTexture(new Uint32Array(4) as never, 1, 1, RGBAIntegerFormat, UnsignedIntType)
+EMPTY.internalFormat = 'RGBA32UI'
+EMPTY.userData.disposeOnIdle = false
+EMPTY.needsUpdate = true
 const NOTHING = new BufferAttribute(new Uint8Array(PIECE * 4), 4)
-export const placed = (m: Matrix4) => m.elements.slice()

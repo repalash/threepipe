@@ -118,7 +118,12 @@ function stock(t: Table) {
     let s = stocks.get(key)
     if (!s) {
         const ready = new Map<string, Object3D>()
-        stocks.set(key, s = Promise.all(of.map(async i => { ready.set(i, (await preview(t.get(i), t)).object ?? new Object3D()) })).then(() => ({ready, stacks: [1, 2, 3].map(haystack), kitchen: [0, 1, 2].map(kitchenBed)})))
+        stocks.set(key, s = Promise.all(of.map(async i => { ready.set(i, (await preview(t.get(i), t)).object ?? new Object3D()) })).then(() => {
+            const all = {ready, stacks: [1, 2, 3].map(haystack), kitchen: [0, 1, 2].map(kitchenBed)}
+            // (drawn as what there is many of: stands.ts)
+            for (const o of [...ready.values(), ...all.stacks, ...all.kitchen]) o.traverse(c => { if ((c as Mesh).isMesh) (c as Mesh).geometry.userData.many = true })
+            return all
+        }))
         s.catch(() => { stocks.delete(key) })
         if (stocks.size > 4) stocks.delete(stocks.keys().next().value!)
     }
