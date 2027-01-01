@@ -880,6 +880,23 @@ test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     expect(result.camerasAfterRemove).toEqual([result.mainCamera])
 })
 
+test('reference-fit', async({page}) => {
+    await expect(page.locator('#parts')).toBeDisabled()
+    await btnClick(page, 'Run both steps')
+    await expect(page.locator('#status')).toContainText('Best of', {timeout: 45000})
+    const [download] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+    const {stages, search} = JSON.parse(await readFile(await download.path(), 'utf8'))
+    expect(stages.camera.rms).toBeLessThan(0.01)
+    expect(stages.camera.changedPixels).toBeLessThan(stages.start.changedPixels)
+    expect(stages.model.changedPixels).toBeLessThan(stages.camera.changedPixels / 10)
+    expect(stages.model.pose).toEqual(stages.camera.pose)
+    expect(search.best.lensX).toBeCloseTo(0.395, 2)
+    expect(search.best.shutterY).toBeCloseTo(1.073, 2)
+    await btnClick(page, 'Reset')
+    await expect(page.locator('#status')).toContainText('Ready')
+    await expect(page.locator('#parts')).toBeDisabled()
+})
+
 test('visual-validation', async({page}) => {
     const status = page.locator('#status')
     const report = async() => {
