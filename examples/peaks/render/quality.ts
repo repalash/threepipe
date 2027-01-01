@@ -16,6 +16,10 @@ export interface TierSettings {
     /** Scatter density multiplier (grass, shrubs, trees). */
     scatter: number
     bloom: boolean
+    /** Samples of the lens blur (0: off). */
+    lens: number
+    /** The sky's light where there is no SSGI to darken what is enclosed. */
+    fill: number
     /** Screen-space reflections (puddles, paint). */
     ssr: boolean
     /** Dynamic resolution floor (fraction of the tier's pixel budget scale); 1 = no dynamic resolution. */
@@ -25,14 +29,14 @@ export interface TierSettings {
 }
 
 export const TIERS: Record<Tier, TierSettings> = {
-    low: {pixels: 0.9e6, maxDpr: 2, giRays: 0, giSteps: 0, ssao: true, shadowMap: 1024, scatter: 0.35, bloom: false, ssr: false, minScale: 0.7, giScale: 0.5},
-    mid: {pixels: 1.8e6, maxDpr: 2, giRays: 1, giSteps: 8, ssao: false, shadowMap: 2048, scatter: 0.65, bloom: true, ssr: false, minScale: 0.75, giScale: 0.5},
+    low: {pixels: 0.9e6, maxDpr: 2, giRays: 0, giSteps: 0, ssao: true, shadowMap: 1024, scatter: 0.75, bloom: false, lens: 40, fill: 0.5, ssr: false, minScale: 0.7, giScale: 0.5},
+    mid: {pixels: 1.8e6, maxDpr: 2, giRays: 1, giSteps: 8, ssao: false, shadowMap: 2048, scatter: 0.9, bloom: true, lens: 56, fill: 1, ssr: false, minScale: 0.75, giScale: 0.5},
     // a desktop: ~4 MP (a 1440p window at DPR 2 renders near native), half-resolution GI with the bilateral upsample
     // (full resolution costs ~50 % more frame time at 4 MP on an M4 Pro), the floor close to 1
-    high: {pixels: 4e6, maxDpr: 2, giRays: 2, giSteps: 10, ssao: false, shadowMap: 2048, scatter: 1, bloom: true, ssr: true, minScale: 0.8, giScale: 0.5},
+    high: {pixels: 4e6, maxDpr: 2, giRays: 2, giSteps: 10, ssao: false, shadowMap: 2048, scatter: 1, bloom: true, lens: 80, fill: 1, ssr: true, minScale: 0.8, giScale: 0.5},
     // up to 4K UHD (8.3 MP; a 1080p window at DPR 2 renders native), full-resolution GI, no dynamic resolution
     // (captures, fast GPUs)
-    ultra: {pixels: 8.3e6, maxDpr: 2, giRays: 2, giSteps: 12, ssao: false, shadowMap: 4096, scatter: 1, bloom: true, ssr: true, minScale: 1, giScale: 1},
+    ultra: {pixels: 8.3e6, maxDpr: 2, giRays: 2, giSteps: 12, ssao: false, shadowMap: 4096, scatter: 1, bloom: true, lens: 80, fill: 1, ssr: true, minScale: 1, giScale: 1},
 }
 
 /** The tier for this device: ?q=low|mid|high, else phones and tablets low, integrated GPUs mid, the rest high. */

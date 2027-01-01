@@ -122,7 +122,7 @@ async function init() {
         msaa: false,
         rgbm: true,
         maxHDRIntensity: 8,
-        zPrepass: false,
+        zPrepass: getUrlQueryParam('zp') !== '0',
         plugins: [GBufferPlugin, SSAAPlugin, new SSAOPlugin(undefined, 1, false), BloomPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin,
             new SSGIPlugin(HalfFloatType, gi, giMode !== 'off'), new VignettePlugin(false), ColorGradePlugin, new DepthOfFieldPlugin(false)],
     })
@@ -227,7 +227,7 @@ async function init() {
         if (biomeId === id) return
         biomeId = id
         const b = BIOMES[id]
-        await applyLook(viewer, sun, b.look, quality.s.shadowMap)
+        await applyLook(viewer, sun, {...b.look, fill: b.look.fill * quality.s.fill}, quality.s.shadowMap)
         quality.reflective = !!b.ground.puddles
         quality.apply()
         Object.assign(sunBase, b.look.sun)
@@ -488,9 +488,9 @@ async function init() {
         world.shafts?.update(cam.x, fp.y, sim.time)
         const focus = BIOMES[biomeId]?.real.focus
         if (dof) {
-            dof.enabled = !!focus && quality.s.bloom
+            dof.enabled = !!focus && quality.s.lens > 0
             if (focus && dof.pass) {
-                macroLens(dof, {sharp: focus.sharp})
+                macroLens(dof, {sharp: focus.sharp, taps: quality.s.lens, radius: 20 * Math.min(1, viewer.canvas.height / 852)})
                 dof.setFocalPoint(focalPoint.set(fp.x, fp.y, 0), false)
                 Object.assign(dof.pass, {depthRange: focus.range, nearBlurScale: focus.near, farBlurScale: view?.far ?? focus.far})
             }

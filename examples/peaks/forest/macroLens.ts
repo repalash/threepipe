@@ -1,7 +1,5 @@
 import type {DepthOfFieldPlugin} from '@threepipe/webgi-plugins'
 
-const TAPS = 80
-
 /**
  * A macro lens on DepthOfFieldPlugin (to go into the plugin when it is final). Two changes:
  * - a band around the focus is fully sharp (`sharp` metres each way), then the blur grows over the plugin's depthRange;
@@ -11,8 +9,8 @@ const TAPS = 80
  *   no noise (the plugin turns 16 samples at random per pixel). Written after the method of Dennis Gustafsson,
  *   "Bokeh depth of field in a single pass" (2018).
  */
-export function macroLens(dof: DepthOfFieldPlugin, o: {sharp: number, radius?: number}) {
-    const pass = dof.pass as any
+export function macroLens(dof: DepthOfFieldPlugin, o: {sharp: number, radius?: number, taps?: number}) {
+    const pass = dof.pass as any, TAPS = o.taps ?? 80
     if (!pass || pass.userData?.macro) return
     pass.userData = {...pass.userData, macro: true}
     const coc = /\(\s*depth\s*-\s*focalDepthRange\.x\s*\)\s*\/\s*focalDepthRange\.y/
