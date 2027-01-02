@@ -122,4 +122,9 @@ ${shaderReplaceString(split[1], 'vWorldDirection', 'worldDirection', {replaceAll
         viewer.scene.addEventListener('environmentChanged', this.setDirty)
     }
 
+    onRemove(viewer: ThreeViewer): void {
+        viewer.scene.removeEventListener('environmentChanged', this.setDirty)
+        super.onRemove(viewer)
+    }
+
 }

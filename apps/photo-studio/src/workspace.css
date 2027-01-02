@@ -1970,3 +1970,32 @@ body.desk.scrubbing * {
     scrollbar-width: thin;
     scrollbar-color: #ffffff22 transparent;
 }
+.desk header .right #motionStudio {
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 13px;
+}
+.desk header .right #motionStudio span {
+    display: inline;
+}
+/* The switch stands in the middle while there is room: with Sign in at the right there is less */
+@media (max-width: 1360px) {
+    .desk #modes {
+        left: 46%;
+    }
+}
+@media (max-width: 1180px) {
+    .desk header .right #motionStudio span,
+    .desk #modes button span {
+        display: none !important;
+    }
+    .desk #modes button {
+        width: 50px;
+    }
+    .desk #modes {
+        left: 49%;
+    }
+}
+.desk #properties .row:has(> #housing) {
+    margin-top: 10px;
+}

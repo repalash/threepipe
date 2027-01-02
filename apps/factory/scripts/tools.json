@@ -1,0 +1,659 @@
+{
+ "tools": [
+  {
+   "id": "catalog",
+   "group": "Finding and making models",
+   "name": "The catalog",
+   "says": "Finding a model, a material, a sky or an animation that exists already, with its size and licence.",
+   "not": "Judging whether it looks right in your scene. Put it there and look.",
+   "url": "https://threepipe.org/guide/asset-catalog.html",
+   "for": [
+    "thing",
+    "part",
+    "surface",
+    "scene",
+    "stage",
+    "look"
+   ]
+  },
+  {
+   "id": "shared-list",
+   "group": "Finding and making models",
+   "name": "The shared list",
+   "says": "Seeing who already makes this kind of thing, in which project, and which version is the best so far.",
+   "not": "Finding files of other people: that is the catalog.",
+   "url": "https://files.threepipe.org/p/asset-inventory/board.html",
+   "for": [
+    "thing",
+    "part",
+    "surface"
+   ]
+  },
+  {
+   "id": "shape-grammars",
+   "group": "Finding and making models",
+   "name": "Shape grammars",
+   "says": "Things that repeat or come in many sizes: houses, fences, stairs, furniture. One recipe with settings and a seed.",
+   "not": "One of a kind, and grown or soft shapes: roots, animals, cloth.",
+   "url": "https://threepipe.org/guide/grammars.html",
+   "for": [
+    "thing",
+    "part",
+    "stage"
+   ]
+  },
+  {
+   "id": "path-tool",
+   "group": "Finding and making models",
+   "name": "Path tool",
+   "says": "Drawing a path in 3D and making something along it: a road, a fence, a pipe, a cable.",
+   "not": "Closed, solid shapes.",
+   "url": "https://threepipe.org/examples/#path-tool-plugin/",
+   "for": [
+    "thing",
+    "part"
+   ]
+  },
+  {
+   "id": "modelling-editor",
+   "group": "Finding and making models",
+   "name": "Modelling editor",
+   "says": "Changing a mesh by hand or by command as in Blender: edit mode, loop cuts, knife, bevels, modifiers, geometry nodes. An agent can use it through its own server.",
+   "not": "Soft sculpting of faces and animals.",
+   "url": "https://github.com/repalash/threepipe/pull/52",
+   "code": "https://github.com/repalash/threepipe/tree/modelling-editor/plugins",
+   "status": "Pull request 52, not merged yet",
+   "for": [
+    "thing",
+    "part"
+   ]
+  },
+  {
+   "id": "realistic-people",
+   "group": "Finding and making models",
+   "name": "Realistic people",
+   "says": "Faces from settings, at random or from a scan, with skin, eyes, hair and expressions.",
+   "not": "Small figures seen from above: they cost far too much.",
+   "url": "https://github.com/repalash/threepipe/pull/468",
+   "code": "https://github.com/repalash/threepipe/tree/claude/dazzling-faraday-13g1bb/plugins",
+   "status": "Pull request 468, not merged yet",
+   "for": [
+    "thing"
+   ]
+  },
+  {
+   "id": "reference-fit",
+   "group": "Comparing with a picture",
+   "name": "Reference fit",
+   "says": "Finding the camera of a picture from a few points you mark on it and on the model, so that the model lies exactly over the picture.",
+   "not": "Drawings whose perspective is not real, and saying whether something looks good.",
+   "url": "https://files.threepipe.org/b/threepipe/0f8fdf47f1412ea7a8d1fbc1aded7f63cd5cdac8/examples/reference-fit/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/feat/reference-fit/examples/reference-fit",
+   "status": "Pull request 516, not merged yet",
+   "for": [
+    "thing",
+    "part",
+    "stage",
+    "scene"
+   ]
+  },
+  {
+   "id": "generator-fit",
+   "group": "Comparing with a picture",
+   "name": "Generator fit",
+   "says": "Turning the settings of a generator by itself until its outline matches one or more pictures with known cameras.",
+   "not": "A shape the generator cannot make. It says so, and then the generator needs the work.",
+   "url": "https://files.threepipe.org/b/threepipe/aa3b17133d903b61b547b6a9cdbf7e383617454f/examples/generator-fit/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/feat/generator-fit/examples/generator-fit",
+   "status": "Pull request 519, not merged yet",
+   "for": [
+    "thing",
+    "part",
+    "stage"
+   ]
+  },
+  {
+   "id": "visual-validation",
+   "group": "Comparing with a picture",
+   "name": "Visual validation",
+   "says": "Showing where two renders from the same cameras differ, in outline, colour, depth and material: an old version and a new one, or a simpler one for far away.",
+   "not": "Comparing with a drawn goal, which never fits pixel by pixel. No difference does not mean that it is good.",
+   "url": "https://files.threepipe.org/b/threepipe/c585704deb53f234b0f582874db1e82acce64b72/examples/visual-validation/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/feat/visual-validation/examples/visual-validation",
+   "status": "Pull request 506, not merged yet",
+   "for": [
+    "thing",
+    "part",
+    "stage",
+    "surface",
+    "scene"
+   ]
+  },
+  {
+   "id": "photo-cutout",
+   "group": "Comparing with a picture",
+   "name": "Photo cut-out",
+   "says": "Cutting one object out of a photo with a plain background, and finding its edges, in the browser.",
+   "not": "Busy backgrounds and hard shadows. Its fitting works only for the toy camera of the example.",
+   "url": "https://files.threepipe.org/b/threepipe/7cfc11e942409dcc0eb297b1a4af8557aa46d7ab/examples/photo-fit/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/feat/photo-fit/examples/photo-fit",
+   "status": "Pull request 517, not merged yet",
+   "for": [
+    "thing",
+    "part"
+   ]
+  },
+  {
+   "id": "terrain-hand",
+   "group": "Land and ground",
+   "name": "Shaping land by hand",
+   "says": "Pulling land up, digging, pushing, smoothing, levelling, cliffs and bumps, while one holds the button. With undo, on a mouse and on a finger.",
+   "not": "Caves and overhangs: the land is one height at each place.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/field/sculpt.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "stage",
+    "action",
+    "scene"
+   ]
+  },
+  {
+   "id": "ground-brushes",
+   "group": "Land and ground",
+   "name": "Painting the ground",
+   "says": "Brushes for grass, sand, paths, roads, wheat, ponds and terraces, and a stream that digs its own bed downhill wherever one draws it.",
+   "not": "Ground that is not a height field.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=ground",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/ground",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "stage",
+    "action",
+    "surface"
+   ]
+  },
+  {
+   "id": "lands-from-a-seed",
+   "group": "Land and ground",
+   "name": "Lands from a seed",
+   "says": "A whole land that looks as if it came about: worn by rivers, with woods, desert, coast, canyon, delta or islands. The same seed gives the same land.",
+   "not": "One exact place from a picture. Shape that by hand.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/play",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "stage",
+    "scene"
+   ]
+  },
+  {
+   "id": "ground-that-remembers",
+   "group": "Land and ground",
+   "name": "Ground that remembers",
+   "says": "Grass that wears down where people walk, footprints and wheel ruts, and that it grows back.",
+   "not": "Hard ground, and games nobody walks in.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/field/wear.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "surface",
+    "stage",
+    "effect"
+   ]
+  },
+  {
+   "id": "map-controls",
+   "group": "Touching and moving things",
+   "name": "Map controls",
+   "says": "Moving over a map: the ground stays under the finger. Drag, pinch, twist, trackpad and mouse wheel, each as people expect it.",
+   "not": "First person and third person.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/board/map-controls.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "action",
+    "screen"
+   ]
+  },
+  {
+   "id": "choose-and-order",
+   "group": "Touching and moving things",
+   "name": "Choosing and ordering",
+   "says": "Choosing one or many with a click, a box or a long press, and sending them somewhere, by mouse, keys and touch.",
+   "not": "Games with one hero.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/items/hands.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "action",
+    "rule"
+   ]
+  },
+  {
+   "id": "grips",
+   "group": "Touching and moving things",
+   "name": "Grips on a thing",
+   "says": "Changing a thing by pulling round grips that sit on it: wider, higher, one more floor. Each grip is one number.",
+   "not": "Settings that have no place on the thing, like a colour.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/items/handles.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "action"
+   ]
+  },
+  {
+   "id": "in-the-hand",
+   "group": "Touching and moving things",
+   "name": "Something in the hand",
+   "says": "Picking something up and putting it down so that it has weight: it hangs, swings, falls, gives a little, and stands.",
+   "not": "Real physics with many things that hit each other: that is the physics plugin.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/motion/hand.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "action",
+    "effect"
+   ]
+  },
+  {
+   "id": "physics",
+   "group": "Touching and moving things",
+   "name": "Physics",
+   "says": "Things that fall, roll and hit each other, people who walk and jump, and rag dolls.",
+   "not": "A game on a grid, where rules are simpler and the same each time.",
+   "url": "https://threepipe.org/guide/physics.html",
+   "for": [
+    "rule",
+    "action",
+    "system"
+   ]
+  },
+  {
+   "id": "car-on-hills",
+   "group": "Touching and moving things",
+   "name": "A car on hills",
+   "says": "A toy car with springs, grip and weight on a bumpy road seen from the side, and a bridge of planks that moves under it. All of its feel is in one file of numbers.",
+   "not": "Driving freely in all directions.",
+   "url": "https://files.threepipe.org/b/threepipe/pr-518/examples/peaks/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/claude/sweet-cannon-uongtt/examples/peaks/physics",
+   "status": "Inside Peaks, pull request 518, not a plugin yet",
+   "for": [
+    "rule",
+    "action"
+   ]
+  },
+  {
+   "id": "soft-car-damage",
+   "group": "Touching and moving things",
+   "name": "Cars that dent",
+   "says": "A car body that dents, crushes and tears where it is hit.",
+   "not": "Anything that only has to break into pieces.",
+   "url": "https://github.com/repalash/threepipe/pull/271",
+   "code": "https://github.com/repalash/threepipe/tree/feat/soft-damage-fit/plugins/vehicle-damage",
+   "status": "Pull request 271, not merged yet",
+   "for": [
+    "effect"
+   ]
+  },
+  {
+   "id": "built-in-movement",
+   "group": "Animation",
+   "name": "Movement that is built in",
+   "says": "Playing clips of a model, moving things and cameras between places, paths, and a timeline to look through it.",
+   "not": "Movement that reacts to the ground or to others.",
+   "url": "https://threepipe.org/guide/core-plugins.html",
+   "for": [
+    "effect",
+    "action"
+   ]
+  },
+  {
+   "id": "piece-by-piece",
+   "group": "Animation",
+   "name": "Built piece by piece",
+   "says": "Any building comes up stone by stone and post by post, and goes the same way. Also stones laid just behind the hand.",
+   "not": "Things made of one piece.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/motion/pieces.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "effect"
+   ]
+  },
+  {
+   "id": "day-and-year",
+   "group": "Animation",
+   "name": "Day and year",
+   "says": "The hour and the season as two numbers that every material reads: light, snow, blossoms, leaves that fall.",
+   "not": "One fixed mood from a goal picture.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/motion/year.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "look",
+    "effect",
+    "scene"
+   ]
+  },
+  {
+   "id": "movement-by-ai",
+   "group": "Animation",
+   "name": "Movement made by AI",
+   "says": "A robot or a person who walks and runs wherever one sends them, each frame made in the browser, without clips.",
+   "not": "Phones with little memory: the model is about 190 MB.",
+   "url": "https://repalash.com/three-motionbricks/",
+   "code": "https://github.com/repalash/threepipe/tree/claude/loving-cannon-lynkn4/plugins/three-motionbricks",
+   "status": "A package of its own, in a branch",
+   "for": [
+    "action"
+   ]
+  },
+  {
+   "id": "clouds-and-smoke",
+   "group": "Animation",
+   "name": "Clouds and smoke",
+   "says": "Real volumes: clouds one can fly through, haze, light shafts, nebulae, and scans.",
+   "not": "Small puffs of dust: round soft pictures are enough.",
+   "url": "https://github.com/repalash/threepipe/pull/382",
+   "code": "https://github.com/repalash/threepipe/tree/volume-plugin-cinematic/plugins/volume",
+   "status": "Pull requests 238 to 383, not merged yet",
+   "for": [
+    "effect",
+    "look"
+   ]
+  },
+  {
+   "id": "rules-that-repeat",
+   "group": "Rules and other players",
+   "name": "A simulation that repeats",
+   "says": "Rules that run at a fixed step without any picture, and always end the same from the same start. So one can test them, save them, play them back, and later share them between players.",
+   "not": "Small games where a few lines are enough.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/sim/world.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "rule",
+    "system"
+   ]
+  },
+  {
+   "id": "rules-as-tables",
+   "group": "Rules and other players",
+   "name": "Rules as tables",
+   "says": "Goods, work, prices and ages as rows of a table. Most new things are one new row, and nobody touches the code.",
+   "not": "Rules about skill and timing.",
+   "url": "https://files.threepipe.org/s/age-of-internet-growing-3af33d16/",
+   "code": "https://github.com/repalash/threepipe/tree/claude/determined-brahmagupta-mkdrpf/examples/_age-of-internet/data.ts",
+   "status": "Inside Age of Internet, not a plugin yet",
+   "for": [
+    "rule"
+   ]
+  },
+  {
+   "id": "finding-the-way",
+   "group": "Rules and other players",
+   "name": "Finding the way",
+   "says": "The way round houses, trees and water on a grid, for many at once.",
+   "not": "Flying, and ground with several floors.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/sim/path.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "rule",
+    "system"
+   ]
+  },
+  {
+   "id": "computer-player",
+   "group": "Rules and other players",
+   "name": "A computer player",
+   "says": "An opponent in three strengths who only knows what its people see, and gives the same orders as a person.",
+   "not": "Games without orders, like racing.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/sim/ai.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "rule"
+   ]
+  },
+  {
+   "id": "playing-along",
+   "group": "Rules and other players",
+   "name": "An AI that plays along",
+   "says": "Claude or ChatGPT joins through a link and plays at the same screen with a cursor of its own. It can also test the game and say what it did not understand.",
+   "not": "Quick games: it thinks for seconds.",
+   "url": "https://agentsocket.dev",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/together",
+   "status": "Made for Age of Internet, and taken over by Everytown",
+   "for": [
+    "rule",
+    "system",
+    "screen"
+   ]
+  },
+  {
+   "id": "game-panels",
+   "group": "What one reads and hears",
+   "name": "Panels of a strategy game",
+   "says": "The bar on top, a small map, what is chosen and what it can do, menus, settings and kept games, also on a phone.",
+   "not": "Games with almost nothing on the screen.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/items/interface.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "screen"
+   ]
+  },
+  {
+   "id": "first-steps",
+   "group": "What one reads and hears",
+   "name": "First steps",
+   "says": "Teaching a game while one plays: one thing at a time, with a mark where it is, done when it is done.",
+   "not": "Explaining what should rather be simpler.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/items/guide.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "screen",
+    "rule"
+   ]
+  },
+  {
+   "id": "sounds-from-code",
+   "group": "What one reads and hears",
+   "name": "Sounds from code",
+   "says": "Chopping, hammering, swords, steps, coins and calm music, made by the browser while it plays. Nothing to load.",
+   "not": "Voices, and real recordings of a place.",
+   "url": "https://files.threepipe.org/s/age-of-internet-growing-3af33d16/",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/audio.ts",
+   "status": "Three games have their own: Everytown, Age of Internet, Island Hop",
+   "for": [
+    "sound"
+   ]
+  },
+  {
+   "id": "saving-a-game",
+   "group": "What one reads and hears",
+   "name": "Saving a game",
+   "says": "Keeping games on the device, and going on with another device by a name or a code.",
+   "not": "Anything that must be secret or safe from cheating.",
+   "url": "https://files.threepipe.org/p/gablecrown/items/?page=play",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/items/keep.ts",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "system",
+    "screen"
+   ]
+  },
+  {
+   "id": "look-layers",
+   "group": "Look and speed",
+   "name": "A look in nine layers",
+   "says": "Trying a style on four small games while one plays: shapes, surfaces, light, colours, lines and effects, each by itself or as a preset.",
+   "not": "The last tenth of one exact goal picture.",
+   "url": "https://github.com/repalash/threepipe/pull/460",
+   "code": "https://github.com/repalash/threepipe/tree/claude/epic-franklin-it5d5p/examples/look-playground",
+   "status": "In a branch. Pull request 460 has its guide",
+   "for": [
+    "look"
+   ]
+  },
+  {
+   "id": "small-painted-world",
+   "group": "Look and speed",
+   "name": "A small painted world",
+   "says": "The bright look of a miniature: each ingredient with its own strength, beside the picture without it.",
+   "not": "Realistic scenes.",
+   "url": "https://files.threepipe.org/p/gablecrown/v/0.3.75/examples/grammar-rts/looklab/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/looklab",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "look",
+    "surface"
+   ]
+  },
+  {
+   "id": "many-things",
+   "group": "Look and speed",
+   "name": "Very many things",
+   "says": "Drawing thousands of trees or houses at once: together in one go, and as pictures from far away.",
+   "not": "A few large things. Measure first.",
+   "url": "https://github.com/repalash/threepipe/pull/462",
+   "code": "https://github.com/repalash/threepipe/tree/claude/impostors/src/plugins/rendering",
+   "status": "Pull requests 462 and 463, not merged yet",
+   "for": [
+    "system",
+    "stage"
+   ]
+  },
+  {
+   "id": "steady-picture",
+   "group": "Look and speed",
+   "name": "A steady picture",
+   "says": "Keeping the game smooth by drawing fewer dots while it is too slow, on phones too.",
+   "not": "A scene that is too heavy everywhere. Make that lighter.",
+   "url": "https://files.threepipe.org/b/threepipe/pr-518/examples/peaks/index.html",
+   "code": "https://github.com/repalash/threepipe/tree/claude/sweet-cannon-uongtt/examples/peaks/render/quality.ts",
+   "status": "Everytown and Peaks have their own, not a plugin yet",
+   "for": [
+    "system"
+   ]
+  },
+  {
+   "id": "use-the-app",
+   "group": "For agents",
+   "name": "Using the app itself",
+   "says": "Letting an agent see and change a running threepipe app: settings, scene, camera and pictures, in the same undo history as the person.",
+   "not": "Changing its code.",
+   "url": "https://github.com/repalash/threepipe/pull/354",
+   "code": "https://github.com/repalash/threepipe/tree/plugin-agent-socket/plugins/agent-socket",
+   "status": "Pull request 354, not merged yet",
+   "for": [
+    "system",
+    "scene"
+   ]
+  },
+  {
+   "id": "pictures-from-a-terminal",
+   "group": "For agents",
+   "name": "Pictures from a terminal",
+   "says": "Rendering a model from all sides into one picture, from the command line, and converting models.",
+   "not": "Seeing it in the light of its scene.",
+   "url": "https://github.com/repalash/threepipe/pull/394",
+   "code": "https://github.com/repalash/threepipe/tree/feat/cli/plugins/cli",
+   "status": "Pull request 394, not merged yet",
+   "for": [
+    "thing",
+    "part",
+    "stage"
+   ]
+  },
+  {
+   "id": "film-of-the-game",
+   "group": "For agents",
+   "name": "A film of the game",
+   "says": "A smooth film of a game, frame by frame, with its sounds and a hand that plays. Each frame is finished, however slow it draws.",
+   "not": "Showing how fast it really runs.",
+   "url": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/tools",
+   "code": "https://github.com/repalash/threepipe/tree/feat/everytown-scale/examples/grammar-rts/tools/film.mjs",
+   "status": "Inside Everytown, not a plugin yet: take it over from there.",
+   "for": [
+    "scene",
+    "effect"
+   ]
+  }
+ ],
+ "ideas": [
+  {
+   "id": "multiplayer",
+   "name": "Playing with others",
+   "says": "Two or more people in one game. None of the games has it. The simulation that repeats is a good start: then only the orders have to be sent, not the whole world. Needs a small server for each game, and an answer for when somebody drops out.",
+   "uses": [
+    "rules-that-repeat"
+   ]
+  },
+  {
+   "id": "building-together",
+   "name": "Building together",
+   "says": "Several people in one sandbox, each with a hand one can see, as in a shared drawing. Easier than a match, since nobody can cheat. The strokes are kept one by one already.",
+   "uses": [
+    "terrain-hand",
+    "playing-along"
+   ]
+  },
+  {
+   "id": "people-who-talk",
+   "name": "People who talk",
+   "says": "Townspeople one can write or speak to, and who then do it. A first try is in the grammar sandbox: click a person and type.",
+   "uses": [
+    "choose-and-order"
+   ]
+  },
+  {
+   "id": "replays",
+   "name": "Watching a game again",
+   "says": "Keep the seed and the orders, and a whole match can be watched again, shared, or made into a film.",
+   "uses": [
+    "rules-that-repeat",
+    "film-of-the-game"
+   ]
+  },
+  {
+   "id": "sharing-what-one-made",
+   "name": "Sharing what one made",
+   "says": "A land, a house or a car of one player as a link that others open and change. Needs the cloud, which has accounts and files already.",
+   "uses": [
+    "saving-a-game"
+   ]
+  },
+  {
+   "id": "controllers",
+   "name": "Game controllers",
+   "says": "Playing with a controller, with the same actions as mouse and touch. Only Island Hop has it so far.",
+   "uses": [
+    "choose-and-order"
+   ]
+  },
+  {
+   "id": "walking-anywhere",
+   "name": "Walking anywhere",
+   "says": "Finding the way over stairs, bridges and several floors, not only on a grid.",
+   "uses": [
+    "finding-the-way"
+   ]
+  },
+  {
+   "id": "game-kit",
+   "name": "A kit for games",
+   "says": "The parts that two games have by now, as one plugin: map controls, choosing and ordering, sounds, saving, first steps. Then a new game starts with them.",
+   "uses": [
+    "map-controls",
+    "choose-and-order",
+    "sounds-from-code",
+    "saving-a-game"
+   ]
+  }
+ ]
+}

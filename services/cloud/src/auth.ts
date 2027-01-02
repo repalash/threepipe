@@ -110,6 +110,19 @@ export function assertScope(user: CloudUser) {
     if (user.scope) throw new HTTPException(403, {message: 'an app key can only use the drive'})
 }
 
+/**
+ * The factory's page (FACTORY_HOST, src/factory.ts) has an app key too. It is a person who pressed a button there, and may use the
+ * routes of projects and the factory, which call this; the key of any other app is a 403.
+ */
+export function assertProjects(c: Context<CloudEnv>, user: CloudUser) {
+    if (user.scope && !isFactoryPage(c, user)) throw new HTTPException(403, {message: 'an app key cannot use projects'})
+}
+
+const isFactoryPage = (c: Context<CloudEnv>, user: CloudUser) => ownPages(c).some(p => p.hostname === c.env.FACTORY_HOST && p.host === user.app)
+
+/** Whether a person asks (a session, or the factory's page), not an agent with the key of its access link. The key says so, never the request. */
+export const isPerson = (c: Context<CloudEnv>, user: CloudUser) => !user.link || isFactoryPage(c, user)
+
 /** A key that acts as the user while the access link `linkId` exists (src/access.ts, src/connect.ts). */
 export async function mintKey(c: Context<CloudEnv>, user: {id: string, email: string}, linkId: string, seconds: number): Promise<string> {
     const db = c.get('$db')
@@ -118,7 +131,7 @@ export async function mintKey(c: Context<CloudEnv>, user: {id: string, email: st
 }
 
 /** Our routes: they call requireUser and check scopes themselves. Everything else under /api/ is teenybase. */
-const OWN_ROUTES = /^\/api\/v1\/(uploads|access|access-links|connect|sign-out|drive|buckets|projects|me|handle|sign-in-options|catalog|assets|invites|findings|folders)(\/|$)/
+const OWN_ROUTES = /^\/api\/v1\/(uploads|access|access-links|connect|sign-out|drive|buckets|projects|me|handle|sign-in-options|catalog|assets|invites|findings|folders|factory)(\/|$)/
 /**
  * teenybase's password accounts: local development only (DEV_LOGIN). Elsewhere accounts come from GitHub and Google,
  * which sign in to the account with the same email, so a password sign-up with someone's email would be waiting for them.

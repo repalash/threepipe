@@ -1,3 +1,4 @@
+import {makeSources} from './sources.js'
 // Dimensions are expressed relative to the measured long axis of the subject.
 export function panel(name, angle, elevation, dist, w, h, ev, color = '#ffffff') {
     return {name, angle, elevation, dist, w, h, ev, color, on: true}
@@ -486,6 +487,9 @@ rig(
     'aluminium',
     0.18
 )
+/** The first of the ten scenes of motivated lighting (sources.js), in the order of its `ids` */
+export const SOURCES_AT = rigs.length
+makeSources(panel, rig)
 export const recommended = {
     aster: [0, 40, 20, 21, 22, 23, 24, 25],
     car: [26, 27, 28, 29, 16, 19, 13, 12, 9, 6],

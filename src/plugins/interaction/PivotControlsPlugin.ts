@@ -1,6 +1,6 @@
 import {uiConfig, uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
-import {PickingPlugin} from './PickingPlugin'
+import {PickingPlugin, type PickingPluginEventMap} from './PickingPlugin'
 import {JSUndoManager, onChange} from 'ts-browser-helpers'
 import {OrbitControls3} from '../../three'
 import {PivotControls} from '../../three/controls/PivotControls'
@@ -12,7 +12,7 @@ import {
     UnlitLineMaterial,
     UnlitMaterial,
 } from '../../core'
-import {Euler, Object3D, Vector3} from 'three'
+import {Euler, EventListener2, Object3D, Vector3} from 'three'
 import {MultiSelectHelper} from './MultiSelectHelper'
 import type {UndoManagerPlugin} from './UndoManagerPlugin'
 
@@ -92,6 +92,7 @@ export class PivotControlsPlugin extends AViewerPluginSync {
     selectionFilterTest: ((obj: IObject3D) => IObject3D | null) | undefined = undefined
 
     private _multi = new MultiSelectHelper()
+    private _picking?: PickingPlugin
     /** Removes the actions of the gizmo from the viewer */
     private _unregisterActions?: () => void
 
@@ -117,31 +118,8 @@ export class PivotControlsPlugin extends AViewerPluginSync {
 
         viewer.scene.addObject(this.pivotControls as any, {addToRoot: true})
 
-        const picking = viewer.getPlugin(PickingPlugin)!
-        picking.addEventListener('selectedObjectChanged', (event) => {
-            if (!this.pivotControls) return
-            if (this.isDisabled()) {
-                if (this.pivotControls.object) this.pivotControls.detach()
-                this._multi.clear(this._viewer!)
-                return
-            }
-            const objects = (event.objects || []).filter((o: any) => o?.isObject3D) as IObject3D[]
-            if (objects.length > 1) {
-                this.pivotControls.attach(this._multi.setup(objects, this._viewer!))
-            } else if (event.object) {
-                this._multi.clear(this._viewer!)
-                let obj: IObject3D | null = event.intersects?.selectedHandle ?? event.intersects?.selectedObject ?? event.object
-                if (this.selectionFilterTest) obj = this.selectionFilterTest(obj)
-                if (!obj || !obj.isObject3D) {
-                    this.pivotControls.detach()
-                    return
-                }
-                this.pivotControls.attach(obj)
-            } else {
-                this._multi.clear(this._viewer!)
-                this.pivotControls.detach()
-            }
-        })
+        this._picking = viewer.getPlugin(PickingPlugin)!
+        this._picking.addEventListener('selectedObjectChanged', this._selectedObjectChanged)
 
         viewer.forPlugin<UndoManagerPlugin>('UndoManagerPlugin', (um) => {
             this.undoManager = um.undoManager
@@ -202,6 +180,8 @@ export class PivotControlsPlugin extends AViewerPluginSync {
 
     onRemove(viewer: ThreeViewer) {
         viewer.scene.removeEventListener('mainCameraChange', this._mainCameraChange)
+        this._picking?.removeEventListener('selectedObjectChanged', this._selectedObjectChanged)
+        this._picking = undefined
         this._multi.clear(viewer)
         this._unregisterActions?.()
         this._unregisterActions = undefined
@@ -212,6 +192,31 @@ export class PivotControlsPlugin extends AViewerPluginSync {
         }
         this.pivotControls = undefined
         super.onRemove(viewer)
+    }
+
+    private _selectedObjectChanged: EventListener2<'selectedObjectChanged', PickingPluginEventMap, PickingPlugin> = (event) => {
+        if (!this.pivotControls) return
+        if (this.isDisabled()) {
+            if (this.pivotControls.object) this.pivotControls.detach()
+            this._multi.clear(this._viewer!)
+            return
+        }
+        const objects = (event.objects || []).filter((o: any) => o?.isObject3D) as IObject3D[]
+        if (objects.length > 1) {
+            this.pivotControls.attach(this._multi.setup(objects, this._viewer!))
+        } else if (event.object) {
+            this._multi.clear(this._viewer!)
+            let obj: IObject3D | null = event.intersects?.selectedHandle ?? event.intersects?.selectedObject ?? event.object
+            if (this.selectionFilterTest) obj = this.selectionFilterTest(obj)
+            if (!obj || !obj.isObject3D) {
+                this.pivotControls.detach()
+                return
+            }
+            this.pivotControls.attach(obj)
+        } else {
+            this._multi.clear(this._viewer!)
+            this.pivotControls.detach()
+        }
     }
 
     private _mainCameraChange = () => {

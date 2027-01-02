@@ -12,6 +12,9 @@ const patches = [
             `
     uniform mat4 pupil[8];
     uniform vec4 cutoff[8];
+    uniform sampler2D plate;
+    uniform mat4 plateView;
+    uniform bool plateOfSet;
     float pupilTransmission(uint i,vec3 p){
         if(i>=8u)return 1.;
         return beamMask((pupil[i]*vec4(p,1.)).xyz,cutoff[i]);
@@ -20,6 +23,23 @@ const patches = [
     ],
     ['lightRec.direction = rayDirection;', '$& lightRec.emission *= pupilTransmission(l,rayOrigin);'],
     ['result = randomAreaLightSample( light, rayOrigin, ruv.yz );', '$& result.emission *= pupilTransmission(l,rayOrigin);'],
+    // The backdrop, and a set, show as they are in the photo: a picture of them without the subject (trace.js), for what the camera sees
+    // of them, straight or through glass or in a reflection. What is outside the frame is traced, but the floor: it goes on.
+    [
+        'if ( material.matte && state.firstRay ) {',
+        `
+    if ( material.matte ) {
+        vec4 onPlate = plateView * vec4( ray.origin + ray.direction * surfaceHit.dist, 1. );
+        vec2 at = onPlate.xy / max( onPlate.w, 1.e-6 ) * .5 + .5;
+        bool inFrame = onPlate.w > 0. && all( lessThan( abs( at - .5 ), vec2( .5 ) ) );
+        if ( inFrame || state.firstRay || ! plateOfSet ) {
+            if ( onPlate.w <= 0. ) at = vec2( .5, 0. );
+            gl_FragColor.rgb += textureLod( plate, clamp( at, vec2( .002 ), vec2( .998 ) ), 0. ).rgb * state.throughputColor;
+            break;
+        }
+    }
+    if ( false ) {`,
+    ],
     // clearcoatEval() written out: with its inout color, a coated metal came out black on some GPUs.
     [
         'cpdf = clearcoatEval( clearcoatWo, clearcoatWi, clearcoatHalfVector, surf, color );',
@@ -53,6 +73,7 @@ export function patchMaterial(material) {
             throw Error('three-gpu-pathtracer changed: "' + there + '" is not in its shader once')
         material.fragmentShader = material.fragmentShader.replace(there, here)
     }
+    Object.assign(material.uniforms, {plate: {value: null}, plateView: {value: new Matrix4()}, plateOfSet: {value: false}})
     material.uniforms.pupil = {value: Array.from({length: 8}, () => new Matrix4())}
     material.uniforms.cutoff = {value: Array.from({length: 8}, () => new Vector4(0, 1, 0, 0))}
 }
@@ -62,6 +83,14 @@ export class StudioPathTracer extends WebGLPathTracer2 {
     constructor(renderer) {
         super(renderer)
         patchMaterial(this._pathTracer.material)
+    }
+    /** The picture of the backdrop, and the camera it was taken with (in the units of the traced scene). */
+    setPlate(texture, camera, ofSet) {
+        const {plate, plateView, plateOfSet} = this._pathTracer.material.uniforms
+        camera.updateMatrixWorld()
+        plate.value = texture
+        plateView.value.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix)
+        plateOfSet.value = ofSet
     }
     updateLights() {
         const {pupil, cutoff} = this._pathTracer.material.uniforms

@@ -1,0 +1,15 @@
+{
+    "name": "@threepipe/factory",
+    "description": "Threepipe factory: games and apps, made by people and their agents together",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "license": "Apache-2.0",
+    "scripts": {
+        "dev": "vite --host factory.localhost --port 8142",
+        "build": "NODE_ENV=production vite build",
+        "typecheck": "tsc -p tsconfig.json",
+        "test": "node tests/tool.mjs",
+        "test:e2e": "node tests/page.mjs"
+    }
+}

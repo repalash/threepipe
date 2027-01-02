@@ -1,8 +1,10 @@
+import {stageLibrary, locationID} from './locations.js'
+import {resolve, fixture} from './sources.js'
 import {navigation} from './navigation.js'
 import {finish, swatches} from './materials.js'
 import {stageDressing, cameraDolly, portraitLoft, tether, atelier, bench, macroRail} from './rooms.js'
 import {soundstage, polishedFloor, prepRoom} from './workshop.js'
-import {stageHardware} from './stages.js'
+import {compileBoth, stageHardware} from './stages.js'
 import * as T from 'threepipe'
 import {makeGear} from './gear.js'
 import {isProjector, lightingGLSL, opticsFrame} from './profiles.js'
@@ -11,7 +13,8 @@ import {$} from './page.js'
 const v = (...a) => new T.Vector3(...a),
     rad = Math.PI / 180
 export function buildSet(onEdit, select, roomData) {
-    let eye,
+    let furnished,
+        eye,
         detail = false,
         layoutName,
         modeName
@@ -37,6 +40,14 @@ export function buildSet(onEdit, select, roomData) {
     world.environmentIntensity = 0.38
     env.dispose()
     pm.dispose()
+    const locations = stageLibrary(world)
+    const pupil = new T.PerspectiveCamera()
+    function opticalPose(pos, aim, l) {
+        pupil.position.copy(pos)
+        pupil.lookAt(aim)
+        pupil.rotateZ((l.roll || 0) * rad)
+        return pupil.quaternion
+    }
     const bank = Array.from({length: MAX}, () => {
         const l = new T.PointLight()
         world.add(l)
@@ -192,10 +203,13 @@ export function buildSet(onEdit, select, roomData) {
     const prep = prepRoom()
     room.add(prep)
     atelier(legs, prep)
+    const table = legs.getObjectByName('Object / shooting-table')
+    for (const o of [...legs.children]) if (o.isMesh && o.geometry.type === 'BoxGeometry' && !o.isInstancedMesh) table.add(o) // its top and legs
     const box = new T.Group()
     room.add(box)
     const benchBase = bench(box),
         platter = new T.CircleGeometry(1.118, 128).rotateX(-Math.PI / 2)
+    const tent = benchBase.getObjectByName('Object / light-box')
     const lead = tether()
     room.add(lead.root)
     const rail = macroRail()
@@ -217,6 +231,8 @@ export function buildSet(onEdit, select, roomData) {
             'varying vec2 scrim;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nscrim=uv;')
     }
     finish(fabric, 'silk', 2, 'uv', 0.9)
+    fabric.name = 'Silk'
+    fabric.userData.live = true
     function piece(parent, x, y, z, w, h, l, mat = edge) {
         const obj = new T.Mesh(new T.BoxGeometry(w, h, l), mat)
         obj.position.set(x, y, z)
@@ -225,15 +241,15 @@ export function buildSet(onEdit, select, roomData) {
     }
     for (const i of [-1, 1]) {
         for (const j of [-1, 1]) {
-            piece(box, i * 2.27, 1.18, j * 1.84, 0.052, 2.36, 0.052)
-            for (const h of [0.02, 2.36]) piece(box, i * 2.27, h, j * 1.84, 0.105, 0.13, 0.105)
+            piece(tent, i * 2.27, 1.18, j * 1.84, 0.052, 2.36, 0.052)
+            for (const h of [0.02, 2.36]) piece(tent, i * 2.27, h, j * 1.84, 0.105, 0.13, 0.105)
         }
-        for (const h of [0.01, 2.36]) piece(box, i * 2.27, h, 0, 0.068, 0.066, 3.73)
-        piece(box, i * 2.26, 1, 0, 0.01, 2.68, 3.65, fabric)
+        for (const h of [0.01, 2.36]) piece(tent, i * 2.27, h, 0, 0.068, 0.066, 3.73)
+        piece(tent, i * 2.26, 1, 0, 0.01, 2.68, 3.65, fabric)
     }
-    piece(box, 0, 2.36, -1.84, 4.55, 0.065, 0.055)
+    piece(tent, 0, 2.36, -1.84, 4.55, 0.065, 0.055)
 
-    piece(box, 0, 1, -1.84, 4.5, 2.68, 0.055, fabric)
+    piece(tent, 0, 1, -1.84, 4.5, 2.68, 0.055, fabric)
     const backdropBar = piece(room, 0, 2.49, -2.59, 3.29, 0.052, 0.055)
     for (const i of [-1, 1]) {
         piece(legs, i * 1.49, 1.24, -2.62, 0.04, 2.48, 0.04)
@@ -319,6 +335,7 @@ export function buildSet(onEdit, select, roomData) {
     room.add(under)
     const casePad = shadow.clone()
     room.add(casePad)
+    let cameraWire
     const offset = v()
     let unitsPerPixel = 0
     let lastFinish,
@@ -335,10 +352,21 @@ export function buildSet(onEdit, select, roomData) {
         dirty = true
     const ray = new T.Raycaster()
     function update(group, state, ctr, d, index) {
+        state = {...state, lamps: state.lamps.map(resolve)}
         // Magnify the working area in the schematic for tiny subjects. Ratios and
         // normalized drag coordinates stay identical to the optical scene.
-        const layout =
-            state.stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : state.stage
+        furnished = locationID(state)
+        const layout = furnished
+            ? 'Tabletop'
+            : state.stage === 'auto'
+              ? d < 0.07
+                  ? 'Light box'
+                  : d < 0.85
+                    ? 'Tabletop'
+                    : d < 3
+                      ? 'Studio'
+                      : 'Soundstage'
+              : state.stage
         const macro = layout === 'Light box',
             table = layout === 'Tabletop'
         if (layout !== layoutName || group !== model) {
@@ -348,6 +376,7 @@ export function buildSet(onEdit, select, roomData) {
             zoom = 1
             detail = false
             layoutName = layout
+            around = null
         }
         loft.visible = layout === 'Studio'
         hardware.visible = layout === 'Soundstage'
@@ -400,9 +429,10 @@ export function buildSet(onEdit, select, roomData) {
                     copy.material.flatShading = true
                 }
                 if (mat?.bodyField) {
-                    copy.material.metalness = 0.54
+                    copy.material.emissive.set(0x5b2800)
+                    copy.material.metalness = 0.24
                     copy.material.roughness = 0.13
-                    copy.material.color.set(0xad591a)
+                    copy.material.color.set(0xce7017)
                 }
                 receivePattern(copy.material, 'subject')
                 copy.matrixAutoUpdate = false
@@ -414,7 +444,15 @@ export function buildSet(onEdit, select, roomData) {
         }
         subject.rotation.copy(group.rotation)
         const tableScale = d,
-            floorY = loft.visible ? -1.26 * d : macro ? -0.45 * d : table ? -Math.min(0.74, tableScale * 2.6) : -0.008
+            floorY = furnished
+                ? -2.65 * d
+                : loft.visible
+                  ? -1.26 * d
+                  : macro
+                    ? -0.45 * d
+                    : table
+                      ? -Math.min(0.74, tableScale * 2.6)
+                      : -0.008
         paper.geometry = macro ? platter : table ? tableShape : shape
         paper.scale.set(
             macro ? 1.48 : table ? 1 : hardware.visible ? 1.42 : 2.25,
@@ -494,6 +532,7 @@ export function buildSet(onEdit, select, roomData) {
             r.b.style.opacity = on ? 1 : 0.57
             const l = s.lamps[i]
             let kind =
+                l?.source ||
                 l?.kind ||
                 (loft.visible && i === 0 && l?.elevation < 65
                     ? 'octa'
@@ -505,11 +544,12 @@ export function buildSet(onEdit, select, roomData) {
             if (isProjector(l)) kind = 'projector'
             if (i !== MAX) {
                 if (!r.kit.has(kind)) {
-                    const extra = makeGear(kind)
+                    const extra = l.source ? fixture(kind) : makeGear(kind)
                     extra.group.userData.index = i
-                    extra.group.traverse(m => {
-                        if (m.isMesh) m.castShadow = m.receiveShadow = true
-                    })
+                    if (!l.source)
+                        extra.group.traverse(m => {
+                            if (m.isMesh) m.castShadow = m.receiveShadow = true
+                        })
                     world.add(extra.group)
                     r.kit.set(kind, extra)
                 }
@@ -519,26 +559,36 @@ export function buildSet(onEdit, select, roomData) {
                     r.group.visible = true
                 }
             }
-            r.update(
-                pos,
-                aim,
-                w,
-                h,
-                floorY,
-                clr,
-                on,
-                selection === i,
-                (l?.roll || 0) * rad,
-                hardware.visible ? 1.19 * d : macro ? 2.36 * d : 0,
-                hardware.visible ? 2.33 : macro ? 1 : table ? 0.86 : 1,
-                table ? d : 0,
-                l?.pattern
-            )
+            if (l?.source) r.updateSource(l, pos, aim, d, floorY, on, selection === i, true)
+            else
+                r.update(
+                    pos,
+                    aim,
+                    w,
+                    h,
+                    floorY,
+                    clr,
+                    on,
+                    selection === i,
+                    (l?.roll || 0) * rad,
+                    hardware.visible ? 1.19 * d : macro ? 2.36 * d : 0,
+                    hardware.visible ? 2.33 : macro ? 1 : furnished ? 1.49 : table ? 0.86 : 1,
+                    table ? d : 0,
+                    l?.pattern
+                )
             if (l) {
                 const g = r.group.children[0]
-                const f = opticsFrame({quaternion: g.quaternion, position: pos}, l)
+                const f = opticsFrame({quaternion: l.source ? opticalPose(pos, aim, l) : g.quaternion, position: pos}, l)
                 optics.opticalFrame.value[i].copy(f.matrix)
                 optics.projector.value[i].copy(f.params)
+            }
+            if (
+                furnished &&
+                i !== MAX &&
+                (i === 0 || ((l.name === 'Edge strip' || l.name === 'Bounce card') && selection !== i) || l.straight)
+            ) {
+                r.group.visible = false
+                r.b.hidden = i !== 0 && selection !== i
             }
             if (!macro && r.group.children[1].visible) {
                 const pad = pads[i]
@@ -579,7 +629,7 @@ export function buildSet(onEdit, select, roomData) {
             if (s.solo < 0 ? l.on : s.solo === i)
                 bulb.intensity = (hardware.visible ? 0.43 : macro ? 0.47 : 0.75) * d * d * Math.min(8, 2 ** l.ev * Math.sqrt(l.w * l.h))
             if (l.pattern) bulb.intensity *= l.pattern === 6 ? 3.5 : 7.8
-            bulb.distance = 5 * d
+            bulb.distance = l.source ? 8 * d : 5 * d
             item(i, l.name, pos, aim, l.w * d, l.h * d, new T.Color(l.color), s.solo < 0 ? l.on : s.solo === i)
         }
         item(MAX, 'Camera', s.camPos, s.target, 0.12, 0.08, new T.Color(0xffffff), true)
@@ -608,8 +658,73 @@ export function buildSet(onEdit, select, roomData) {
         }
         const lcdMesh = rigs[MAX].group.getObjectByName('Live display')
         lcdMesh.scale.set(Math.min(1, (s.aspect / 0.077) * 0.049), Math.min(1, 0.077 / 0.049 / s.aspect), 1)
-        s.extent = Math.max(0.165, extent)
+        room.visible = !furnished
+        floor.visible = !furnished
+        locations.sync(s, d, ctr, pose)
+        if (cameraWire) cameraWire.visible = !!furnished
+        if (furnished) {
+            const cam = s.camPos.clone().divideScalar(d)
+            const wireKey = [...cam.toArray(), d].join(',')
+            if (cameraWire?.name !== wireKey) {
+                if (cameraWire) {
+                    world.remove(cameraWire)
+                    cameraWire.geometry.dispose()
+                    cameraWire.material.dispose()
+                }
+                const a = cam.clone().add(v(-0.27, 0, 0.04))
+                const path = new T.CatmullRomCurve3([
+                    a,
+                    a.clone().add(v(-0.25, 0, 0.02)),
+                    a.clone().add(v(-0.58, -0.22, 0.08)),
+                    v(a.x - 0.95, -2.29, cam.z + 0.59),
+                    v(a.x - 1.35, -2.63, cam.z + 1.2),
+                    v(a.x - 2.9, -2.63, cam.z + 2.4),
+                    v(a.x - 5, -2.63, cam.z + 2.12),
+                    v(a.x - 7, -2.63, cam.z + 2.66),
+                    v(a.x - 12, -2.63, cam.z + 3.3),
+                ])
+                cameraWire = new T.Mesh(new T.TubeGeometry(path, 54, 0.022, 8), new T.MeshStandardMaterial({color: 0x181819}))
+                const vertices = cameraWire.geometry.attributes.position
+                for (let j = 0; j < vertices.count; j++) vertices.setY(j, Math.max(-2.646, vertices.getY(j)))
+                cameraWire.name = wireKey
+                cameraWire.scale.setScalar(d)
+                world.add(cameraWire)
+            }
+        }
+        if (furnished) {
+            loftUnit.value = 0
+            if (furnished === 'skylight') key.position.set(-0.59, 10, 0.32).multiplyScalar(d)
+            else key.position.set(-6, 9, 2.1).multiplyScalar(d)
+            Object.assign(key.shadow.camera, {left: -11 * d, right: 11 * d, top: 11 * d, bottom: -11 * d, far: 29 * d})
+            key.shadow.camera.updateProjectionMatrix()
+            world.environmentIntensity = 0.37
+            key.intensity = 1.18
+            rim.intensity = 0.82
+            for (const [i, light] of bank.entries())
+                light.intensity *= i === 0 ? (furnished === 'foliage' ? 0.012 : furnished === 'blinds' ? 0.082 : 0.39) : 0.18
+        }
+        s.extent = furnished ? 6.9 * d : Math.max(0.165, extent)
         dirty = true
+    }
+    /** How far to walk around the set, at first, until no light stands between the eye and the product */
+    let around = null
+    function clearView(az, el, range, look) {
+        for (const turn of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7]) {
+            const a = az + turn,
+                from = v(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el))
+                    .multiplyScalar(range)
+                    .add(look),
+                ahead = look.clone().sub(from)
+            const free = s.lamps.every((l, i) => {
+                const to = rigs[i].group.position.clone().sub(from),
+                    along = to.dot(ahead) / ahead.lengthSq()
+                if (along <= 0 || along >= 1) return true
+                // beside the line of sight by its own half width, and half the product's
+                return to.addScaledVector(ahead, -along).length() > (Math.hypot(l.w, l.h) / 2 + 0.3 * (1 - along) + 0.25) * distance
+            })
+            if (free) return turn
+        }
+        return 0
     }
     function draw() {
         const w = view.clientWidth,
@@ -638,18 +753,26 @@ export function buildSet(onEdit, select, roomData) {
         const ratio = w / h,
             d = distance
         const look = focus.clone()
-        const overview = wide
-            ? [1.185, 0.086, 3.08, 33, 0.348]
-            : macro
-              ? [-0.12, 0.41, 9.26, 44, 0.36]
-              : table
-                ? [-0.071, 0.21, 8.2, 40, 0.2]
-                : [0.254, 0.123, 7.48, 47, 0.43]
+        const overview =
+            furnished === 'skylight'
+                ? [-0.29, -0.04, 15.65, 40, 1.38]
+                : furnished
+                  ? [-0.332, 0.118, 15.55, 41, 1.39]
+                  : s.lamps[0]?.source && !wide && !macro
+                    ? [0.54, 0.27, 8, 43, 0.33]
+                    : wide
+                      ? [1.185, 0.086, 3.08, 33, 0.348]
+                      : macro
+                        ? [-0.12, 0.41, 9.26, 44, 0.36]
+                        : table
+                          ? [-0.071, 0.21, 8.2, 40, 0.2]
+                          : [0.254, 0.123, 7.48, 47, 0.43]
         const [az, el, range, fov, cy] = overview
+        if (wide && !small && around === null) around = clearView(az, el, range * d, v(0, cy * d, 0))
         const sight = s.camPos.clone().sub(s.target)
         const inspecting = detail && selection === MAX
-        const a = yaw + (inspecting ? Math.atan2(sight.x, sight.z) - 0.56 : az),
-            b = T.MathUtils.clamp((inspecting ? 0.43 : el) + pitch, 0.04, 1.5)
+        const a = yaw + (inspecting ? Math.atan2(sight.x, sight.z) - 0.56 : az + (wide && !small ? around : 0)),
+            b = T.MathUtils.clamp((inspecting ? 0.43 : el) + pitch, furnished === 'skylight' ? -0.13 : 0.04, 1.5)
         const dir = v(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
         if (top) {
             eye = plan
@@ -670,9 +793,11 @@ export function buildSet(onEdit, select, roomData) {
             eye.up.set(0, 1, 0)
             const target = rigs[selection]
             const close = detail && target?.group.visible
-            let dist = ((range * d) / zoom) * Math.max(1, (wide ? 1.38 : macro ? 0.94 : 1.19) / ratio)
+            let dist =
+                ((range * d) / zoom) * (furnished ? 1.19 / Math.min(1, ratio) : Math.max(1, (wide ? 1.38 : macro ? 0.94 : 1.19) / ratio))
             look.y = cy * d
             if (macro && !close) look.addScaledVector(v(Math.cos(a), 0, -Math.sin(a)), 0.69 * d)
+            if (furnished && !close && !inspecting) look.x -= 0.48 * d
             if (wide && !close && !small && mode === 'set') look.addScaledVector(v(Math.cos(a), 0, -Math.sin(a)), -0.14 * d)
             if (close) {
                 look.copy(target.group.position)
@@ -709,14 +834,16 @@ export function buildSet(onEdit, select, roomData) {
         loft.visible = layoutName === 'Studio' && !top && eye.position.z > -4 * d && eye.position.x > -4.27 * d
         eye.updateProjectionMatrix()
         eye.updateMatrixWorld()
-        line.visible = selection !== MAX && (!wide || $('badges').classList.contains('show'))
+        line.visible = !s.lamps[selection]?.source && selection !== MAX && (!wide || $('badges').classList.contains('show'))
         cameraGuides()
-        reflect(eye, look, d, wide ? 2 : 1, [floor, legs, benchBase, shadow, line, finder], !top && !small && (wide || macro))
+        if (locations.current?.group.userData.location === 'skylight') locations.current.emitter.visible = !top
+        if (furnished) locations.reflect(gl, world, eye, look, d, !top && !small)
+        else reflect(eye, look, d, wide ? 2 : 1, [floor, legs, benchBase, shadow, line, finder], !top && !small && (wide || macro))
         $('detail').classList.toggle('on', detail && !top)
         $('detail').disabled = top
         const labels = []
         for (const {group, b} of rigs) {
-            if (!group.visible) continue
+            if (!group.visible && !(furnished && group === rigs[0].group)) continue
             const behind = group.position.clone().applyMatrix4(eye.matrixWorldInverse).z >= 0
             const p = group.position.clone().project(eye)
             b.style.visibility = detail || behind || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.13 ? 'hidden' : ''
@@ -739,6 +866,17 @@ export function buildSet(onEdit, select, roomData) {
         if (e.target.dataset.fixture !== undefined) return +e.target.dataset.fixture
         const r = view.getBoundingClientRect()
         ray.setFromCamera({x: (2 * (e.clientX - r.left)) / r.width - 1, y: 1 - (2 * (e.clientY - r.top)) / r.height}, eye)
+        if (locations.current) {
+            const hit = ray.intersectObjects(
+                locations.current.group.children.filter(o => o.visible && o.userData.index !== undefined),
+                true
+            )[0]
+            if (hit) {
+                let o = hit.object
+                while (o && o.userData.index == null) o = o.parent
+                if (o) return o.userData.index
+            }
+        }
         let o = ray.intersectObjects(
             rigs.filter(r => r.group.visible).map(r => r.group),
             true
@@ -859,6 +997,7 @@ export function buildSet(onEdit, select, roomData) {
     }
     new ResizeObserver(() => (dirty = true)).observe(view)
     $('setHome').onclick = () => {
+        around = null
         zoom = 1
         yaw = 0
         pitch = 0
@@ -871,5 +1010,7 @@ export function buildSet(onEdit, select, roomData) {
         $('badges').classList.toggle('show')
         $('labels').classList.toggle('on')
     }
-    return {update, draw, nav}
+    /** Compiles what `update` put in the set, without holding up the page. */
+    const warm = () => compileBoth(gl, world, walk, locations.plane)
+    return {update, draw, nav, warm}
 }

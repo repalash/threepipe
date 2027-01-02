@@ -1,3 +1,5 @@
+import {useInventory} from './inventory.js'
+import {ids, sets, sources} from './sources.js'
 import {workspace} from './workspace.js'
 import {mobileStudio} from './mobile.js'
 import {navigation} from './navigation.js'
@@ -5,19 +7,20 @@ import {swatches} from './materials.js'
 import {profiles, defaults} from './profiles.js'
 import {subjects, stageSample} from './catalogue.js'
 import * as T from 'threepipe'
-import {ASSETS, DOCS, FORMS as asset} from './assets.js'
+import {ASSETS, DOCS, FORMS as asset, SETS} from './assets.js'
 import {createOptics, MAX} from './optics.js'
 import {makeRing} from './solitaire.js'
 import {makeFlacon} from './flacon.js'
 import {buildSet} from './set.js'
-import {addRig, BUILT_IN, listed, removeRig, rigInfo, rigs, recipe, recommended} from './recipes.js'
+import {addRig, BUILT_IN, listed, removeRig, rigInfo, rigs, recipe, recommended, SOURCES_AT} from './recipes.js'
 import {mainFile} from './files.js'
 import {disposeModel, readModel} from './model-file.js'
 import {colorOfKelvin, drawBeam, fixtures, modifiers, setModifier} from './equipment.js'
 import {finder} from './finder.js'
 import {renderDialog} from './render-dialog.js'
 import {APP_NAME} from './name.js'
-import {$, all, button, closeModal, html, icons, modal, onExport, save, toast} from './page.js'
+import {cutOut, smoothPhoto} from './smooth.js'
+import {$, all, button, closeModal, html, icons, linkAsks, modal, onExport, rememberScreen, save, setScreen, toast} from './page.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
 const v = (...p) => new T.Vector3(...p),
@@ -30,7 +33,8 @@ const canvas = $('beauty')
  */
 async function start({resume, choice}) {
     icons()
-    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, hasRoom, rawRoom, roomData} = await createOptics(canvas)
+    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, hasRoom, rawRoom, roomData, warm} =
+        await createOptics(canvas)
     const mini = buildSet(editDevice, select, roomData)
     const catalog = await fetch(asset + 'models/catalog.json')
         .then(r => r.json())
@@ -86,7 +90,7 @@ async function start({resume, choice}) {
     // An undo step is the state before a gesture, kept only once the gesture changed something: a click that changes
     // nothing is no step and leaves redo alone. The studio layout and the model's size are part of it.
     let before
-    const moment = () => ({...saveState('Edit'), stage, size: d})
+    const moment = () => ({...saveState('Edit'), stage, size: d, list: [...shots], at: selectedShot})
     function mark() {
         if (!cam || loading || recording) return
         settle()
@@ -106,10 +110,15 @@ async function start({resume, choice}) {
         before = null
         if (!from.length) return
         to.push(moment())
-        const {stage: layout, size, ...state} = from.pop()
+        const {stage: layout, size, list, at, ...state} = from.pop()
         if (size !== d) resizeModel(size)
         stage = layout
         updateRoom()
+        const same = list.length === shots.length && list.every((s, i) => s === shots[i])
+        shots = list
+        selectedShot = at
+        if (!same) showShots()
+        else all('#shots button').forEach((b, i) => b.classList.toggle('on', i === at))
         applyState(state)
         historyButtons()
     }
@@ -151,12 +160,31 @@ async function start({resume, choice}) {
         $('beforeTag').hidden = n < 22
         $('afterTag').hidden = n > 78
     }
+    let pinnedState
+    /** The two sides by the name of their light; the pinned one can be taken back */
+    function nameSides() {
+        if (wipe.hidden && !pinnedState) return
+        const [then, now] = [rigs[pinnedState.current][0], rigs[current][0]],
+            b = document.createElement('button')
+        b.textContent = 'Use this'
+        b.title = 'Go back to the pinned look'
+        b.onclick = () => {
+            mark()
+            const back = pinnedState
+            compare(false)
+            applyState(structuredClone(back))
+        }
+        $('beforeTag').replaceChildren(then + (then === now ? ' · before' : ''), b)
+        $('afterTag').textContent = now + (then === now ? ' · now' : '')
+    }
     function compare(on, announce = true) {
         if (on) {
             if (!group || loading || recording) return
             setSpin(false)
             capture(pinned, w, h, rig, cam, rot)
+            pinnedState = saveState('')
             dirty = true
+            nameSides()
             splitAt(50)
             if (announce) toast('View pinned. Change the light or finish, then drag the divider.')
         } else pinned.width = pinned.height = 1
@@ -219,6 +247,15 @@ async function start({resume, choice}) {
         camera.updateMatrixWorld()
         return target
     }
+    function updateSet(state = rig, target = placeCamera(cam, ratio)) {
+        mini.update(
+            group,
+            {...state, stage, fov: camera.fov, aspect: camera.aspect, camPos: camera.position.clone(), target},
+            center,
+            d,
+            sel
+        )
+    }
     function draw(width = w, height = h, state = rig, c = cam, rotation = rot, live = true) {
         if (!group || !width || !height) return
         interruptTrace()
@@ -238,14 +275,11 @@ async function start({resume, choice}) {
         if (live) {
             if ($('orbit').clientWidth > 0 && (!moving || performance.now() - rigAt > 32)) {
                 rigAt = performance.now()
-                mini.update(
-                    group,
-                    {...state, stage, fov: camera.fov, aspect: camera.aspect, camPos: camera.position.clone(), target},
-                    center,
-                    d,
-                    sel
-                )
+                updateSet(state, target)
             }
+            warmed.add(setKey())
+            markShot()
+            if (!wipe.hidden) nameSides()
             $('lens').textContent = Math.round(c.lens) + ' mm'
             $('camMeta').textContent = units(c.dist) + '  ·  ' + Math.round(c.lens) + ' mm'
             dirty = changed = false
@@ -259,6 +293,31 @@ async function start({resume, choice}) {
         draw(width, height, state, c, r, false)
         dest.getContext('2d').drawImage(canvas, 0, 0, width, height)
         changed = true
+    }
+    /** The photo at this size on the canvas, as good as it gets: for a file. */
+    const drawFine = (width, height, options) =>
+        smoothPhoto(renderer, camera, width, height, () => draw(width, height, {...rig, ...options?.light}, cam, rot, false), options)
+    /** The photo as a PNG; `clear`: without the backdrop. Nothing when `stale` says so. */
+    async function png(width, height, {clear = false, step, stale} = {}) {
+        let picture = canvas
+        if (clear) {
+            const pictures = []
+            let count
+            for (const backdrop of [1, 2]) {
+                count = await drawFine(width, height, {
+                    count,
+                    light: {backdrop},
+                    step: done => step?.((backdrop - 1 + done) / 2),
+                    stale,
+                })
+                if (stale?.()) return
+                const copy = Object.assign(document.createElement('canvas'), {width, height})
+                copy.getContext('2d').drawImage(canvas, 0, 0)
+                pictures.push(copy)
+            }
+            picture = cutOut(...pictures)
+        } else await drawFine(width, height, {step, stale})
+        return stale?.() ? undefined : new Promise(resolve => picture.toBlob(resolve, 'image/png'))
     }
     let live = false,
         epoch = 0,
@@ -336,11 +395,43 @@ async function start({resume, choice}) {
                 rot += Math.min(60, t - last) * (quick?.active() && cam.goal === 'spin' ? Math.PI / 3000 : 0.00052)
                 dirty = true
             }
-            if (dirty || (refine && !spin && t >= interactiveUntil)) draw()
-            mini.draw()
+            if (dirty && group && !warmed.has(setKey())) prepareSet()
+            if (!preparing) {
+                if (dirty || (refine && !spin && t >= interactiveUntil)) draw()
+                mini.draw()
+            }
         }
         last = t
         requestAnimationFrame(frame)
+    }
+    // The first time a set shows, its materials compile, which takes seconds: in the background, with a note, and the last photo stays
+    const warmed = new Set()
+    let preparing = false
+    const setKey = () => (hasSet() ? 'set:' + rig.lamps[0].source : studioNow())
+    async function prepareSet() {
+        if (preparing) return
+        preparing = true
+        const painted = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+        try {
+            while (!warmed.has(setKey())) {
+                const key = setKey() // another one can be picked meanwhile
+                $('load').querySelector('strong').textContent = 'Preparing ' + $('room').textContent + '…'
+                $('load').hidden = false
+                await painted()
+                placeCamera(cam, ratio)
+                setup(rig, d, center, true, false)
+                updateSet()
+                await Promise.race([Promise.all([warm(), mini.warm()]), new Promise(resolve => setTimeout(resolve, 20000))])
+                warmed.add(key)
+            }
+        } catch (e) {
+            console.error(e) // drawn all the same, with a pause
+            warmed.add(setKey())
+        }
+        preparing = false
+        dirty = true
+        await painted()
+        if (!preparing && !loading) $('load').hidden = true
     }
     function setSpin(on) {
         spin = on
@@ -366,7 +457,9 @@ async function start({resume, choice}) {
             variant,
         }
     }
+    let autoShots = false // the shots are the ones the studio made, and nobody touched them
     function startShots() {
+        autoShots = true
         const hero = saveState('Hero')
         shots = [hero, saveState('Detail'), saveState('Profile'), saveState('Three-quarter')]
         Object.assign(shots[1].c, {
@@ -397,20 +490,121 @@ async function start({resume, choice}) {
         const width = Math.round((146 * ar[0]) / ar[1])
         const source = document.createElement('canvas')
         capture(source, width, 146, s.lighting, s.c, s.rot)
-        dest.width = 228
-        dest.height = 140
-        const ctx = dest.getContext('2d')
-        ctx.drawImage(source, 0, 0, 1, 146, 0, 0, 114, 140)
-        ctx.drawImage(source, width - 1, 0, 1, 146, 114, 0, 114, 140)
-        const k = i === 1 ? Math.max(228 / width, 140 / 146) : Math.min(228 / width, 140 / 146)
-        ctx.drawImage(source, (228 - width * k) / 2, (140 - 146 * k) / 2, width * k, 146 * k)
+        dest.width = width
+        dest.height = 146
+        dest.style.aspectRatio = width + ' / 146'
+        dest.getContext('2d').drawImage(source, 0, 0)
         $('shotCount').textContent = shots.length + ' saved'
         dirty = true
     }
+    /** What a shot is, to compare two: without what only the panels add to a light */
+    const shotKey = ({c, lighting: {lamps, ...lighting}, rot: turn, variant: finish}) =>
+        JSON.stringify([
+            c,
+            lighting,
+            lamps.map(l => {
+                const light = {...l}
+                defaults(light)
+                return {...light, roll: l.roll ?? 0, temp: 0, aim: l.aim ?? null}
+            }),
+            turn,
+            finish,
+        ])
+    const shotEdited = () => !!shots[selectedShot] && !!rig && shotKey(saveState('')) !== shotKey(shots[selectedShot])
+    function markShot() {
+        const edited = shotEdited()
+        $('updateShot').disabled = $('restore').disabled = !edited
+        all('#shots button').forEach((b, j) => b.classList.toggle('edited', edited && j === selectedShot))
+    }
+    function showShots() {
+        html('shots', '')
+        for (const [j, s] of shots.entries()) {
+            applyVariant(s.variant)
+            shotTile(s, j)
+        }
+    }
     function restoreShot(i) {
+        const left = shots[selectedShot],
+            edits = i !== selectedShot && shotEdited() ? saveState(left.title) : null
+        mark()
         selectedShot = i
         applyState(structuredClone(shots[i]))
         all('#shots button').forEach((b, j) => b.classList.toggle('on', j === i))
+        if (edits)
+            toast('Your changes to ' + left.title + ' were not saved.', [
+                'Save them to ' + left.title,
+                () => {
+                    const at = shots.indexOf(left)
+                    if (at < 0) return
+                    mark()
+                    autoShots = false
+                    shots[at] = edits
+                    redrawShots()
+                    toast('Updated ' + left.title)
+                },
+            ])
+    }
+    /** Draws the shots again and leaves the photo as it is */
+    function redrawShots() {
+        const now = saveState('')
+        showShots()
+        applyVariant(now.variant)
+        changed = dirty = true
+        markShot()
+    }
+    $('updateShot').onclick = () => {
+        mark()
+        autoShots = false
+        shots[selectedShot] = saveState(shots[selectedShot].title)
+        redrawShots()
+        toast('Updated ' + shots[selectedShot].title)
+    }
+    $('renameShot').onclick = () => {
+        const shot = shots[selectedShot]
+        modal(
+            'Name of the shot',
+            '<input id="shotName" aria-label="Name of the shot" maxlength="40">' + button('applyName', 'Rename', '', 'primary')
+        )
+        const input = $('shotName')
+        input.value = shot.title
+        const apply = () => {
+            closeModal()
+            const title = cleanName(input.value, shot.title) // what a project file takes
+            if (title === shot.title) return
+            mark()
+            autoShots = false
+            shots[selectedShot] = {...shot, title}
+            redrawShots()
+        }
+        $('applyName').onclick = apply
+        input.onkeydown = e => {
+            if (e.key !== 'Enter') return
+            e.preventDefault() // or the button that opened this gets the key, and opens it again
+            apply()
+        }
+        input.focus()
+        input.select()
+    }
+    $('dropShot').onclick = () => {
+        if (shots.length < 2) return toast('This is the only shot. Save another one first.')
+        mark()
+        autoShots = false
+        const gone = shots[selectedShot]
+        shots = shots.filter(s => s !== gone)
+        selectedShot = Math.min(selectedShot, shots.length - 1)
+        applyState(structuredClone(shots[selectedShot])) // what is selected is what is seen
+        redrawShots()
+        settle()
+        toast('Deleted ' + gone.title, ['Undo', () => $('undo').click()])
+    }
+    /** The light and the room around it, of the photo as it is, in every shot: their cameras and finishes stay */
+    $('lightShots').onclick = () => {
+        mark()
+        autoShots = false
+        shots = shots.map(s => ({...s, lighting: structuredClone(rig), current}))
+        redrawShots()
+        settle()
+        toast('All ' + shots.length + ' shots have this light', ['Undo', () => $('undo').click()])
     }
     function applyState(s) {
         setSpin(false)
@@ -443,7 +637,7 @@ async function start({resume, choice}) {
     }
     function syncWorkflow() {
         $('rigPick').value = current
-        $('pickStage').value = stage
+        $('pickStage').value = setNow()
         for (const b of all('[data-model-index]')) {
             const active = +b.dataset.modelIndex === subject
             b.setAttribute('aria-pressed', active)
@@ -710,15 +904,8 @@ async function start({resume, choice}) {
             light(+e.target.value)
             e.target.blur()
         }
-        function room(value) {
-            mark()
-            stage = value
-            updateRoom()
-            dirty = true
-            $('setHome').click()
-            if (which === 'set') $('roomChoice').value = value
-            if (document.body.dataset.mode === 'shot') mode('set')
-        }
+        const room = pickStudio
+        for (const [value, , , name] of sets.slice(4)) $('pickStage').add(new Option(name, value))
         $('pickStage').onchange = e => {
             room(e.target.value)
             e.target.blur()
@@ -877,18 +1064,66 @@ async function start({resume, choice}) {
         prepare(group)
         dirty = true
     }
+    const hasSet = () => !!rig?.lamps[0]?.source && rig.scenery !== false
+    const studioNow = () => (stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage)
+    /** What the picker has: `auto`, a studio, or `set:<source>` */
+    const setNow = () => (hasSet() ? 'set:' + rig.lamps[0].source : stage)
+    const pictureTile = (data, name, picture, title = name) =>
+        `<button ${data} title="${title}"><div class="pic" style="background:url(${SETS}${picture}.webp) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${name}</span></button>`
+    const setTiles = wanted =>
+        sets
+            .filter(([value]) => wanted(value))
+            .map(([value, name, picture, title]) => pictureTile(`data-set="${value}"`, name, picture, title))
+            .join('')
+    // The light that goes with each studio: the name of a preset
+    const studioLight = {'Light box': 'High key', Tabletop: 'Soft wrap', Studio: 'Butterfly', Soundstage: 'Showroom'}
+    /**
+     * Shows this set. A studio (`auto`: the one of the subject's size) takes the equipment and the light as they are; a source of light
+     * stays, without its own set. `set:<source>` brings its light with it.
+     */
+    function pickStudio(value) {
+        mark()
+        if (value.startsWith('set:')) {
+            preset(SOURCES_AT + ids.indexOf(value.slice(4)))
+            return showSet()
+        }
+        stage = value
+        if (rig.lamps[0]?.source) {
+            rig.scenery = false
+            if ($('builtSet')) $('builtSet').checked = false
+        }
+        dirty = true
+        showSet()
+        const light = rigs.findIndex(([name]) => name === studioLight[studioNow()])
+        if (light >= 0 && light !== current)
+            toast('The photo keeps your light.', [
+                'Light it for this studio',
+                () => {
+                    mark()
+                    preset(light)
+                },
+            ])
+        // a studio changes nothing in the photo, and a phone shows one of the two
+        if (document.body.classList.contains('handset') && document.body.dataset.mode === 'shot') mode('set')
+    }
+    function showSet() {
+        updateRoom()
+        $('setHome').click()
+    }
+    function markStudio() {
+        if (which !== 'set') return
+        $('roomAuto').checked = stage === 'auto' && !hasSet()
+        const now = hasSet() ? setNow() : studioNow()
+        all('#setTiles button').forEach(b => b.classList.toggle('on', b.dataset.set === now))
+    }
     function updateRoom() {
-        const active = stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage
-        $('room').textContent = {
-            'Light box': 'Jewelry Lightbox',
-            Tabletop: 'Product Atelier',
-            Studio: 'Portrait Loft',
-            Soundstage: 'Automotive Soundstage',
-        }[active]
+        const active = studioNow()
+        $('room').textContent = hasSet() ? rig.lamps[0].name + ' set' : sets.find(([value]) => value === active)[3]
         $('sizeNow').querySelector('span').textContent = units(1)
         $('sizeNow').title = 'Set longest dimension · ' + units(1)
         $('room').title = 'Choose studio layout'
-        $('pickStage').value = stage
+        $('pickStage').value = setNow()
+        markStudio()
         touch?.sync()
     }
     const editsByModel = new Map(),
@@ -976,6 +1211,7 @@ async function start({resume, choice}) {
         $('name').title = subjectTitle()
         stage = spec?.stage || 'auto'
         updateRoom()
+        if (id === 0 && rig.lamps[0]?.source) Object.assign(cam, {zoom: 0.79, elevation: 5.5, angle: 6})
 
         const prior = opening || sessions.get(id)
         if (fresh || (own(spec) && !prior)) {
@@ -994,6 +1230,7 @@ async function start({resume, choice}) {
         if (prior) {
             const retained = rig
             shots = prior.shots
+            autoShots = false
             selectedShot = prior.selectedShot
             stage = prior.stage
             if (prior.size !== d) resizeModel(prior.size)
@@ -1017,9 +1254,13 @@ async function start({resume, choice}) {
             looks()
             library(which)
         }
+        const shown = $('shots').querySelector('canvas')
+        if (own(spec) && !spec.cover && shown) {
+            spec.cover = shown.toDataURL('image/jpeg', 0.85)
+            const tile = $('modelTray').querySelector(`[data-model-index="${id}"] img`)
+            if (tile) tile.src = spec.cover
+        }
         if (fresh) {
-            const spec = models[id]
-            spec.cover = $('shots').querySelector('canvas').toDataURL('image/jpeg', 0.85)
             trayItem(spec, id)
             if (which === 'models') library(which)
             toast(quick?.active() ? 'Your model is ready.' : 'Imported · ' + units(1) + ' long. Use the ruler to adjust size.')
@@ -1122,6 +1363,7 @@ async function start({resume, choice}) {
         device.angle = Math.round(a * 10) / 10
         device.elevation = clamp(b, i === MAX ? 2 : -8, 88)
         device.dist = clamp(r, i === MAX ? 0.75 : 0.35, 9)
+        if (device.source === 'sun') device.amount = clamp((device.elevation - 9) / 71, 0, 1)
         if (i === MAX && which === 'camera') syncRanges($('contents'))
         syncRanges($('controls'))
         dirty = true
@@ -1349,6 +1591,7 @@ async function start({resume, choice}) {
         for (const el of parent.querySelectorAll('[data-c]')) el.onclick = () => apply(el.dataset.c)
     }
     function fixtureInfo() {
+        if (cam && rig) updateRoom()
         refreshStrip()
         if ($('beamScope') && rig.lamps[sel]) drawBeam($('beamScope'), rig.lamps[sel])
         activeShape()
@@ -1361,7 +1604,12 @@ async function start({resume, choice}) {
             tile.style.setProperty('--h', Math.round(17 * Math.min(1, l.h / l.w)) + 'px')
             row.querySelector('small').textContent = (l.ev > 0 ? '+' : '') + l.ev.toFixed(1) + ' EV'
         }
+        if ($('roomLight')) {
+            $('roomLight').querySelector('small').textContent = Math.round(rig.ambient * 100) + '%'
+            $('roomLight').style.opacity = rig.ambient > 0 && rig.solo < 0 ? 1 : 0.54
+        }
     }
+    let roomLevel = 0.46 // of the room light, before its eye was closed
     function select(i) {
         if (i !== MAX) activeLamp = i
         const name = i === MAX ? 'Camera' : rig.lamps[i].name
@@ -1394,8 +1642,22 @@ async function start({resume, choice}) {
                         l.name +
                         '<div class="spacer"></div><small></small><i class="swatch"></i></button></div>'
                 )
-                .join('')
+                .join('') +
+                `<div class="fixture roomLight" id="roomLight" style="opacity:${rig.ambient > 0 ? 1 : 0.54}"><button id="roomEye" title="Toggle the light of the room"><i data-lucide="${rig.ambient > 0 ? 'eye' : 'eye-off'}"></i></button><button id="roomFill" title="The light of the room, from all sides: Room fill">Room light<div class="spacer"></div><small></small></button></div>`
         )
+        $('roomEye').onclick = () => {
+            mark()
+            if (rig.ambient > 0) roomLevel = rig.ambient // not in the rig: on again is the same light as before, and no change of the shot
+            rig.ambient = rig.ambient > 0 ? 0 : roomLevel
+            select(i)
+            if (which === 'set') syncRanges($('contents'))
+        }
+        $('roomFill').onclick = () => {
+            library('set')
+            const slider = $('contents').querySelector('[data-key="ambient"]')
+            slider?.scrollIntoView({block: 'center'})
+            slider?.focus()
+        }
         all('[data-eye]').forEach(
             (el, j) =>
                 (el.onclick = () => {
@@ -1448,6 +1710,77 @@ async function start({resume, choice}) {
                     button('centerLight', 'Aim at center', '', 'short') +
                     '</div>'
             )
+            if (l.source) {
+                const info = sources[l.source]
+                const scenePicker = ids.map((v, j) => '<option value="' + (j + SOURCES_AT) + '">' + sources[v][0] + '</option>').join('')
+                const portal = ['blinds', 'curtain', 'doorway', 'window', 'foliage', 'skylight'].includes(l.source)
+                html(
+                    'quick',
+                    '<div class="sourceTitle"><strong>Motivated lighting</strong></div>' +
+                        '<div class="sourceSelect"><button id="srcPrev" title="Previous lighting scene" aria-label="Previous lighting scene">‹</button><select aria-label="Lighting scene" id="sourceLook">' +
+                        scenePicker +
+                        '</select><button id="srcNext" title="Next lighting scene" aria-label="Next lighting scene">›</button></div>' +
+                        range('amount', l.straight ? 'Tube width' : info[1], 0, 1, 0.01, '%') +
+                        (portal
+                            ? '<label class="sourceTitle">Outside<select id="sourceOutside"><option value="daylight">Daylight</option><option value="sunset">Warm coast</option></select></label>'
+                            : '') +
+                        '<label class="sourceTitle">Visible in shot<input id="sourceShow" type="checkbox"></label>' +
+                        (i === 0 ? '<label class="sourceTitle">Full set<input id="builtSet" type="checkbox"></label>' : '') +
+                        '<button id="sourceMotion"  class="full"><i data-lucide="clapperboard"></i>Animate light</button>'
+                )
+                const n = ids.indexOf(l.source)
+                $('sourceLook').value = SOURCES_AT + n
+                const pickScene = j => {
+                    mark()
+                    preset(j)
+                    showDevice(0)
+                }
+                $('sourceLook').onchange = e => pickScene(+e.target.value)
+                $('srcPrev').onclick = () => pickScene(SOURCES_AT + ((n + ids.length - 1) % ids.length))
+                $('srcNext').onclick = () => pickScene(SOURCES_AT + ((n + 1) % ids.length))
+                if (portal) {
+                    $('sourceOutside').value = l.outside
+                    $('sourceOutside').onchange = e => {
+                        mark()
+                        l.outside = e.target.value
+                        l.color = l.outside === 'sunset' ? '#ffaf77' : recipe(n + SOURCES_AT).lamps[0].color
+                        $('lampColor').value = l.color
+                        dirty = true
+                    }
+                }
+                if (i === 0) {
+                    $('builtSet').checked = rig.scenery !== false
+                    $('builtSet').onchange = e => {
+                        mark()
+                        rig.scenery = e.target.checked
+                        if (rig.scenery) stage = 'auto'
+                        dirty = true
+                        updateRoom()
+                    }
+                }
+                $('sourceShow').checked = l.showSource
+                $('sourceShow').onchange = e => {
+                    mark()
+                    l.showSource = e.target.checked
+                    dirty = true
+                }
+                $('sourceMotion').onclick = () => openMotion(i)
+                for (const name of ['pattern', 'cone', 'shift', 'w', 'h', 'elevation', 'roll']) {
+                    if (name === 'pattern') {
+                        $('pattern').closest('.profileRow').hidden = true
+                        continue
+                    }
+                    if (
+                        (name === 'elevation' && l.source !== 'sun') ||
+                        (name === 'w' && !['blinds', 'doorway', 'foliage'].includes(l.source)) ||
+                        (name === 'h' && !['blinds', 'doorway', 'foliage'].includes(l.source)) ||
+                        (name === 'roll' && l.pattern)
+                    )
+                        continue
+                    const el = $('controls').querySelector('[data-key="' + name + '"]')
+                    if (el) el.parentNode.hidden = true
+                }
+            }
             if (l.kind !== 'spot' && l.kind !== 'silk' && l.kind !== 'panel') {
                 $('quick').insertAdjacentHTML(
                     'beforeend',
@@ -1462,14 +1795,15 @@ async function start({resume, choice}) {
                 }
             }
             $('pattern').value = l.pattern
+            drawBeam($('beamScope'), l)
             $('pattern').onchange = e => {
                 mark()
                 l.pattern = +e.target.value
-                l.feather = [0.2, 0.38, 0.048, 0.032, 0.04, 0.04, 0.12][l.pattern]
+                l.feather = [0.2, 0.38, 0.048, 0.032, 0.04, 0.04, 0.12, 0.018, 0.024, 0.024][l.pattern]
                 if (l.pattern && l.cone === 68) l.cone = 38
                 select(i)
             }
-            connectModifiers($('quick'))
+            if (!l.source) connectModifiers($('quick'))
             $('lampColor').oninput = e => {
                 l.color = e.target.value
                 fixtureInfo()
@@ -1561,6 +1895,7 @@ async function start({resume, choice}) {
         syncRanges($('controls'))
     }
     function preset(i) {
+        const wasSource = rig.lamps[0]?.source
         current = i
         rig = recipe(i)
         // a preset of the person or the catalog can have an environment that is not loaded yet
@@ -1569,7 +1904,13 @@ async function start({resume, choice}) {
                 () => (dirty = true),
                 () => toast('Could not load environment')
             )
+        if (rig.lamps[0]?.source) {
+            stage = 'auto'
+            if (!wasSource && subject === 0 && cam.angle === 14 && cam.zoom === 1)
+                Object.assign(cam, {zoom: 0.79, elevation: 5.5, angle: 6})
+        }
         syncWorkflow()
+        updateRoom()
         all('#looks button').forEach(b => b.classList.toggle('on', +b.dataset.look === i))
         roomTicket++
         select(0)
@@ -1609,6 +1950,10 @@ async function start({resume, choice}) {
                 (b.onclick = () => {
                     const j = sel === MAX ? 0 : sel,
                         l = rig.lamps[j]
+                    if (l.source) {
+                        delete l.source
+                        l.pattern = 0
+                    }
                     l.name = setModifier(l, i) + ' ' + (j + 1)
                     select(j)
                 })
@@ -1642,13 +1987,14 @@ async function start({resume, choice}) {
             .map(([label, from]) => [label, [...rigs.keys()].filter(i => rigInfo(i)?.from === from && listed(i)).join(',')])
             .filter(([, list]) => list)
     function lighting() {
-        const tabs = ['Rigs', 'Lights', 'Rooms']
+        const tabs = ['Rigs', 'Lights', 'Rooms', 'Sources']
         const categories = [
             ['All lighting', ''],
+            ['Motivated lighting', ids.map((_, j) => j + SOURCES_AT).join(',')],
             [
                 'New in Studio',
                 rigs
-                    .slice(26, BUILT_IN)
+                    .slice(26, SOURCES_AT)
                     .map((_, j) => j + 26)
                     .join(','),
             ],
@@ -1673,9 +2019,11 @@ async function start({resume, choice}) {
                       categories.map(([label, val]) => '<option value="' + val + '">' + label + '</option>').join('') +
                       '</select>'
                     : '<p class="hint">' +
-                      (lightTab === 1
-                          ? 'Combine up to eight lights. Each new light can be moved and adjusted independently.'
-                          : 'Choose the environment for reflections and ambient fill.') +
+                      (lightTab === 3
+                          ? 'Choose a scene to replace the rig, or add a single source. Thumbnails are reference photos.'
+                          : lightTab === 1
+                            ? 'Combine up to eight lights. Each new light can be moved and adjusted independently.'
+                            : 'Choose the environment for reflections and ambient fill.') +
                       '</p>') +
                 '<div class="tiles" id="browse"></div><p class="hint" id="noResults" hidden>No matches in this category.</p>'
         )
@@ -1746,6 +2094,30 @@ async function start({resume, choice}) {
                 if ($('morePresets')) $('morePresets').hidden = !any
             })
             renderTiles()
+        } else if (lightTab === 3) {
+            $('browse').insertAdjacentHTML(
+                'beforebegin',
+                '<div class="sourceTools"><select id="sourceAction" aria-label="Apply source"><option value="rig">Replace rig</option><option value="add">Add one source</option></select></div>'
+            )
+            html('browse', ids.map(id => pictureTile(`data-source="${id}"`, sources[id][0], 'sources/' + id)).join(''))
+            all('[data-source]').forEach(b => b.classList.toggle('on', hasSet() && b.dataset.source === rig.lamps[0].source))
+            all('[data-source]').forEach(
+                (b, j) =>
+                    (b.onclick = () => {
+                        if ($('sourceAction').value === 'add') {
+                            if (rig.lamps.length >= MAX) return toast('All eight lights are in use')
+                            mark()
+                            rig.lamps.push(recipe(j + SOURCES_AT).lamps[0])
+                            rig.solo = -1
+                            showDevice(rig.lamps.length - 1)
+                        } else {
+                            mark()
+                            preset(SOURCES_AT + j)
+                            all('[data-source]').forEach(el => el.classList.toggle('on', el === b))
+                        }
+                    })
+            )
+            filterLights()
         } else if (lightTab === 1) {
             html('browse', modifierTiles())
             connectModifiers($('browse'))
@@ -1881,6 +2253,7 @@ async function start({resume, choice}) {
         )
     }
     function library(name) {
+        const other = name !== which
         which = name
         $('library').hidden = !which
         all('#rail button[data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === name))
@@ -1931,9 +2304,11 @@ async function start({resume, choice}) {
         } else {
             html(
                 'contents',
-                '<strong>Set layout</strong><select id="roomChoice"><option value="auto">Auto · match size</option><option value="Light box">Jewelry Lightbox</option><option value="Tabletop">Product Atelier</option><option value="Studio">Portrait Loft</option><option value="Soundstage">Automotive Soundstage</option></select><p class="hint">Changes the working set. The shot keeps its lighting and scale.</p><a href="' +
-                    DOCS +
-                    'studios/index.html" target="_blank" class="flat full" style="display:block;margin-bottom:12px">Explore four studios ↗</a>' +
+                '<div id="setTiles" class="tiles"><div class="kicker">Sets with their own light</div><p class="hint">They light the photo.</p>' +
+                    setTiles(value => value.startsWith('set:')) +
+                    '<div class="kicker">Studios for your lights</div><p class="hint">The room around the equipment. The photo stays as it is.</p>' +
+                    setTiles(value => !value.startsWith('set:')) +
+                    '</div><label class="check"><input id="roomAuto" type="checkbox">Studio by the size of the subject</label>' +
                     materialPanel() +
                     '<strong>Backdrop tint</strong>' +
                     tints(['#f1d5ae', '#ffffff', '#c3c6cc', '#797d86', '#262427', '#14333c'], rig.bg) +
@@ -1967,14 +2342,9 @@ async function start({resume, choice}) {
                         $('contents').scrollTop = y
                     })
             )
-            $('roomChoice').value = stage
-            $('roomChoice').onchange = e => {
-                mark()
-                stage = e.target.value
-                updateRoom()
-                dirty = true
-                $('setHome').click()
-            }
+            $('roomAuto').onchange = () => pickStudio($('roomAuto').checked ? 'auto' : studioNow())
+            all('#setTiles button').forEach(b => (b.onclick = () => pickStudio(b.dataset.set)))
+            markStudio()
             bindTints($('contents'), c => (rig.bg = c))
             $('shade').onclick = () => {
                 rig.shadow = !rig.shadow
@@ -2009,13 +2379,18 @@ async function start({resume, choice}) {
         }
         icons()
         syncRanges($('contents'))
+        if (other) $('contents').scrollTop = 0
     }
     $('contents').addEventListener('scroll', renderTiles, {passive: true})
     // The compact strip and the library share one offscreen preview per rig.
     const strip = $('looks')
     function looks() {
         const top = recommended
-        const order = new Set([...(top[models[subject]?.id] || []), ...rigs.keys()])
+        const order = new Set([
+            ...(current >= SOURCES_AT && current < BUILT_IN ? ids.map((_, j) => SOURCES_AT + j) : []),
+            ...(top[models[subject]?.id] || []),
+            ...rigs.keys(),
+        ])
         strip.replaceChildren()
         for (const i of order) {
             if (!listed(i)) continue
@@ -2042,7 +2417,7 @@ async function start({resume, choice}) {
             scheduled = false
             if (!group) return
             if ($('motionEditor')?.open) return
-            if (recording || spin || drag || performance.now() < interactiveUntil || $('dialog').open) {
+            if (recording || preparing || spin || drag || performance.now() < interactiveUntil || $('dialog').open) {
                 setTimeout(renderTiles, 180)
                 return
             }
@@ -2062,6 +2437,11 @@ async function start({resume, choice}) {
                     continue
                 }
                 const light = recipe(i)
+                if (light.lamps[0].source) {
+                    // a set is heavy to draw for its tile: its picture
+                    pic.style.background = `url(${SETS}sources/${light.lamps[0].source}.webp) right center/200% auto no-repeat`
+                    continue
+                }
                 if (!hasRoom(light.room)) {
                     // drawn once its environment is here; asked for once
                     if (!askedRooms.has(light.room)) loadRoom(light.room).then(renderTiles, console.error)
@@ -2150,7 +2530,9 @@ async function start({resume, choice}) {
         if (!group) return
         const i = shots.length
         if (i >= 16) return toast('The contact sheet holds 16 shots.')
-        shots.push(saveState('Take ' + (i + 1)))
+        mark()
+        autoShots = false
+        shots = [...shots, saveState('Take ' + (i + 1))]
         all('#shots button').forEach(b => b.classList.remove('on'))
         selectedShot = i
         shotTile(shots[i], i)
@@ -2282,6 +2664,10 @@ async function start({resume, choice}) {
         current = rigId
         rig = recipe(rigId)
     }
+    if (rigId >= SOURCES_AT && rigId < BUILT_IN) {
+        lightTab = 3
+        category = ''
+    }
     if (rigId >= 20 && rigId <= 25) category = '20,21,22,23,24,25'
     mode(['set', 'split'].includes(view) ? view : 'shot')
     if (innerWidth <= 1050) library('')
@@ -2389,8 +2775,20 @@ async function start({resume, choice}) {
         },
         onExport,
     }
+    let filmFirst = false // the first page asked for a film: the full studio, with Motion Studio open
     const {connect} = await import('./cloud/connect')
     cloud = connect(studio)
+    // the logo leads to the first page, which offers the last project: the last change is written before the page goes
+    document.addEventListener('click', async e => {
+        const link = e.target.closest?.('#home, #easyLogo a')
+        if (!link || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        try {
+            await cloud.keep()
+        } finally {
+            location.assign(link.href)
+        }
+    })
     const resumed = !!resume && (await cloud.resume(resume))
     const goal = resumed
         ? null
@@ -2433,17 +2831,37 @@ async function start({resume, choice}) {
     draw()
     mini.draw()
     requestAnimationFrame(frame)
-    if (params.get('quick') === '1') {
+    useInventory(renderer) // the photo is there: now what may be newer than what is built in
+    if (params.get('quick') !== '1') rememberScreen(false)
+    if (params.get('quick') === '1' && goal?.film) {
+        setScreen(false, {model: models[subject].id, view: 'motion'})
+        document.documentElement.classList.remove('openingQuick')
+        filmFirst = true
+    } else if (params.get('quick') === '1') {
         const quickStyle = i => {
             const style = recipe(i)
             style.shadow = rig.shadow
             if (rig.surface === 'plain') Object.assign(style, {bg: rig.bg, surface: 'plain', textureAmount: 0})
+            // a style that is white is the white of a shop, without paper
+            else if (style.bg === '#ffffff') Object.assign(style, {surface: 'plain', textureAmount: 0, sheen: 0})
             return style
         }
         const {quickEditor} = await import('./quick.js')
+        const {sizeOf: photoSize} = await import('./goals.js')
+        const fileName = (...more) =>
+            [subjectTitle(), ...more]
+                .map(part => part.trim().replace(/[^\p{L}\p{N}.-]+/gu, '-'))
+                .join('_')
+                .slice(0, 170)
+        let framings = {}
         quick = quickEditor({
             state: () => ({rig, cam, current, subject, models, loading, recording, choices, variant, rot, spin}),
             cloud,
+            /** What opens this again: the link, or the sample that is there without one */
+            asks() {
+                const link = linkAsks()
+                return Object.keys(link).length || own(models[subject]) ? link : {model: models[subject].id}
+            },
             thumbnail,
             chooseModel,
             photoNav,
@@ -2478,21 +2896,21 @@ async function start({resume, choice}) {
                 dimensions()
                 dirty = changed = true
             },
-            async saveVideo(progress, cancelled) {
+            async saveVideo(progress, cancelled, look) {
                 if (recording || loading || !group) return
                 setSpin(false)
+                rot = 0 // the film starts as the photo is framed, wherever the preview stopped
                 recording = true
-                const width = 2 * Math.round(540 * Math.min(ratio, 1)),
-                    height = 2 * Math.round(540 / Math.max(ratio, 1))
+                const [width, height] = photoSize(cam.aspect, true)
                 try {
                     const {exportFilm} = await import('./video.js')
                     const blob = await exportFilm({
                         canvas,
                         width,
                         height,
-                        formats: ['webm'],
+                        formats: ['mp4', 'webm'],
                         fallback: true,
-                        fps: 24,
+                        fps: 30,
                         seconds: 6,
                         progress,
                         cancel: cancelled,
@@ -2501,7 +2919,7 @@ async function start({resume, choice}) {
                     if (cancelled()) return
                     if (!blob?.size) throw Error('The browser returned an empty video. Try again.')
                     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm'
-                    save(blob, (subjectTitle().replace(/[^a-zA-Z0-9.-]+/g, '-') || 'product') + '-360.' + ext)
+                    save(blob, fileName(look, '360', width + 'x' + height) + '.' + ext)
                     toast('Video ready · 6 seconds · ' + ext.toUpperCase())
                 } catch (e) {
                     toast(e.message || 'Unable to save this video.')
@@ -2522,6 +2940,7 @@ async function start({resume, choice}) {
                 photoNav.switchTo(false)
             },
             advanced() {
+                if (autoShots && shotEdited()) startShots() // they were made before the look was chosen
                 dimensions()
                 select(0)
                 looks()
@@ -2549,7 +2968,17 @@ async function start({resume, choice}) {
                 dirty = changed = true
             },
             frame(aspect, angle) {
+                // a format comes back framed as it was left, from the same angle
+                const view = JSON.stringify([subject, cam.angle, cam.elevation, cam.lens])
+                if (framings.view !== view) framings = {view}
+                framings[cam.aspect] = {x: cam.x, y: cam.y, dist: cam.dist, zoom: cam.zoom}
+                const before = !angle && aspect !== cam.aspect && framings[aspect]
                 cam.aspect = $('aspect').value = aspect
+                if (before) {
+                    Object.assign(cam, before)
+                    syncCamera()
+                    return dimensions()
+                }
                 if (angle === 'front') Object.assign(cam, {angle: 0, elevation: 4})
                 if (angle === 'side') Object.assign(cam, {angle: 40, elevation: 16})
                 if (angle === 'above') Object.assign(cam, {angle: 0, elevation: 84})
@@ -2557,17 +2986,17 @@ async function start({resume, choice}) {
                 syncCamera()
                 dimensions()
             },
-            async download() {
+            async download(clear, look) {
                 if (recording || loading || !group) return
                 recording = true
                 try {
-                    const width = 2 * Math.round(1024 * Math.min(ratio, 1)),
-                        height = 2 * Math.round(1024 / Math.max(ratio, 1))
-                    draw(width, height, rig, cam, rot, false)
-                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
-                    save(blob, (subjectTitle().replace(/[^a-zA-Z0-9.-]+/g, '-') || 'photo') + '-' + width + 'x' + height + '.png')
+                    const [width, height] = photoSize(cam.aspect)
+                    const step = done => toast('Saving the photo… ' + Math.round(done * 100) + '%')
+                    const blob = await png(width, height, {clear: clear && !hasSet(), step})
+                    save(blob, fileName(look, ...(clear && !hasSet() ? ['transparent'] : []), width + 'x' + height) + '.png')
                     toast('Photo ready · ' + width + ' × ' + height + ' px')
                 } catch (e) {
+                    console.error(e)
                     toast('Unable to save this photo. Please try again.')
                 } finally {
                     recording = false
@@ -2580,8 +3009,24 @@ async function start({resume, choice}) {
         dimensions()
         draw()
     }
+    if (!quick) {
+        // opened in the full studio: Quick edit is not loaded, so the way back is a new page with the same project
+        const back = document.createElement('button')
+        back.id = 'quickBack'
+        back.title = 'Return to quick edit'
+        back.setAttribute('aria-label', back.title)
+        back.innerHTML = '<i data-lucide="wand-sparkles"></i>'
+        back.onclick = async () => {
+            await cloud.touch()
+            setScreen(true)
+            location.reload()
+        }
+        $('rail').prepend(back)
+        icons()
+    }
     cloud.start()
-    async function openMotion() {
+    async function openMotion(index) {
+        const lightIndex = Number.isInteger(index) ? index : -1
         if (recording || loading || !group || quick?.active() || $('dialog').open) return
         const wasLive = live,
             wasSpin = spin
@@ -2602,11 +3047,18 @@ async function start({resume, choice}) {
                 d,
                 center,
                 choices,
+                // the person's light and backdrop, not the ones the sample comes with: the film goes on with them
+                ownLight: current !== (models[subject].preset ?? 0) || rig.surface === 'plain' || shotEdited(),
                 save,
                 canvas,
-                takes: [saveState('Current photo'), ...structuredClone(shots)],
+                // the shots the studio made itself have the light it began with: the film is of the photo as it is now
+                takes: [
+                    saveState('Current photo'),
+                    ...structuredClone(autoShots ? shots.map(s => ({...s, lighting: rig, current, variant})) : shots),
+                ],
                 title: subjectTitle(),
                 id: models[subject].id,
+                lightIndex,
                 project: editsByModel.get(subject),
                 saved: savedMotion.get(subject),
                 remember: p => {
@@ -2614,7 +3066,7 @@ async function start({resume, choice}) {
                     editsByModel.set(subject, p)
                 },
             }
-            await direct(api, params.get('template'))
+            await direct(api, lightIndex >= 0 ? 'source' : params.get('template') || (rig.lamps[0]?.source ? 'source' : null))
         } catch (e) {
             console.error(e)
             toast('Motion Studio · ' + e.message)
@@ -2635,7 +3087,8 @@ async function start({resume, choice}) {
     }
     $('motionStudio').disabled = false
     $('motionStudio').onclick = openMotion
-    if (view === 'motion' && !quick?.active()) openMotion()
+    window.addEventListener('outside-ready', () => (dirty = true))
+    if ((view === 'motion' || filmFirst) && !quick?.active()) openMotion()
     if (params.get('trace') === '1' && view !== 'motion') toggleTrace(true)
     if (['render', 'trace', 'film'].includes(view)) openRender({first: view})
     /** `first`: the output the link asks for (`view=render|film|trace`). */
@@ -2653,6 +3106,8 @@ async function start({resume, choice}) {
                 exportMap,
                 canvas,
                 draw,
+                png,
+                hasSet: hasSet(),
                 capture,
                 placeCamera,
                 rig,

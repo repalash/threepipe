@@ -560,6 +560,9 @@ input[type='color']::-webkit-color-swatch {
 .flat {
     background: #292b2f;
 }
+.full + .full {
+    margin-top: 8px;
+}
 .line {
     height: 1px;
     background: var(--edge);
@@ -667,6 +670,26 @@ dialog p {
 #toast {
     top: auto;
     bottom: 90px;
+}
+#load {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+/* only transform moves, so it goes on turning while the page is busy */
+#load > span {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2px solid #ffffff2e;
+    border-top-color: var(--orange);
+    animation: turn 0.8s linear infinite;
+    will-change: transform;
+}
+@keyframes turn {
+    to {
+        transform: rotate(1turn);
+    }
 }
 #drop {
     position: fixed;
@@ -3196,4 +3219,70 @@ body {
 button.beta:hover {
     background: #ff892e40;
     color: #ffd3a8;
+}
+/* the name leads to the first page */
+#home,
+#easyLogo a {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+    color: inherit;
+    text-decoration: none;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+/* A note with a button */
+#toast button {
+    pointer-events: auto;
+    display: inline-flex;
+    height: 28px;
+    margin: -4px -6px -4px 12px;
+    padding: 0 10px;
+    border-radius: 7px;
+    background: #3a3b41;
+    color: #fff;
+    font-weight: 600;
+}
+/* A shot whose changes are not saved in it */
+#shots button.edited::before {
+    content: 'Edited';
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    z-index: 1;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #16171ad9;
+    color: #ffb066;
+    font-size: 10.5px;
+    line-height: 16px;
+}
+#shots button {
+    position: relative;
+}
+#contents #setTiles > :is(.kicker, .hint) {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+#contents #setTiles > .hint + button {
+    margin-top: 0;
+}
+#contents #setTiles > button + .kicker {
+    margin-top: 10px;
+}
+.fixture.roomLight {
+    border-top: 1px solid #ffffff12;
+}
+#beforeTag button {
+    display: inline-flex;
+    height: 22px;
+    margin: -3px -6px -3px 8px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--orange);
+    color: #1b1205;
+    font-size: 11px;
+    font-weight: 600;
+    pointer-events: auto;
 }

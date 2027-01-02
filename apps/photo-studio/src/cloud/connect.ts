@@ -1,9 +1,10 @@
+import {forgetLink} from '../page.js'
 import {type CatalogKind, catalogPreset, hasPresets} from '../catalog'
 import {cleanName} from '../setup.js'
 import {AccountDialog} from './account-dialog'
 import {browseCatalog, useCard} from './catalog-dialog'
 import './cloud.css'
-import {askName, el, iconButton, openDialog, spacer} from './dom'
+import {askName, el, icon, iconButton, openDialog, spacer} from './dom'
 import type {Draft} from './draft'
 import {messageOf, StudioDrive} from './drive'
 import {writePreset} from './project'
@@ -22,7 +23,10 @@ const keepAll = {
 /** Adds the account, projects and the catalog to the studio (app.js): its buttons, its dialogs, and saving. */
 export function connect(studio: Studio) {
     const drive = new StudioDrive(), signedIn = () => drive.auth.signedIn
-    const projects = new Projects(studio, drive, {changed: paint, conflict: conflictDialog, keepAll: keepAll.get})
+    const projects = new Projects(studio, drive, {changed() {
+        paint()
+        if (projects.doc && !projects.doc.pristine) forgetLink()
+    }, conflict: conflictDialog, keepAll: keepAll.get})
     const dialog = new AccountDialog({studio, projects, drive, save, signIn: signInThen, signedOut, keepAll})
     drive.auth.onChange = accountChanged // in another tab
     let ready = false, resumed: Draft | null = null
@@ -141,8 +145,8 @@ export function connect(studio: Studio) {
 
     // ---- the buttons ----
 
-    const saveButton = (id: string) => Object.assign(iconButton('cloud-upload', 'Save project', save), {id})
-    const accountButton = (id: string) => el('button', {type: 'button', id, onclick: () => dialog.show()})
+    const saveButton = (id: string) => Object.assign(iconButton('save', 'Save project', save), {id})
+    const accountButton = (id: string) => el('button', {type: 'button', id, onclick: () => dialog.show()}, icon('user'), el('span'))
     // Save and Projects next to the project's name, the account at the end
     document.getElementById('project')!.after(saveButton('saveProject'), Object.assign(iconButton('folder', 'Projects', () => dialog.show('projects', 'projects', true)), {id: 'projects'}))
     document.querySelector('header .right')!.append(accountButton('account'))
@@ -155,7 +159,7 @@ export function connect(studio: Studio) {
         }
         for (const b of document.querySelectorAll<HTMLElement>('#account,#easyAccount')) {
             b.classList.toggle('signedIn', signedIn())
-            b.textContent = signedIn() ? (email[0] ?? '?').toUpperCase() : 'Sign in'
+            b.querySelector('span')!.textContent = signedIn() ? (email[0] ?? '?').toUpperCase() : 'Sign in'
             b.title = signedIn() ? email : 'Sign in to keep your work'
             b.setAttribute('aria-label', b.title)
         }
@@ -192,11 +196,15 @@ export function connect(studio: Studio) {
             before.before(saveButton('easySaveProject'), accountButton('easyAccount'))
             paint()
         },
-        /** Keeps the project on this device now, before something takes the page away. */
+        /** Whether nobody changed anything since it opened: then it is kept nowhere. */
+        untouched: () => projects.doc?.pristine ?? true,
+        /** Keeps the project from now on, as if something had changed. */
+        touch: () => projects.touch(),
+        /** Keeps the project on this device now, before something takes the page away; done when it is written. */
         keep() {
             projects.look()
             const doc = projects.doc
-            if (doc && !doc.pristine && doc.now !== doc.kept) void projects.keep(doc)
+            return doc && !doc.pristine && doc.now !== doc.kept ? projects.keep(doc) : projects.kept()
         },
         /** Opens the project of the last visit, or the one the person was on when they left to sign in. */
         async resume(draft: Draft): Promise<boolean> {

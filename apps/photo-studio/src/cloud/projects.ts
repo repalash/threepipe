@@ -99,7 +99,7 @@ export class Projects {
         if (this._failure) return {text: 'Not saved: ' + this._failure, state: 'bad'}
         if (d.saved) return d.sent === d.now ? {text: 'Saved', state: 'saved'} : {text: 'Saving soon', state: ''}
         if (d.pristine) return {text: '', state: ''}
-        return this.storage ? {text: 'On this device', state: ''} : {text: 'Not saved', state: 'bad'}
+        return this.storage ? {text: this._drive.auth.signedIn ? 'Not in your account yet' : 'On this device', state: ''} : {text: 'Not saved', state: 'bad'}
     }
 
     // ---- what is on screen ----
@@ -147,6 +147,15 @@ export class Projects {
         d.account = account
     }
 
+    /** The project on screen is the person's from now on, changed or not. */
+    touch(): Promise<boolean> {
+        this.look()
+        const d = this.doc
+        if (!d) return Promise.resolve(false)
+        d.pristine = false
+        return d.now !== d.kept || !d.keptAt ? this.keep(d) : Promise.resolve(true)
+    }
+
     /** The picture of the project, if it is the one on screen. */
     private _pictureOf = (d: Doc, size?: number) => d === this.doc && d.model === this._studio.subject()
         ? this._studio.picture(size).catch(() => null) : Promise.resolve(null)
@@ -182,6 +191,8 @@ export class Projects {
         return kept
     }
     private _keeping: Promise<unknown> = Promise.resolve()
+    /** When what is being written is written. */
+    kept = () => this._keeping
 
     private async _keep(d: Doc, then?: Draft['then']): Promise<boolean> {
         const now = d.now
@@ -347,7 +358,10 @@ export class Projects {
         if (this.doc && this._canAutosave(this.doc)) await this.save(this.doc)
         const {project, saved} = await this._drive.readProject(item)
         const opened = await this._open(project, {saved})
-        if (opened) this.doc!.sent = this.doc!.now
+        if (opened) {
+            this.doc!.sent = this.doc!.now
+            void this.keep(this.doc!) // a reload comes back to it, changed or not
+        }
         return opened
     }
 
@@ -374,6 +388,7 @@ export class Projects {
         d.pristine = !!draft.pristine
         if (!draft.unsaved) d.sent = d.now
         if (draft.pristine) await dropDraft(draft.id)
+        else void this.keep(d) // now the last one: a reload comes back to it, changed or not
         return true
     }
 

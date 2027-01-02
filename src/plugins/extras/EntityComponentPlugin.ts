@@ -657,19 +657,19 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
         if (!obj) return
         const data = EntityComponentPlugin.GetObjectData(obj)
 
-        // Remove getComponent method from object
-        if (obj.getComponent) {
-            delete obj.getComponent
-        }
+        // with a componentType only the components of that type go (removeComponentType), the object stays in the scene
+        if (!e.componentType) {
+            // Remove getComponent method from object
+            if (obj.getComponent) {
+                delete obj.getComponent
+            }
 
-        // remove ui config by tags
-        if ((obj as any)._compUiInit && obj.uiConfig?.children) {
-            (obj as any)._compUiInit = false
-            obj.uiConfig.children = obj.uiConfig.children.filter(c=>{
-                if (typeof c === 'object' && c.tags && Array.isArray(c.tags) && c.tags.includes(EntityComponentPlugin.PluginType)) {
-                    return false
-                }
-            })
+            // remove ui config by tags
+            if ((obj as any)._compUiInit && obj.uiConfig?.children) {
+                (obj as any)._compUiInit = false
+                obj.uiConfig.children = obj.uiConfig.children.filter(c=>
+                    !(typeof c === 'object' && Array.isArray(c.tags) && c.tags.includes(EntityComponentPlugin.PluginType)))
+            }
         }
 
         if (!data) return
