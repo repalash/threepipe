@@ -280,7 +280,15 @@ await test('a wrong number is refused, and a project that changes too much in a 
     const note = () => call(ann.key, 'POST', `/factory/${H}/nodes/world/events`, {type: 'note', says: 'x'})
     is(await note(), 200)
     const project_id = is(await admin('projects/select', {where: `slug == "${H}"`, select: 'id'}), 200)[0].id
-    for (let i = 0; i < 27; i++) is(await admin('graph_events/insert', {values: {project_id, node: 'x' + i, rev: 1, at: Date.now(), data: JSON.stringify({x: 'x'.repeat(1_950_000)})}}), 200)
+    // 20 nodes of 90 KB, and 49 MB of history in letters of two bytes each: the limit is in bytes
+    const big = Array.from({length: 20}, (_, i) => ({id: 'big' + i, rev: 0, set: {kind: 'thing', name: 'Big', says: 'x', in: 'world', text: 'x'.repeat(90_000)}})), put = nodes => call(ann.key, 'PUT', `/factory/${H}/nodes`, {nodes})
+    for (const half of [big.slice(0, 10), big.slice(10)]) is(await put(half), 200)
+    const history = n => admin('graph_events/insert', {values: {project_id, node: 'x' + n, rev: 1, at: Date.now(), data: JSON.stringify({x: 'ü'.repeat(980_000)})}})
+    for (let n = 0; n < 25; n++) is(await history(n), 200)
+    // a small request that changes them all would keep all of them once more
+    is(await put(big.map(({id}) => ({id, rev: 1, set: {keep: 'x'}}))), 429)
+    is(await put([{id: 'big0', rev: 1, set: {keep: 'x'}}]), 200)
+    is(await history(25), 200)
     is(await note(), 429)
     is(await call('', 'GET', '/factory/' + H), 200)
     is(await call(ann.key, 'DELETE', '/factory/' + H), 200)
