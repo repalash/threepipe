@@ -30,7 +30,7 @@ function typeset(ctx, text, size, room) {
     }
 }
 export function renderEngine(api) {
-    const {root, renderer, canvas, scene, camera, d, center, setup, prepare, choices} = api
+    const {root, renderer, canvas, camera, d, center, setup, paint: expose, prepare, choices} = api
     const hand = api.id === 'watch' ? root.getObjectByName('Vermilion') : null,
         angle = hand?.rotation.z
     const origin = root.position.clone()
@@ -102,7 +102,7 @@ export function renderEngine(api) {
         camera.updateMatrixWorld()
         if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false)
         setup(light, d, center, moved, fast)
-        renderer.render(scene, camera)
+        expose()
         const ctx = out.getContext('2d')
         ctx.drawImage(canvas, 0, 0)
         if (!clip.title && !clip.line) return

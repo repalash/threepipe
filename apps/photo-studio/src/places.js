@@ -1,0 +1,292 @@
+// The walk-in studios: whole rooms to photograph in. A lighting has one as `place`. The room has its own renderer (studios/render.js), which
+// draws it into one linear picture with depth; the product is drawn into that same picture, so both get the same contact shading, glow and film
+// curve. Lamp 1 is the sun of the room, and the product is lit by the room too: the environment `place:<id>` is what one sees from its stand.
+import * as T from 'threepipe'
+import {loft} from './studios/loft.js'
+
+const v = (...a) => new T.Vector3(...a)
+export const places = {
+    // `stand`: the middle of the plinth's top, in metres. `floor`: where a product too large for the plinth stands, and how large it can be
+    loft: {name: 'Daylight Loft', short: 'Daylight loft', config: loft, stand: [4.5, 0.856, 2.7], top: 0.4, floor: [4.5, 0.006, 2.7], room: 2.2, size: [9, 4.8, 12], cut: 3.2, front: 0.95},
+}
+export const placeIDs = Object.keys(places)
+export const placePicture = id => places[id].config.files + 'picture.webp'
+/** The place of this lighting, as the environment it needs */
+export const placeRoom = id => 'place:' + id
+
+/** One length of a product of `d` metres, in metres of the room: its real size, as far as the room has space for it */
+export const unitIn = (id, d) => Math.min(d, places[id].room)
+
+/** A studio for this renderer. The photo and the set view have one each. */
+export async function openPlace(id, gl, samples = 4) {
+    const {create} = await import('./studios/render.js'),
+        spot = places[id],
+        studio = await create(gl, spot.config, samples),
+        {scene: room, layers, u} = studio
+    for (const name of ['Camera', 'Head', 'Lead']) layers[name].visible = false // the camera is the person's
+    const plinth = layers.Shoot.children.filter(o => o.userData.finish === 'stone')
+    layers.Subject.clear()
+    layers.Subject.visible = false
+    const eye = new T.PerspectiveCamera(), // the camera in metres of the room
+        seen = new T.PerspectiveCamera(), // a camera of the room in metres of the product: the same picture, the same depths
+        behind = new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false}),
+        origin = v(),
+        drawing = new T.Vector2()
+    // Glass shows what is behind it. For the product that is the picture of the room, which its own scene does not have
+    const picture = image =>
+        new T.ShaderMaterial({
+            uniforms: {image: {value: image}},
+            depthTest: false,
+            depthWrite: false,
+            vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+            fragmentShader: 'varying vec2 v;uniform sampler2D image;void main(){gl_FragColor=vec4(texture2D(image,v).rgb,1.);}',
+        })
+    const view = new T.Mesh(new T.PlaneGeometry(2, 2), picture(behind.texture))
+    view.frustumCulled = false
+    view.renderOrder = -1000
+    const copy = new T.FullScreenQuad(picture(null))
+    const seenFrom = [] // where each lamp was when its shadows were drawn
+    let scale = 1,
+        unit = 1,
+        glass = false,
+        reached = 1,
+        turn = 0,
+        sun = '',
+        others = '',
+        stood = '',
+        products
+    studio.aim.draw = (camera, rt) => {
+        if (!products) return
+        seen.copy(camera, false)
+        seen.position.sub(origin).divideScalar(scale)
+        seen.near = camera.near / scale
+        seen.far = camera.far / scale
+        seen.updateProjectionMatrix()
+        seen.updateMatrixWorld()
+        const clears = gl.autoClear,
+            back = products.background
+        gl.autoClear = false
+        products.background = null // a colour there would clear the room
+        if (glass) {
+            if (behind.width !== rt.width || behind.height !== rt.height) behind.setSize(rt.width, rt.height)
+            copy.material.uniforms.image.value = rt.texture
+            gl.setRenderTarget(behind)
+            copy.render(gl)
+            products.add(view)
+        }
+        gl.setRenderTarget(rt)
+        gl.render(products, seen)
+        view.removeFromParent()
+        products.background = back
+        gl.autoClear = clears
+    }
+    /** The plan of the room: from far above, without what hangs below the ceiling */
+    function fromAbove(camera) {
+        const height = 60,
+            tall = camera.top * scale
+        eye.copy(new T.PerspectiveCamera(), false)
+        eye.up.copy(camera.up)
+        eye.position.copy(camera.position).multiplyScalar(scale).add(origin).setY(height)
+        eye.quaternion.copy(camera.quaternion)
+        eye.fov = T.MathUtils.radToDeg(2 * Math.atan(tall / (height - origin.y)))
+        eye.aspect = camera.right / camera.top
+        eye.near = height - spot.cut
+        eye.far = height + spot.size[1] + 1
+    }
+    const gear = ['Grip', 'Flag', 'Cart', ...Array.from({length: 8}, (_, i) => 'Stand' + i)].map(name => layers[name]).filter(o => o?.children.length)
+    const boxes = new Map(gear.map(o => [o, new T.Box3().setFromObject(o)]))
+    /** The equipment between the camera and the product */
+    function inTheWay() {
+        const product = origin.clone().add(v(0, unit / 2, 0)),
+            sight = new T.Ray(eye.position.clone(), product.clone().sub(eye.position).normalize()),
+            far = eye.position.distanceTo(product) - unit * 0.5,
+            at = v()
+        return gear.filter(o => {
+            const box = boxes.get(o).clone().expandByScalar(unit * 0.3)
+            return o.visible && (box.containsPoint(eye.position) || (sight.intersectBox(box, at) && at.distanceTo(eye.position) < far))
+        })
+    }
+    const withSubject = fn => {
+        layers.Subject.visible = true
+        fn()
+        layers.Subject.visible = false
+        reached = studio.sunSeen(unit)
+    }
+    return {
+        id,
+        studio,
+        /** The floor of the room, as the product has it */
+        get floorY() {
+            return -origin.y / scale
+        },
+        /** The plinth or the floor below the product, in metres of the product: [width, height] */
+        get stand() {
+            return [origin.y > 0.1 ? 0.46 : spot.size[0], Math.max(origin.y, 0.05)].map(size => size / scale)
+        },
+        /** About how far the walls are from the product, in its metres */
+        get far() {
+            return 2.2 / scale
+        },
+        /** Metres of the room in one of the product's */
+        get scale() {
+            return scale
+        },
+        /** Keeps a camera inside the walls */
+        keepInside(p) {
+            const at = p.multiplyScalar(scale).add(origin)
+            for (const [i, axis] of ['x', 'y', 'z'].entries()) at[axis] = T.MathUtils.clamp(at[axis], 0.12, spot.size[i] - 0.3)
+            return at.sub(origin).divideScalar(scale)
+        },
+        /**
+         * A camera of the photo stays in the room, in front of the paper. It comes closer on its line of sight, with a wider lens: the product
+         * keeps its place and its size in the picture.
+         */
+        keepCamera(camera, center) {
+            const at = v().copy(camera.position).multiplyScalar(scale).add(origin),
+                ahead = camera.getWorldDirection(v()),
+                far = v().copy(center).sub(camera.position).dot(ahead) * scale
+            const low = [0.15, 0.04, spot.front],
+                high = [spot.size[0] - 0.15, spot.size[1] - 0.25, spot.size[2] - 0.15]
+            let step = 0
+            for (const [i, axis] of ['x', 'y', 'z'].entries()) {
+                const over = at[axis] < low[i] ? low[i] - at[axis] : at[axis] > high[i] ? high[i] - at[axis] : 0
+                if (over && over * ahead[axis] > 0) step = Math.max(step, over / ahead[axis])
+            }
+            step = Math.min(step, far - unit * 0.75)
+            if (step <= 0) return
+            camera.position.addScaledVector(ahead, step / scale)
+            camera.fov = T.MathUtils.radToDeg(2 * Math.atan((Math.tan(T.MathUtils.degToRad(camera.fov) / 2) * far) / (far - step)))
+            camera.updateProjectionMatrix()
+            camera.updateMatrixWorld()
+        },
+        /** How much of the sun reaches the product, 0 to 1 */
+        get reached() {
+            return reached
+        },
+        /**
+         * Puts the product on its stand, and the sun where the first lamp is. `settled`: also what takes longer, the new surroundings.
+         * Answers with `{moved}`, when the light in the room is another one.
+         */
+        sync(scene, root, d, lamps, solo, pose, center, changed) {
+            products = scene
+            unit = unitIn(id, d)
+            const small = unit <= spot.top,
+                where = unit + '/' + d
+            let shadow = false
+            const elsewhere = where !== stood // a product that only turns changes its shadow, and nothing it sees
+            if (changed || elsewhere) {
+                stood = where
+                shadow = true
+                scale = unit / d
+                origin.fromArray(small ? spot.stand : spot.floor)
+                if (plinth[0].visible !== small) sun = '' // the shadows and the light of the room are others without it
+                for (const o of plinth) o.visible = small
+                this.setProduct(root)
+                studio.aimProduct(origin.clone().add(v(0, unit / 2, 0)), unit, origin.y)
+            }
+            // The other lamps light the room as well
+            let n = 0,
+                lit = ''
+            for (const [i, l] of lamps.entries()) {
+                if (!i || n > 6 || !(solo < 0 ? l.on : solo === i)) continue
+                const {pos, aim} = pose(l, d, center)
+                u.lampAt.value[n].copy(pos).multiplyScalar(scale).add(origin)
+                u.lampTo.value[n].copy(aim).sub(pos).normalize()
+                const light = new T.Color(l.color),
+                    power = (19 * 2 ** l.ev * l.w * l.h * unit * unit) / Math.PI
+                u.lampTint.value[n].set(light.r, light.g, light.b).multiplyScalar(power)
+                u.lampSize.value[n].set(l.w, l.h).multiplyScalar(unit)
+                const place = [u.lampAt, u.lampTo].map(({value}) => value[n].toArray()).join()
+                if (shadow || seenFrom[n] !== place) studio.lampShadows(n, u.lampAt.value[n], u.lampTo.value[n])
+                seenFrom[n] = place
+                lit += [place, u.lampTint.value[n].toArray(), u.lampSize.value[n].toArray()].join()
+                n++
+            }
+            u.lamps.value = n
+            const relit = lit !== others
+            others = lit
+            const l = lamps[0],
+                on = solo < 0 ? l.on : !solo,
+                now = [l.angle, l.elevation, l.ev, l.color, on].join()
+            if (now === sun) {
+                if (shadow) withSubject(studio.productShadow)
+                return {moved: elsewhere || relit}
+            }
+            sun = now
+            const a = T.MathUtils.degToRad(l.angle),
+                b = T.MathUtils.degToRad(Math.max(2, l.elevation))
+            u.L.value.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
+            u.daylight.value = on ? 3.56 * 2 ** (l.ev - SUN) : 0
+            u.sunTint.value.set(l.color)
+            withSubject(studio.refresh)
+            return {moved: true}
+        },
+        /** The meshes of the product once more, for the shadows of the sun in the room */
+        setProduct(root) {
+            const subject = layers.Subject,
+                into = new T.Matrix4().makeScale(scale, scale, scale).setPosition(origin),
+                each = new T.Matrix4()
+            glass = false
+            subject.clear()
+            const add = (geometry, matrix) => {
+                const o = new T.Mesh(geometry)
+                o.matrixAutoUpdate = false
+                o.matrix.multiplyMatrices(into, matrix)
+                subject.add(o)
+            }
+            root.updateMatrixWorld(true)
+            root.traverseVisible(o => {
+                const materials = o.isMesh ? [].concat(o.material).filter(m => m.visible !== false) : []
+                if (!materials.length) return
+                glass ||= materials.some(m => m.transmission > 0)
+                if (!o.isInstancedMesh) return add(o.geometry, o.matrixWorld)
+                for (let i = 0; i < o.count; i++) {
+                    o.getMatrixAt(i, each)
+                    add(o.geometry, each.premultiply(o.matrixWorld))
+                }
+            })
+        },
+        /** The photo: the room with the product in it, on film. `free`: without equipment between the camera and the product. */
+        paint(scene, camera, exposure = 1, free = false) {
+            this.expose(scene, camera, null, free)
+            studio.develop(eye, exposure)
+        },
+        /** Another picture of this room, as light, on the same film: a path traced one. It needs mipmaps, for the glow. */
+        develop: (light, exposure) => studio.develop(eye, exposure, light),
+        /** The picture before the film, as light; `copyTo`: also there */
+        expose(scene, camera, copyTo, free) {
+            const {width, height} = gl.getDrawingBufferSize(drawing)
+            products = scene
+            if (camera.isOrthographicCamera) fromAbove(camera)
+            else {
+                eye.copy(camera, false)
+                eye.position.multiplyScalar(scale).add(origin)
+                eye.near = T.MathUtils.clamp(camera.position.length() * scale * 0.1, 0.002, 0.025)
+                eye.far = 120
+            }
+            eye.updateProjectionMatrix()
+            eye.updateMatrixWorld()
+            // A photo for a file is made of many, each a fraction of a pixel beside the last (smooth.js): that is its smoothing
+            turn = camera.view?.enabled ? turn + 1 : 0
+            const picture = studio.expose(eye, width, height, turn, free ? inTheWay() : [])
+            if (!copyTo) return
+            copy.material.uniforms.image.value = picture.texture
+            gl.setRenderTarget(copyTo)
+            copy.render(gl)
+            gl.setRenderTarget(null)
+        },
+        /** What the product sees of the room, as an environment map */
+        surroundings: () => ({width: 512, height: 256, data: studio.surroundings(origin.clone().add(v(0, Math.max(0.03, unit / 2), 0)))}),
+        warm: () => gl.compileAsync(room, eye),
+    }
+}
+/** The power of lamp 1, in EV, at which the sun is as strong as the studio was made for */
+const SUN = 5
+/** The lighting of each studio. The room itself is the fill, so there are few lamps. */
+export function makePlaces(panel, rig, settings, last) {
+    const add = (id, bg, lamps) => {
+        rig(places[id].name, bg, 1, lamps, 0, 0, 'paper', 0.5, 0)
+        Object.assign(settings.get(last()), {place: id, room: placeRoom(id)})
+    }
+    add('loft', '#d9ccb8', [{...panel('Afternoon sun', -68.6942, 17, 3.4, 0.8, 0.8, SUN, '#ffd8ab'), kind: 'spot', pattern: 0, cone: 60, feather: 0.1, shift: 0, roll: 0}])
+}

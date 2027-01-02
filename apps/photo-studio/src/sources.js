@@ -1,5 +1,6 @@
 import * as T from 'threepipe'
-import {ASSETS} from './assets.js'
+import {ASSETS, SETS} from './assets.js'
+import {placeIDs, placePicture, places} from './places.js'
 // name, control, default value, optical profile, reference material
 export const sources = {
     window: ['Garden window', 'Crossbar spacing', 0.58, 0],
@@ -22,7 +23,10 @@ export const sets = [
     ['Studio', 'Loft', 'studios/loft', 'Portrait Loft'],
     ['Soundstage', 'Soundstage', 'studios/soundstage', 'Automotive Soundstage'],
     ...ids.map((id, i) => ['set:' + id, SHORT[i], 'sources/' + id, sources[id][0]]),
+    ...placeIDs.map(id => ['place:' + id, places[id].short, placePicture(id), places[id].name]),
 ]
+/** The address of a picture of `sets` */
+export const setPicture = name => (name.startsWith('https:') ? name : SETS + name + '.webp')
 export function makeSources(panel, rig) {
     const src = (id, a, b, r, w, h, power, tint, extra = {}) => ({
         ...panel(sources[id][0], a, b, r, w, h, power, tint),

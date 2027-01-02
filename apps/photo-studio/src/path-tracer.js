@@ -15,6 +15,7 @@ const patches = [
     uniform sampler2D plate;
     uniform mat4 plateView;
     uniform bool plateOfSet;
+    uniform float plateFar;
     float pupilTransmission(uint i,vec3 p){
         if(i>=8u)return 1.;
         return beamMask((pupil[i]*vec4(p,1.)).xyz,cutoff[i]);
@@ -39,6 +40,19 @@ const patches = [
         }
     }
     if ( false ) {`,
+    ],
+    // A walk-in studio is the picture of the room, as far from the product as its walls. Beside the frame: what is around the product.
+    [
+        'gl_FragColor.rgb += sampleBackground( ray.direction, rand2( 2 ) ) * state.throughputColor;',
+        `
+    if ( plateFar > 0. ) {
+        vec4 onPlate = plateView * vec4( ray.origin + ray.direction * plateFar, 1. );
+        vec2 at = onPlate.xy / max( onPlate.w, 1.e-6 ) * .5 + .5;
+        bool inFrame = onPlate.w > 0. && all( lessThan( abs( at - .5 ), vec2( .5 ) ) );
+        gl_FragColor.rgb += state.throughputColor * ( inFrame || state.firstRay
+            ? textureLod( plate, clamp( at, vec2( .002 ), vec2( .998 ) ), 0. ).rgb
+            : environmentIntensity * sampleEquirectColor( envMapInfo.map, mat3( environmentRotation ) * ray.direction ) );
+    } else $&`,
     ],
     // clearcoatEval() written out: with its inout color, a coated metal came out black on some GPUs.
     [
@@ -73,7 +87,7 @@ export function patchMaterial(material) {
             throw Error('three-gpu-pathtracer changed: "' + there + '" is not in its shader once')
         material.fragmentShader = material.fragmentShader.replace(there, here)
     }
-    Object.assign(material.uniforms, {plate: {value: null}, plateView: {value: new Matrix4()}, plateOfSet: {value: false}})
+    Object.assign(material.uniforms, {plate: {value: null}, plateView: {value: new Matrix4()}, plateOfSet: {value: false}, plateFar: {value: 0}})
     material.uniforms.pupil = {value: Array.from({length: 8}, () => new Matrix4())}
     material.uniforms.cutoff = {value: Array.from({length: 8}, () => new Vector4(0, 1, 0, 0))}
 }
@@ -85,12 +99,14 @@ export class StudioPathTracer extends WebGLPathTracer2 {
         patchMaterial(this._pathTracer.material)
     }
     /** The picture of the backdrop, and the camera it was taken with (in the units of the traced scene). */
-    setPlate(texture, camera, ofSet) {
-        const {plate, plateView, plateOfSet} = this._pathTracer.material.uniforms
+    /** `far`: how far away what it shows is, where the traced scene has nothing; 0: it has everything */
+    setPlate(texture, camera, ofSet, far = 0) {
+        const {plate, plateView, plateOfSet, plateFar} = this._pathTracer.material.uniforms
         camera.updateMatrixWorld()
         plate.value = texture
         plateView.value.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix)
         plateOfSet.value = ofSet
+        plateFar.value = far
     }
     updateLights() {
         const {pupil, cutoff} = this._pathTracer.material.uniforms

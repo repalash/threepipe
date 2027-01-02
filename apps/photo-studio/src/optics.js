@@ -2,6 +2,7 @@ import {stageLibrary, loadLandscape} from './locations.js'
 import {resolve, fixture, ids} from './sources.js'
 import {readMaterials, surfaceControls, tileShader, swatches} from './materials.js'
 import {causticPass} from './crystal.js'
+import {openPlace, placeRoom} from './places.js'
 import {opticsFrame, mask, lightingGLSL} from './profiles.js'
 import {compileBoth} from './stages.js'
 import * as T from 'threepipe'
@@ -333,10 +334,20 @@ export async function createOptics(canvas) {
     scene.add(sky)
     const locations = stageLibrary(scene, {u, shadows})
     const environments = {}
+    const opened = {} // the walk-in studios (places.js)
     async function readEnvironment(id) {
+        if (id.startsWith('place:')) {
+            // what it looks like around the product is drawn when the sun and the product are there (setup)
+            opened[id] = await openPlace(id.slice(6), renderer)
+            environments[id] = {...environments.studio, own: false}
+            return
+        }
         const raw = await readMap(id)
-        const data = raw.data
-        prepareRoom(data, raw.width, raw.height, id)
+        prepareRoom(raw.data, raw.width, raw.height, id)
+        setEnvironment(id, raw)
+    }
+    function setEnvironment(id, raw) {
+        const {data} = raw
         const tex = new T.DataTexture(data, raw.width, raw.height, T.RGBAFormat, T.FloatType)
         tex.mapping = T.EquirectangularReflectionMapping
         tex.needsUpdate = true
@@ -344,7 +355,8 @@ export async function createOptics(canvas) {
         const env = pm.fromEquirectangular(tex)
         tex.dispose()
         pm.dispose()
-        environments[id] = {env, raw, data}
+        if (id.startsWith('place:') && environments[id].own) environments[id].env.dispose()
+        environments[id] = {env, raw, data, own: true}
     }
     await readEnvironment('studio')
     // One request for a room, however many ask for it at once; a failed one can be asked for again
@@ -426,16 +438,25 @@ export async function createOptics(canvas) {
         Object.assign(c, {left: -radius, right: radius, bottom: -radius, top: radius, near: 0.0005 * d, far: 4.5 * d})
         c.updateProjectionMatrix()
     }
+    let place = null
+    const stale = new Set()
     function setup(settings, d, center, changed, moving) {
         const {bg, ambient, exposure, solo, shadow} = settings
         const lamps = settings.lamps.map(resolve)
+        place = (settings.place && opened[placeRoom(settings.place)]) || null
+        if (place) {
+            // a room that is not as it was looks another way from the product: drawn when nothing moves
+            if (place.sync(scene, root, d, lamps, solo, pose, center, changed).moved) stale.add(place.id)
+            place.keepCamera(camera, center)
+            if (!moving && stale.delete(place.id)) setEnvironment(placeRoom(place.id), place.surroundings())
+        }
         locations.hide()
         sourceRoot.visible = false
         for (const [i, q] of sourceUV.entries()) {
             const l = lamps[i]
             q.set(l?.source ? ids.indexOf(l.source) + 1 : 0, l?.amount || 0, (l?.w || 1) * d, (l?.h || 1) * d)
         }
-        const room = environments[settings.room] || environments.studio
+        const room = environments[place ? placeRoom(place.id) : settings.room] || environments.studio
         scene.environment = room.env.texture
         raw = room.raw
         data = room.data
@@ -494,7 +515,7 @@ export async function createOptics(canvas) {
             e.params = params
             light.width = l.w * d
             light.height = l.h * d
-            light.intensity = 19 * 2 ** l.ev
+            light.intensity = 19 * 2 ** l.ev * (place && !i ? place.reached : 1)
             const distance = Math.max(0.1 * d, pos.distanceTo(aim))
             const flux = Math.min(18, (light.intensity * light.width * light.height) / distance ** 2)
             u.activeFlux.value[i].set(light.color.r, light.color.g, light.color.b).multiplyScalar(flux)
@@ -550,7 +571,7 @@ export async function createOptics(canvas) {
         for (const pane of [...covers, ...panes]) pane.visible = true
         scene.overrideMaterial = null
         if (bottle && shadow) caustics.draw(bottle, entries, d)
-        if (u.sheen.value > 0.001) {
+        if (u.sheen.value > 0.001 && !place) {
             const a = camera.aspect
             const k = Math.min(moving ? 320 : 980, Math.max(160, renderer.domElement.height * 0.86))
             reflected.setSize(Math.round(a * k), Math.round(k))
@@ -565,8 +586,13 @@ export async function createOptics(canvas) {
         }
         locations.sync({...settings, lamps}, d, center, pose)
         showSources(lamps, solo, d, center)
-        sky.visible = true
+        sky.visible = !place
         renderer.setRenderTarget(previous)
+    }
+    /** Draws what `setup` put in the scene on the canvas: the photo */
+    function paint() {
+        if (place) place.paint(scene, camera, renderer.toneMappingExposure, true)
+        else renderer.render(scene, camera)
     }
     function exportMap(settings, d, center, w = 2048) {
         // Linear pinhole probe at the subject center. Panels are intersected in
@@ -627,13 +653,16 @@ export async function createOptics(canvas) {
         root,
         scene,
         setup,
+        paint,
         prepare,
         exportMap,
         loadRoom,
         hasRoom: id => !!environments[id],
         /** Compiles what `setup` put in the scene, without holding up the page. */
-        warm: () => compileBoth(renderer, scene, camera, reflected),
+        warm: () => Promise.all([compileBoth(renderer, scene, camera, reflected), place?.warm()]),
         rawRoom: () => raw,
+        /** The walk-in studio of the last `setup`, or nothing (places.js) */
+        placeNow: () => place,
         roomData: environments.studio.raw,
     }
 }

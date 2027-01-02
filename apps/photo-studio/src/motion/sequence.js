@@ -175,6 +175,12 @@ export function build(api, kind) {
             if (c.move === 'finish' && choices.length < 2) c.move = 'sweep'
         })
     }
+    // in a walk-in studio (places.js) the film stays there, with its light
+    if (takes[0].lighting.place)
+        for (const c of p.clips) {
+            c.rig = -1
+            c.take.lighting = structuredClone(takes[0].lighting)
+        }
     return p
 }
 function watchView(c, t, u, ar, light, variant) {
