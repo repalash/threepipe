@@ -2779,6 +2779,206 @@ test('annotations-plugin', async({page}) => {
     }
 })
 
+// An AI that plays along (@threepipe/plugin-agent-socket/player), with a stand-in for agent-socket's runtime: it reads
+// the screen, and its cursor plays through threepipe's own picking, as the person's does.
+test('agent-player', async({page}) => {
+    await page.evaluate(() => {
+        const w = window as any
+        w.AgentSocket = {connect: async(options: any) => {
+            w.agentTools = options.tools
+            return {door: 'link', session: {
+                sessionId: 'session', resumeSecret: 'secret', mintAgentToken: async() => ({url: 'https://agentsocket.dev/v1/t/as_test/agents.md'}),
+                revokeAgentToken: async(token: string) => { w.revoked = token }, close: () => { w.sessionClosed = true },
+            }}
+        }}
+    })
+    const tool = async(path: string, o = {}) => page.evaluate(async([p, body]) => (window as any).agentTools.find((t: any) => t.path === p).handler({body}), [path, JSON.stringify({by: 'Tester', ...o})])
+    await page.getByRole('button', {name: 'Play with an AI'}).click()
+    await page.getByRole('button', {name: 'Make a link'}).click()
+    await expect(page.getByLabel('What to paste into the chat')).toHaveValue(/Play Nine Lamps with me.*as_test/)
+
+    const seen = await tool('/look')
+    expect(seen.says).toBe('Light every lamp: 4 are dark. Moves: 0')
+    expect(seen.things).toHaveLength(9)
+    expect(seen.buttons.map((o: any) => o.id)).toEqual(['New game', 'Play with an AI'])
+
+    // the first lamp is explained, and waits for the person
+    const first = tool('/do', {steps: [{say: 'This one turns five', tap: 'lamp B2', why: 'Four are dark.'}]})
+    await page.getByRole('button', {name: 'Go on'}).click()
+    expect((await first).did).toEqual(['Tapped "lamp B2".'])
+    const last = await tool('/do', {steps: [{tap: 'lamp A1'}, {tap: 'lamp C2'}]})
+    expect(last.screen.says).toBe('All lamps are lit, in 3 moves!') // the words of the page, not its own
+    // a question waits until the explanation is answered
+    await page.evaluate(() => (window as any).threeViewers[0].getPlugin('AgentPlayerPlugin').player._explained.clear())
+    const explains = tool('/do', {steps: [{tap: 'lamp A1'}]})
+    await expect(page.getByRole('button', {name: 'Go on'})).toBeVisible()
+    const asks = tool('/ask', {text: 'Another game?', options: ['Yes', 'Later']})
+    await page.waitForTimeout(300)
+    await page.getByRole('button', {name: 'Go on'}).click()
+    expect((await explains).did).toEqual(['Tapped "lamp A1".'])
+    await page.getByRole('button', {name: 'Later'}).click()
+    expect(await asks).toEqual({answer: 'Later'})
+    // and nothing is pressed when the person goes to another tab meanwhile
+    await page.getByRole('button', {name: 'New game'}).click()
+    const before = (await tool('/state')).moves, gone = tool('/do', {steps: [{tap: 'lamp C3'}]})
+    await page.evaluate(() => new Promise<void>(resolve => setTimeout(() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); resolve() }, 300)))
+    expect((await gone).did[0]).toMatch(/^Not done: the person does not look at the page/)
+    await page.evaluate(() => delete (document as any).hidden)
+    expect((await tool('/state')).moves).toBe(before)
+    // names in any script, and of signs only
+    await page.evaluate(() => {
+        for (const name of ['开始', '设置', 'की', 'को', '★', '♥']) {
+            const button = document.getElementById('hud')!.appendChild(Object.assign(document.createElement('button'), {textContent: name, className: 'named'}))
+            button.onclick = () => { (window as any).pressedName = name }
+        }
+    })
+    for (const name of ['设置', 'को', '♥']) {
+        await tool('/do', {steps: [{tap: name}]})
+        expect(await page.evaluate(() => (window as any).pressedName)).toBe(name)
+    }
+    expect((await tool('/do', {steps: [{tap: '☂'}]})).did[0]).toMatch(/^Not done: there is no "☂"/)
+    // what the person cannot press it cannot either, also not by a point of the page
+    await page.evaluate(() => { document.querySelectorAll<HTMLButtonElement>('.named')[0].disabled = true })
+    const shut = (await page.locator('.named').first().boundingBox())!
+    expect((await tool('/do', {steps: [{tap: [shut.x + 10, shut.y + 10]}]})).did[0]).toMatch(/^Not done: .* cannot be pressed now/)
+    expect(await page.evaluate(() => (window as any).pressedName)).toBe('♥')
+    await page.evaluate(() => document.querySelectorAll('.named').forEach(o => o.remove()))
+    // fields of every kind, one of them watched as React does it
+    await page.evaluate(() => {
+        document.getElementById('hud')!.insertAdjacentHTML('beforeend', '<div id="fields" style="pointer-events: auto"><label><input type="checkbox">Sound</label><label>Level<select><option>Easy</option><option>Hard</option></select></label>' +
+            '<input id="watched" placeholder="Your name"><button type="button" title="Help"><svg width="20" height="20"></svg></button></div>')
+        const input = document.getElementById('watched') as HTMLInputElement, own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!
+        let last = ''
+        Object.defineProperty(input, 'value', {get: () => own.get!.call(input), set: v => { last = v; own.set!.call(input, v) }})
+        input.addEventListener('input', () => { if (input.value !== last) (window as any).typed = input.value })
+    })
+    const fields = async() => (await tool('/look')).buttons.filter((o: any) => ['Sound', 'Level', 'Your name', 'Help'].includes(o.id)).map(({id, kind, on, value}: any) => ({id, kind, on, value}))
+    expect(await fields()).toEqual([{id: 'Sound', kind: 'switch'}, {id: 'Level', kind: 'list', value: 'Easy'}, {id: 'Your name', kind: 'text field', value: ''}, {id: 'Help'}])
+    expect((await tool('/do', {steps: [{tap: 'Sound'}, {tap: 'Level', write: 'hard'}, {tap: 'Your name', write: 'Ann'}]})).did).toHaveLength(3)
+    expect(await fields()).toMatchObject([{on: true}, {value: 'Hard'}, {value: 'Ann'}, {}])
+    expect(await page.evaluate(() => (window as any).typed)).toBe('Ann')
+    expect((await tool('/do', {steps: [{tap: 'Level'}]})).did[0]).toBe('Not done: "Level" is a list: give `write` with one of: Easy / Hard.')
+    await page.evaluate(() => document.getElementById('fields')!.remove())
+    // the picture has the canvas where it is on the page
+    await page.evaluate(() => { document.getElementById('canvas-container')!.style.width = '50%' })
+    await page.waitForTimeout(500)
+    const {image} = await tool('/screenshot')
+    const [beside, back] = await page.evaluate(async(src: string) => {
+        const img = Object.assign(new Image(), {src}), pen = document.createElement('canvas').getContext('2d')!
+        await img.decode()
+        pen.drawImage(img, img.width * 0.7, img.height * 0.6, 1, 1, 0, 0, 1, 1)
+        return [[...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)], getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number)]
+    }, image)
+    beside.forEach((v, i) => expect(Math.abs(v - back[i])).toBeLessThan(5))
+    await page.evaluate(() => { document.getElementById('canvas-container')!.style.width = '' })
+    await page.waitForTimeout(500)
+    // what something covers cannot be pressed
+    await page.getByRole('button', {name: 'Play with an AI'}).click()
+    expect((await tool('/do', {steps: [{tap: 'lamp B2'}]})).did[0]).toMatch(/^Not done: "lamp B2" is behind "Play with an AI"/)
+
+    await page.locator('#agent-player').getByRole('button', {name: 'Close'}).click()
+    // what is private it neither reads nor presses, also not by a point of the page
+    await page.evaluate(() => {
+        const w = window as any, button = document.getElementById('new-game')!
+        document.querySelector('#hud [role=status]')!.insertAdjacentHTML('beforeend', '<span data-private> PIN 1234</span>')
+        button.dataset.private = ''
+        document.getElementById('hud')!.insertAdjacentHTML('beforeend', '<button id="half"><span data-private>SECRET</span><span>Open</span></button>')
+        button.addEventListener('click', () => { w.pressedPrivate = true })
+    })
+    const at = (await page.locator('#new-game').boundingBox())!
+    expect((await tool('/do', {steps: [{tap: [at.x + 20, at.y + 20]}]})).did[0]).toMatch(/^Not done: .* only for the person to press/)
+    expect(JSON.stringify(await tool('/look'))).not.toMatch(/PIN 1234|New game|SECRET/)
+    expect(await page.evaluate(() => (window as any).pressedPrivate)).toBeUndefined()
+
+    // Stop, while it explains something: the game goes on at once
+    await page.evaluate(() => {
+        const w = window as any, player = w.threeViewers[0].getPlugin('AgentPlayerPlugin').player
+        w.held = []
+        player._game.hold = (on: boolean) => w.held.push(on)
+        player._explained.clear()
+    })
+    const unfinished = tool('/do', {steps: [{tap: 'lamp A3'}]})
+    await expect(page.getByRole('button', {name: 'Not this'})).toBeVisible()
+    await page.getByRole('button', {name: 'Play with an AI'}).click()
+    await page.getByRole('button', {name: 'Stop'}).click()
+    expect((await unfinished).did[0]).toMatch(/^Not done/)
+    expect(await page.evaluate(() => (window as any).held.slice(0, 2))).toEqual([true, false])
+    await expect.poll(async() => page.evaluate(() => [(window as any).revoked, (window as any).sessionClosed])).toEqual(['as_test', true])
+    // a call that comes late does not bring it back
+    expect(await tool('/look')).toEqual({error: 'The person ended this.'})
+    await expect(page.locator('#agent-hand')).toBeHidden()
+    // and Stop in the middle of anything else, which ends the call too: a way, a line with the button down, a wait
+    await page.evaluate(() => {
+        const w = window as any
+        w.ends = []
+        for (const type of ['pointerup', 'pointercancel']) document.getElementById('mcanvas')!.addEventListener(type, () => w.ends.push(type))
+    })
+    const stopped = async(step: any, after: number) => page.evaluate(async([o, ms]) => {
+        const w = window as any, {player} = w.threeViewers[0].getPlugin('AgentPlayerPlugin')
+        await player.connect()
+        const called = w.agentTools.find((t: any) => t.path === '/do').handler({body: JSON.stringify({steps: [o]})})
+        await new Promise(resolve => setTimeout(resolve, ms))
+        player.stop()
+        return Promise.race([called, new Promise(resolve => setTimeout(() => resolve({did: ['it never ended']}), 4000))])
+    }, [step, after])
+    expect((await stopped({point: 'lamp A1'}, 200) as any).did[0]).toBe('Not done: the person ended this.')
+    expect((await stopped({drag: ['lamp A1', 'lamp C1', 'lamp C3', 'lamp A3']}, 2200) as any).did[0]).toBe('Not done: the person ended this.')
+    expect(await page.evaluate(() => (window as any).ends)).toEqual(['pointercancel'])
+    // a line ends also when the person goes to another tab, where no frame comes any more
+    expect(await page.evaluate(async() => {
+        const w = window as any, viewer = w.threeViewers[0], {player} = viewer.getPlugin('AgentPlayerPlugin'), draw = player.draw.bind(player)
+        await player.connect()
+        w.ends.length = 0
+        const called = w.agentTools.find((t: any) => t.path === '/do').handler({body: JSON.stringify({steps: [{drag: ['lamp A1', 'lamp C1', 'lamp C3', 'lamp A3']}]})})
+        await new Promise<void>(resolve => { document.getElementById('mcanvas')!.addEventListener('pointerdown', () => resolve(), {once: true}) })
+        player.draw = () => undefined
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => true})
+        document.dispatchEvent(new Event('visibilitychange'))
+        const {did} = await Promise.race([called, new Promise(resolve => setTimeout(() => resolve({did: ['it never ended']}), 3000))]) as any
+        delete (document as any).hidden
+        player.draw = draw
+        player.stop()
+        return [did[0].slice(0, 42), ...w.ends]
+    })).toEqual(['Not done: the person does not look at the ', 'pointercancel'])
+    expect((await stopped({wait: 40}, 500) as any).did[0]).not.toBe('it never ended')
+    // while one reads what it says, before it explains: nothing is held, and nothing is asked
+    const reading = await page.evaluate(async() => {
+        const w = window as any, {player} = w.threeViewers[0].getPlugin('AgentPlayerPlugin'), until = async(f: () => boolean) => { while (!f()) await new Promise(resolve => setTimeout(resolve, 20)) }
+        await player.connect()
+        w.held.length = 0
+        const called = w.agentTools.find((t: any) => t.path === '/do').handler({body: JSON.stringify({steps: [{say: 'This one turns five', tap: 'lamp B2'}]})})
+        await until(() => player._hand._way)
+        player._readAt = performance.now() + 20000 // long to read, so the cursor is there first
+        await until(() => !player._hand._way)
+        await new Promise(resolve => setTimeout(resolve, 200))
+        player.stop()
+        return Promise.race([called, new Promise(resolve => setTimeout(() => resolve({did: ['it never ended']}), 4000))])
+    }) as any
+    expect(reading.did[0]).toBe('Not done: the person ended this.')
+    expect(await page.evaluate(() => (window as any).held)).not.toContain(true)
+    // and nothing of it stays when the plugin goes
+    await page.evaluate(() => { const v = (window as any).threeViewers[0]; v.removePluginSync(v.getPlugin('AgentPlayerPlugin')) })
+    await expect(page.locator('#agent-hand, #agent-player')).toHaveCount(0)
+    // also when it goes while a link is being made
+    expect(await page.evaluate(async() => {
+        const w = window as any, {AgentPlayerPlugin} = await import('@threepipe/plugin-agent-socket/player' as any), runtime = w.AgentSocket.connect
+        let made = (_: any) => undefined as void
+        w.sessionClosed = false
+        w.AgentSocket.connect = async(o: any) => {
+            const app = await runtime(o)
+            app.session.mintAgentToken = async() => new Promise(resolve => { made = resolve })
+            return app
+        }
+        const viewer = w.threeViewers[0], plugin = viewer.addPluginSync(new AgentPlayerPlugin({name: 'Again', is: 'a game'})), {player} = plugin
+        const connects = player.connect()
+        await new Promise(resolve => setTimeout(resolve, 200))
+        viewer.removePluginSync(plugin)
+        made({url: 'https://agentsocket.dev/v1/t/as_late/agents.md'})
+        await connects
+        return [w.sessionClosed, player.isOn, sessionStorage.length]
+    })).toEqual([true, false, 0])
+})
+
 // The agent's tools in the threepipe editor (the tweakpane-editor example's), without a relay: the settings (the
 // panels'), the editor's modes, the threepipe helpers, one undo history with the person, a render, and the scene kept and
 // restored (Continue inside an AI chat). The link door and app mode against agent-socket's relay are checked by hand

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `@threepipe/plugin-agent-socket/player`: `AgentPlayerPlugin`, an AI that plays along in a game with a cursor of its own. It sees the screen and has the
+  controls of the player, nothing more.
 - Not on npm yet (`private`): it waits for uiconfig.js's agent entry.
 - `select()`: the settings of the selection are in a `Selection` folder when the app shows them in a place of its own.
 - `camera({fit, fov})` fits the scene with the new fov.

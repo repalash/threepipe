@@ -55,6 +55,38 @@ tool-result shape: text as text, images as images.
 Your own helpers go on the renderer: `ai.agent.addHelper({name, signature, description}, fn)`. Your own settings go
 there too: `ai.agent.appendChild(config)`. With `settings: 'none'`, only what you append is visible.
 
+## An AI that plays along (`/player`)
+
+`AgentSocketPlugin` gives an agent everything: all settings and the scene. In a game that would be cheating. `AgentPlayerPlugin` is for games: the AI
+sees what is on the screen, and has a cursor of its own that presses the same buttons and things as the person. It knows and can do no more than they do.
+
+```ts
+import {AgentPlayerPlugin} from '@threepipe/plugin-agent-socket/player'
+
+const ai = viewer.addPluginSync(new AgentPlayerPlugin({
+    name: 'Nine Lamps',
+    is: 'all nine lamps have to be lit. A click on a lamp turns it, and the lamps beside it too.',
+    // what one can point at in the scene, as the person knows it
+    things: () => lamps.map(o => ({id: o.name, kind: 'lamp', says: o.isLit ? 'Lit' : 'Dark', at: () => o, high: 0.8})),
+}))
+button.onclick = () => ai.open() // the window with the link
+```
+
+- **The person** clicks *Make a link* and pastes the text into their AI chat. *Stop* takes the link back.
+  The link goes on working after the page is loaded again, unless the page has no `sessionStorage` (a sandboxed frame): then it needs a new one.
+- **The AI** has five tools: `look`, `do` (click, drag, write, move the view, wait, and say something meanwhile), `ask`, `state` and `screenshot`. It finds
+  the buttons by itself. What something covers it cannot press.
+- **What a game can add**, all optional (`AgentGame`): `state` in numbers, `about` (explains a thing the first time that it is used), `hold` (the game stands
+  still meanwhile), `hints`, `screen` and `top` (default: what stands in `role="status"`), `field` (default: the main camera over the ground at y = 0),
+  `windows` (a selector, default: dialogs) and `room` (how much of the page bars cover).
+- **`data-private`** on an element: the AI neither reads nor presses it.
+- **Only what the person can know** belongs into `things` and `state`: no hidden cards, no units in the fog.
+- **To change how it plays**, extend `AgentPlayer` (nothing in it is private) and give it in `_makePlayer` of the plugin. A game without a threepipe viewer uses
+  `AgentPlayer` and `agentPanel` directly and calls `player.draw(seconds)` in every frame.
+- It is an entry of its own, so a game does not load the editor connection with it.
+
+Example: [agent-player](https://threepipe.org/examples/#agent-player/).
+
 ## Inside an AI chat (MCP Apps)
 
 Agent Socket's app mode serves the page as an MCP App. You need two things:
