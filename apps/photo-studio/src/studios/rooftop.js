@@ -19,6 +19,12 @@ const hourOf = L => {
         half = Math.asin(clamp(elevation / 60, -1, 1)) * (12 / pi)
     return L.x < 0 ? 6 + half : 18 - half
 }
+/** Where the set kit has the sun at this hour */
+const sunAt = hour => {
+    const a = ((hour - 6) * pi) / 12,
+        up = Math.sin(a)
+    return V(-Math.cos(a) * 0.291, up * (0.806 + 0.494 * up * up), -0.943 + 0.52 * up).normalize()
+}
 export const rooftop = {
     film: [0.657, 0.485],
     far: 1200,
@@ -47,8 +53,6 @@ export const rooftop = {
         front.position.set(-1, 0.4, 0.652).normalize().add(STAND)
         front.lookAt(STAND)
         scene.add(front)
-        let first = null,
-            noon = null
         return {
             sun: true,
             sunSeen: sunMeter(u),
@@ -58,13 +62,11 @@ export const rooftop = {
             open: o => o.parent === city || o.name === 'lamp',
             /** The light of the sun now, as a share of what it has where the first lamp begins */
             cast() {
-                const now = sunlight(u.L.value.y)
-                noon ??= now
-                return now.map((x, i) => x / noon[i])
+                const begin = sunlight(sunAt(HOUR).y)
+                return sunlight(u.L.value.y).map((x, i) => x / begin[i])
             },
             refresh(gl, shoot, aim, shootAround) {
-                first ??= hourOf(u.L.value)
-                u.hour.value = HOUR + hourOf(u.L.value) - first
+                u.hour.value = HOUR + hourOf(u.L.value) - hourOf(sunAt(HOUR))
                 u.contact.value = contact(gl)
                 sun(gl)
                 u.localMap.value = null

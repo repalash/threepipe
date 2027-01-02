@@ -453,6 +453,14 @@ const scenarios = {
         const noon = await at(55), evening = await at(8), night = await at(-8), seen = JSON.stringify([noon, evening, night].map(rgb => rgb.map(Math.round)))
         assert(evening[0] / evening[2] > noon[0] / noon[2] * 1.1, 'the evening is warmer than noon: ' + seen)
         assert(night[0] < evening[0] - 15 && night[0] < noon[0] - 15, 'the night is darker: ' + seen)
+        // opened again at night, the evening after it is the same evening
+        await page.waitForTimeout(6000)
+        await page.reload()
+        await ready(page)
+        await settled()
+        equal(await page.$$eval('input[data-key=elevation]', all => +all.find(x => !x.closest('#contents')).value), -8, 'the night after a reload')
+        const again = await at(8)
+        assert(again.every((x, i) => Math.abs(x - evening[i]) < 2), `the evening after a night: ${again.map(Math.round)}, and was ${evening.map(Math.round)}`)
         return [page]
     },
     // a film is part of the project; a preset opens from a link of the catalog
