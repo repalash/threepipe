@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `SSReflectionPlugin` trace pass: its denoiser (threepipe's `SpatioTemporalDenoiser`, reflection mode) runs 1 a-trous iteration by default (`spatialIterations` was 4). The prefilter does most of the spatial filtering in motion: in moving test scenes the error against a converged reference was the same as with 4 iterations (16.9 on a rough metal floor, 12.1 vs 12.0 with thin objects, 9.1 on curved metal), and the SSR pass costs 8.8 -> 4.9 ms (watch example) and 13.9 -> 9.4 ms (Sponza) at 1920x1080 in motion. A still image converges a little slower in the first frames after the camera stops
+
 ### Added
 
 - `AdvancedGroundPlugin`: `edgeFade`, `edgeFadeStart` and `edgeFadeEnd`, a radial alpha fade of a transparent ground, with or without baked shadows (`edgeFadeExtension`)
