@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {EventDispatcher, Object3D, PerspectiveCamera, Vector3} from 'three'
-import {FirstPersonControls2, OrbitControls3, OrthographicCamera2, PerspectiveCamera2, ThreeViewer, ViewerActions} from 'threepipe'
+import {BoxGeometry, EventDispatcher, Mesh, Object3D, PerspectiveCamera, Vector3} from 'three'
+import {FirstPersonControls2, MathUtils, OrbitControls3, OrthographicCamera2, PerspectiveCamera2, ThreeViewer, ViewerActions} from 'threepipe'
+import {editorCameraFly, EditorCameraFlyState} from '../../plugins/tweakpane-editor/src/editorCameraFly'
 import {EditorCameraPlugin} from '../../plugins/tweakpane-editor/src/EditorCameraPlugin'
 import {setupEditorCameraUi} from '../../plugins/tweakpane-editor/src/editor-camera-ui'
 import {TweakpaneEditorPlugin} from '../../plugins/tweakpane-editor/src/TweakpaneEditorPlugin'
@@ -192,7 +193,7 @@ describe('EditorCameraPlugin', () => {
         const runs: string[] = []
         actions.addEventListener('actionRun', ({action}) => runs.push(action.id))
 
-        expect(actions.list('Camera').map(a => [a.id, a.shortcut])).toEqual([['editorCamera.toggleEditing', 'KeyC']])
+        expect(actions.list('Camera').map(a => [a.id, a.shortcut])).toEqual([['editorCamera.toggleEditing', 'KeyC'], ['editorCamera.toggleProjection', 'Numpad5']])
         expect(key('KeyC').defaultPrevented).toBe(true)
         expect(plugin.editing).toBe(false)
         await Promise.resolve()
@@ -1451,5 +1452,253 @@ describe('EditorCameraPlugin start view UI', () => {
         expect(viewer2.container.find('ecu-root')).toHaveLength(0)
         expect((camera2 as any)._listeners?.editingChange ?? []).toHaveLength(0)
         expect(editor).toBeTruthy()
+    })
+})
+
+describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)', () => {
+    // orbit controls that can pan, as the editor camera has them while it is the main camera
+    const flyControls = (fields: Record<string, any> = {}) => ({enabled: true, enablePan: true, minDistance: 0.05, autoPushTarget: true, minZoom: 0.01, maxZoom: 1e6, stopDamping: vi.fn(), ...fields})
+    function flyCamera(ortho = false, fields: Record<string, any> = {}) {
+        const camera: any = ortho ? new OrthographicCamera2('', undefined, false, 4) : new PerspectiveCamera2('')
+        camera.position.set(0, 0, 10)
+        camera.target.set(0, 0, 0)
+        camera.lookAt(camera.target)
+        Object.defineProperty(camera, 'controls', {value: flyControls(fields), writable: true, configurable: true})
+        return camera
+    }
+    const flyViewer = (selected?: any, animating = false) => ({
+        getPlugin: (p: string) => p === 'PickingPlugin' ? {getSelectedObject: () => selected} : p === 'CameraViews' ? {animating} : undefined,
+    }) as any
+    function fly(camera: any, keys: string[], fields: Partial<EditorCameraFlyState> = {}) {
+        return editorCameraFly({viewer: flyViewer(), camera, keys: new Set(keys), shift: false, alt: false, speed: 1, speedUnit: 'distance', dt: 0.1, ...fields})
+    }
+
+    test('W flies to the target by the distance each second; world: 60 units each second; scene: the radius; Shift x4, Alt x0.25', () => {
+        let c = flyCamera()
+        expect(fly(c, ['KeyW'])).toBe(true)
+        expect(c.position.z).toBeCloseTo(9) // 10 * 0.1 s
+        expect(c.target.z).toBeCloseTo(0)
+        c = flyCamera()
+        fly(c, ['KeyS'], {speedUnit: 'world', dt: 1 / 60})
+        expect(c.position.z).toBeCloseTo(11)
+        c = flyCamera()
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 2})
+        expect(c.position.x).toBeCloseTo(0.2)
+        expect(c.target.x).toBeCloseTo(0.2)
+        c = flyCamera()
+        fly(c, ['KeyE'], {shift: true})
+        expect(c.position.y).toBeCloseTo(4)
+        c = flyCamera()
+        fly(c, ['KeyQ'], {alt: true})
+        expect(c.position.y).toBeCloseTo(-0.25)
+        // an empty scene (radius -1): 1
+        c = flyCamera()
+        fly(c, ['KeyA'], {speedUnit: 'scene', sceneRadius: () => -1})
+        expect(c.position.x).toBeCloseTo(-0.1)
+    })
+
+    test('scene: the distance to the target, kept between 10% and 100% of the radius of the model (or the bounds given)', () => {
+        let c = flyCamera() // 10 from the target
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100})
+        expect(c.position.x).toBeCloseTo(1) // the distance: 10 * 0.1 s
+        c = flyCamera()
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 4})
+        expect(c.position.x).toBeCloseTo(0.4) // at most the radius
+        c = flyCamera()
+        c.position.set(0, 0, 0.01)
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100})
+        expect(c.position.x).toBeCloseTo(1) // at least 10% of the radius, near the target
+        c = flyCamera()
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100, speedBounds: [0.5, 1]})
+        expect(c.position.x).toBeCloseTo(5)
+    })
+
+    test('at the closest distance W pushes the target on', () => {
+        const c = flyCamera()
+        c.position.set(0, 0, 0.06)
+        fly(c, ['KeyW'], {speedUnit: 'world', dt: 0.01}) // 0.6 units
+        expect(c.target.z).toBeLessThan(0)
+        expect(c.position.distanceTo(c.target)).toBeGreaterThan(0.04)
+    })
+
+    test('W and A together, or E and D, do not turn the view (the blueprint editor turned it a little)', () => {
+        const dirOf = (c: any) => c.target.clone().sub(c.position).normalize()
+        for (const keys of [['KeyW', 'KeyA'], ['KeyE', 'KeyD'], ['KeyS', 'KeyQ', 'KeyA']]) {
+            const c = flyCamera()
+            fly(c, keys)
+            expect(dirOf(c).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+        }
+    })
+
+    test('with a selection the keys fly only while the left button is held; not while a view animates, or when the controls are off or cannot pan', () => {
+        const c = flyCamera()
+        const base = {camera: c, shift: false, alt: false, speed: 1, speedUnit: 'distance' as const, dt: 0.1}
+        expect(editorCameraFly({...base, viewer: flyViewer({}), keys: new Set(['KeyW'])})).toBe(false)
+        expect(editorCameraFly({...base, viewer: flyViewer({}), keys: new Set(['KeyW', 'Mouse0'])})).toBe(true)
+        expect(editorCameraFly({...base, viewer: flyViewer(undefined, true), keys: new Set(['KeyW'])})).toBe(false)
+        expect(fly(flyCamera(false, {enabled: false}), ['KeyW'])).toBe(false)
+        expect(fly(flyCamera(false, {enablePan: false}), ['KeyW'])).toBe(false)
+        expect(fly(flyCamera(), [])).toBe(false)
+    })
+
+    test('an orthographic camera zooms on W and S, and moves on A, D, Q, E', () => {
+        const c = flyCamera(true)
+        const z = c.position.z
+        fly(c, ['KeyW'])
+        expect(c.zoom).toBeCloseTo(Math.exp(0.1))
+        expect(c.position.z).toBe(z)
+        fly(c, ['KeyS'])
+        expect(c.zoom).toBeCloseTo(1)
+        fly(c, ['KeyD'])
+        expect(c.position.x).toBeCloseTo(0.4) // the height of the view (4) * 0.1 s
+        expect(c.target.x).toBeCloseTo(0.4)
+    })
+
+    /** The plugin in Edit with the editor cameras as main cameras that can pan */
+    function flySetup() {
+        const s = setup()
+        const {plugin} = s
+        for (const c of [plugin.camera, plugin.orthoCamera] as any[]) {
+            Object.defineProperty(c, 'controls', {value: flyControls(), writable: true, configurable: true})
+            c.activateMain = () => {
+                s.scene.mainCamera = c
+                s.scene.dispatchEvent({type: 'mainCameraChange'})
+            }
+        }
+        plugin.camera.position.set(0, 0, 10)
+        plugin.camera.target.set(0, 0, 0)
+        plugin.camera.lookAt(plugin.camera.target)
+        return s
+    }
+    const flyKey = (type: string, code: string, fields: Record<string, any> = {}) =>
+        Object.assign(new Event(type, {cancelable: true}), {code, key: code.replace('Key', '').toLowerCase(), repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...fields}) as KeyboardEvent
+
+    test('a held fly key moves the editor camera each frame and is taken from the other keys; its release, a blur or View stop it', () => {
+        const {plugin, viewer} = flySetup()
+        const p = plugin as any
+        const down = flyKey('keydown', 'KeyW')
+        p._onFlyKeyDown(down)
+        expect(down.defaultPrevented).toBe(true) // viewer.actions leaves it (W is a key of the gizmo)
+        viewer.dispatchEvent({type: 'preFrame'})
+        const z1 = plugin.camera.position.z
+        expect(z1).toBeLessThan(10)
+        p._onFlyKeyUp(flyKey('keyup', 'KeyW'))
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.z).toBe(z1)
+
+        p._onFlyKeyDown(flyKey('keydown', 'KeyD'))
+        p._flyStop() // the window lost the focus
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.x).toBe(0)
+
+        // with Ctrl or Cmd, in View, or turned off: not taken
+        for (const e of [flyKey('keydown', 'KeyW', {ctrlKey: true}), flyKey('keydown', 'KeyS', {metaKey: true})]) {
+            p._onFlyKeyDown(e)
+            expect(e.defaultPrevented).toBe(false)
+        }
+        plugin.editing = false
+        const inView = flyKey('keydown', 'KeyW')
+        p._onFlyKeyDown(inView)
+        expect(inView.defaultPrevented).toBe(false)
+        plugin.editing = true
+        plugin.flyKeys = false
+        const off = flyKey('keydown', 'KeyW')
+        p._onFlyKeyDown(off)
+        expect(off.defaultPrevented).toBe(false)
+    })
+
+    test('by default a fly key moves the radius of the model each second (measured when a fly starts)', () => {
+        const {plugin, viewer, scene} = flySetup()
+        expect(plugin.flySpeedUnit).toBe('scene')
+        scene.modelRoot = new Object3D()
+        scene.modelRoot.add(new Mesh(new BoxGeometry(2, 2, 2))) // radius √3
+        scene.modelRoot.updateMatrixWorld(true)
+        const p = plugin as any
+        p._onFlyKeyDown(flyKey('keydown', 'KeyW'))
+        viewer.dispatchEvent({type: 'preFrame'}) // the first frame of a fly: 1/60 s
+        expect(10 - plugin.camera.position.z).toBeCloseTo(Math.sqrt(3) / 60)
+    })
+
+    test('no fly while the keys of the viewer are suspended (a modal dialog, as the shortcuts sheet)', () => {
+        const {plugin, viewer} = flySetup()
+        const p = plugin as any
+        p._onFlyKeyDown(flyKey('keydown', 'KeyW')) // held before the dialog opens
+        viewer.actions.suspend()
+        const down = flyKey('keydown', 'KeyD')
+        p._onFlyKeyDown(down)
+        expect(down.defaultPrevented).toBe(false)
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.toArray()).toEqual([0, 0, 10])
+        viewer.actions.resume()
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.z).toBeLessThan(10)
+    })
+
+    test('the orthographic editor camera takes an orthographic start view with bounds set by hand (frustumSize 0), both ways', () => {
+        const {plugin, start} = flySetup()
+        const o = plugin.orthoCamera
+        plugin.projection = 'orthographic'
+        const s = new OrthographicCamera2('', undefined, false, 0)
+        Object.assign(s, {top: 3, bottom: -3, left: -4, right: 4, zoom: 2})
+        s.position.copy(start.position)
+        s.target.copy(start.target)
+        ;(plugin as any)._viewer.scene.defaultCamera = s
+        plugin.copyStartView()
+        expect(o.frustumSize / o.zoom).toBeCloseTo(3) // the height of the start view: 6 at zoom 2
+        o.zoom = 3 // a height of 2
+        plugin.setStartViewFromEditor()
+        expect((s.top - s.bottom) / s.zoom).toBeCloseTo(2)
+    })
+
+    test('with a selection a fly key is the gizmo\'s, but taken while the left button is held', () => {
+        const {plugin, viewer} = flySetup()
+        const p = plugin as any
+        viewer.getPlugin = (t: any) => t === 'PickingPlugin' ? {getSelectedObject: () => ({isObject3D: true})} : undefined
+        const free = flyKey('keydown', 'KeyW')
+        p._onFlyKeyDown(free)
+        expect(free.defaultPrevented).toBe(false)
+        p._onFlyPointerDown({button: 0})
+        const held = flyKey('keydown', 'KeyW')
+        p._onFlyKeyDown(held)
+        expect(held.defaultPrevented).toBe(true)
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.z).toBeLessThan(10)
+        p._onFlyPointerUp({button: 0, type: 'pointerup'})
+        const z = plugin.camera.position.z
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.z).toBe(z)
+    })
+
+    test('the projection switch keeps the view: the same target, direction and size of the view at the target', () => {
+        const {plugin, scene} = flySetup()
+        const persp = plugin.camera
+        const height = 2 * 10 * Math.tan(MathUtils.degToRad(persp.fov) / 2) / persp.zoom
+        plugin.projection = 'orthographic'
+        const o = plugin.orthoCamera
+        expect(plugin.editorCamera).toBe(o)
+        expect(scene.mainCamera).toBe(o)
+        expect(o.frustumSize / o.zoom).toBeCloseTo(height)
+        expect(o.target.toArray()).toEqual([0, 0, 0])
+        o.zoom = 2 // zoomed in: half the height
+        persp.position.set(0, 0, 3)
+        plugin.projection = 'perspective'
+        expect(scene.mainCamera).toBe(persp)
+        expect(persp.position.z).toBeCloseTo(5)
+        // the action switches it too
+        plugin.actions[1].run()
+        expect(plugin.projection).toBe('orthographic')
+    })
+
+    test('with the orthographic editor camera, the start view keeps the size of the view both ways', () => {
+        const {plugin, start} = flySetup()
+        plugin.projection = 'orthographic'
+        const o = plugin.orthoCamera
+        const startHeight = 2 * start.position.distanceTo(start.target) * Math.tan(MathUtils.degToRad(start.fov) / 2) / start.zoom
+        plugin.copyStartView()
+        expect(o.frustumSize / o.zoom).toBeCloseTo(startHeight)
+        o.zoom = 2
+        plugin.setStartViewFromEditor()
+        const after = 2 * start.position.distanceTo(start.target) * Math.tan(MathUtils.degToRad(start.fov) / 2) / start.zoom
+        expect(after).toBeCloseTo(startHeight / 2)
     })
 })
