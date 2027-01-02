@@ -208,6 +208,8 @@ export class AgentPlayer {
             // eslint-disable-next-line @typescript-eslint/naming-convention
             input_schema: {type: 'object', properties: {...properties, by: {type: 'string', maxLength: 24, description: 'Your name. It is on your cursor'}}},
             handler: async({body}) => {
+                // (the link is taken back, and the connection lasts a moment longer)
+                if (!this._session) return {error: 'The person ended this.'}
                 const o = body ? JSON.parse(body) : {}
                 this.calls++
                 if (typeof o.by === 'string' && o.by.trim()) this._hand.name = o.by.trim().slice(0, 24)
@@ -231,11 +233,11 @@ export class AgentPlayer {
                     },
                 },
             }, o => this._inTurn(() => this._does(Array.isArray(o.steps) ? o.steps : [o]))),
-            tool('/ask', 'Asks the person something beside your cursor, with two to four answers to click. Returns the answer, or none after `seconds` (60).', {text: words, options: {type: 'array', items: {type: 'string'}, minItems: 2, maxItems: 4}, seconds: {type: 'number'}}, async({text = '', options = ['Yes', 'No'], seconds = 60}) => {
+            tool('/ask', 'Asks the person something beside your cursor, with two to four answers to click. Returns the answer, or none after `seconds` (60).', {text: words, options: {type: 'array', items: {type: 'string'}, minItems: 2, maxItems: 4}, seconds: {type: 'number'}}, async({text = '', options = ['Yes', 'No'], seconds = 60}) => this._inTurn(async() => {
                 if (!await this._looks()) return {answer: null, why: AWAY}
                 this._notes(String(text))
                 return {answer: await this._hand.ask(String(text), options.map(String), Math.max(5, Math.min(120, seconds))) ?? null}
-            }),
+            })),
             tool('/state', 'How the game stands, in numbers and in full. For when they ask how things are, or why. Only what the player can know.', {}, () => this._game.screen().menu ? {note: 'A menu is open: the game is not on the screen now.'} : {...this._game.state() as object, ...this._since()}),
             tool('/screenshot', 'A picture of the screen, as a data URL: the field as it is, and a plain drawing of the windows and buttons over it. `look` is faster and says more: use this to see how something looks.', {max: {type: 'number', description: 'Longest side in pixels (900)'}}, o => this._shot(o)),
         ]
@@ -401,9 +403,10 @@ export class AgentPlayer {
         await this._sleep(3, finds)
         return to ?? this._target(at)
     }
-    /** Nothing more is done once the person pressed Stop, whatever it is in the middle of */
+    /** Nothing more is done once the person pressed Stop or looks elsewhere, whatever it is in the middle of */
     protected _goesOn() {
         if (!this._session) throw new Error('the person ended this.')
+        if (isHidden()) throw new Error(AWAY)
     }
     /** The cursor goes there, with the view along when that is needed. Whatever covers it is in the way, as for everybody */
     protected async _goes(to: Target, far?: number) {

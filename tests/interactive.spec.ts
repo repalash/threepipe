@@ -2808,6 +2808,23 @@ test('agent-player', async({page}) => {
     expect((await first).did).toEqual(['Tapped "lamp B2".'])
     const last = await tool('/do', {steps: [{tap: 'lamp A1'}, {tap: 'lamp C2'}]})
     expect(last.screen.says).toBe('All lamps are lit, in 3 moves!') // the words of the page, not its own
+    // a question waits until the explanation is answered
+    await page.evaluate(() => (window as any).threeViewers[0].getPlugin('AgentPlayerPlugin').player._explained.clear())
+    const explains = tool('/do', {steps: [{tap: 'lamp A1'}]})
+    await expect(page.getByRole('button', {name: 'Go on'})).toBeVisible()
+    const asks = tool('/ask', {text: 'Another game?', options: ['Yes', 'Later']})
+    await page.waitForTimeout(300)
+    await page.getByRole('button', {name: 'Go on'}).click()
+    expect((await explains).did).toEqual(['Tapped "lamp A1".'])
+    await page.getByRole('button', {name: 'Later'}).click()
+    expect(await asks).toEqual({answer: 'Later'})
+    // and nothing is pressed when the person goes to another tab meanwhile
+    await page.getByRole('button', {name: 'New game'}).click()
+    const before = (await tool('/state')).moves, gone = tool('/do', {steps: [{tap: 'lamp C3'}]})
+    await page.evaluate(() => new Promise<void>(resolve => setTimeout(() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); resolve() }, 300)))
+    expect((await gone).did[0]).toMatch(/^Not done: the person does not look at the page/)
+    await page.evaluate(() => delete (document as any).hidden)
+    expect((await tool('/state')).moves).toBe(before)
     // what something covers cannot be pressed
     await page.getByRole('button', {name: 'Play with an AI'}).click()
     expect((await tool('/do', {steps: [{tap: 'lamp B2'}]})).did[0]).toMatch(/^Not done: "lamp B2" is behind "Play with an AI"/)
@@ -2840,6 +2857,8 @@ test('agent-player', async({page}) => {
     expect((await unfinished).did[0]).toMatch(/^Not done/)
     expect(await page.evaluate(() => (window as any).held.slice(0, 2))).toEqual([true, false])
     await expect.poll(async() => page.evaluate(() => [(window as any).revoked, (window as any).sessionClosed])).toEqual(['as_test', true])
+    // a call that comes late does not bring it back
+    expect(await tool('/look')).toEqual({error: 'The person ended this.'})
     await expect(page.locator('#agent-hand')).toBeHidden()
     // and Stop in the middle of anything else, which ends the call too: a way, a line with the button down, a wait
     await page.evaluate(() => {
