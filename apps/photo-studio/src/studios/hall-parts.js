@@ -2,13 +2,13 @@
 import * as T from 'threepipe'
 
 const mipmapped = {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}
-/** The room from below, by the height over the ground: 2 · `x` by 2 · `z` metres, up to `tall`. Draws it, and answers with its texture */
-export function contactBelow(scene, {x, z, y, tall, above, fade, size = 1024, leave = []}) {
+/** The room from below, by the height over the ground: 2 · `x` by 2 · `z` metres around `at`, up to `tall`. Draws it, and answers with its texture */
+export function contactBelow(scene, {at = [0, 0], x, z, y, tall, above, fade, size = [1024, 1024], leave = []}) {
     const under = new T.OrthographicCamera(-x, x, z, -z, 0.0001, tall),
-        target = new T.WebGLRenderTarget(size, size, mipmapped)
-    under.position.set(0, y, 0)
+        target = new T.WebGLRenderTarget(...size, mipmapped)
+    under.position.set(at[0], y, at[1])
     under.up.set(0, 0, 1)
-    under.lookAt(0, 3, 0)
+    under.lookAt(at[0], 3, at[1])
     const ink = new T.ShaderMaterial({
         side: T.DoubleSide,
         vertexShader: `varying float h;void main(){vec4 p=modelMatrix*vec4(position,1.);h=max(0.,p.y-${above});gl_Position=projectionMatrix*viewMatrix*p;}`,
@@ -34,8 +34,9 @@ export function contactBelow(scene, {x, z, y, tall, above, fade, size = 1024, le
 export function mirrorAt(height, width) {
     const eye = new T.PerspectiveCamera(),
         target = new T.WebGLRenderTarget(width, Math.round((width * 9) / 16), mipmapped)
-    return (camera, shoot, into) => {
+    return (camera, shoot, into, layer = 0) => {
         eye.copy(camera, false)
+        eye.layers.set(layer)
         eye.projectionMatrix.elements[9] *= -1 // the shift of the lens
         eye.position.y = 2 * height - camera.position.y
         const ahead = camera.getWorldDirection(new T.Vector3())

@@ -42,7 +42,7 @@ export const rooftop = {
             city = world(tools)
         tripod.position.set(1.61, 0, 2.23)
         mergePieces(scene)
-        const contact = contactBelow(scene, {x: 9, z: 10, y: 0.008, tall: 1.326, above: 0.008, fade: [50, 8, 2.2], size: 1536, leave: [city]}),
+        const contact = contactBelow(scene, {x: 9, z: 10, y: 0.008, tall: 1.326, above: 0.008, fade: [50, 8, 2.2], size: [1536, 1536], leave: [city]}),
             mirror = mirrorAt(0, 1152),
             sun = sunShadows(scene, u, {x: 14, y: 13, away: 33, far: 71, size: [2048, 2048], open: o => o.parent === city}),
             around = new T.WebGLCubeRenderTarget(128, {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}),

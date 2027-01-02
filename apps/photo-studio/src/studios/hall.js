@@ -1,4 +1,4 @@
-// The renderer of the walk-in studios with a film of one curve: light c becomes (c / (knee + c)) ^ gamma. The room is drawn as light, the product
+// The renderer of the walk-in studios with a film of one curve: light c becomes (c / (knee + c)) ^ gamma, or what `curve` says. The room is drawn as light, the product
 // goes into that picture, and the film comes last. Mirrors and screens in the room show a picture on film, as in the set kit they are from.
 import * as T from 'threepipe'
 import {gltfLoader} from '../loaders.js'
@@ -10,7 +10,7 @@ export async function create(gl, config, samples = 4) {
         u = {},
         U = (k, value) => (u[k] = {value}),
         lit = lampUniforms(gl, U, config.tint),
-        [knee, gamma] = config.film,
+        [knee, gamma] = config.film ?? [1, 1],
         subject = new T.Group()
     U('L', new T.Vector3(0, 1, 0))
     const room = await config.build({scene, U, u, files: config.files, loader: gltfLoader(gl)})
@@ -24,7 +24,7 @@ export async function create(gl, config, samples = 4) {
         depthWrite: false,
         vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader: `varying vec2 v;uniform sampler2D light;uniform float exposure;uniform vec3 knee,gamma;
-            void main(){vec3 c=max(textureLod(light,v,0.).rgb*exposure,0.);gl_FragColor=vec4(pow(c/(knee+c),gamma),1.);}`,
+            void main(){vec3 c=max(textureLod(light,v,0.).rgb*exposure,0.);${config.curve ?? 'c=pow(c/(knee+c),gamma);'}gl_FragColor=vec4(c,1.);}`,
     })
     const sheet = new T.FullScreenQuad(film)
     function put(light, exposure, rt, face) {

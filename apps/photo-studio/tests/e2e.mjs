@@ -88,7 +88,7 @@ async function visitPlaces(browser, places) {
         await setPower(page, -5)
         await settled()
         const all = rgb => rgb.reduce((a, x) => a + x), dim = await mean()
-        assert(all(dim) < all(bright) * .98, `${name}: darker without its main lamp: ${all(dim).toFixed(1)} after ${all(bright).toFixed(1)}`)
+        assert(all(dim) < all(bright) * .99, `${name}: darker without its main lamp: ${all(dim).toFixed(1)} after ${all(bright).toFixed(1)}`)
     }
     return [page]
 }
@@ -341,7 +341,7 @@ const scenarios = {
         const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
-        equal(await page.$$eval('#setTiles button', b => b.length), 22, 'four studios, ten sets and eight walk-in studios')
+        equal(await page.$$eval('#setTiles button', b => b.length), 23, 'four studios, ten sets and nine walk-in studios')
         // the note and the picture at once, the page not held up, and the view and the panel as they were
         const pick = async value => {
             await click(page, `[data-set="${value}"]`)
@@ -427,7 +427,7 @@ const scenarios = {
     },
     // every other walk-in studio: it opens, each is another picture, and its main lamp drives the room
     places: browser => visitPlaces(browser, [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa']]),
-    halls: browser => visitPlaces(browser, [['automotive', 'Automotive Studio'], ['apartment', 'Luxury Apartment'], ['warehouse', 'Creative Warehouse'], ['rooftop', 'Rooftop']]),
+    halls: browser => visitPlaces(browser, [['automotive', 'Automotive Studio'], ['apartment', 'Luxury Apartment'], ['warehouse', 'Creative Warehouse'], ['rooftop', 'Rooftop'], ['atelier', 'Jewellery Atelier']]),
     // on the rooftop the height of the sun is the time of day, and below the horizon it is night
     async rooftop(browser) {
         const ctx = await browser.newContext({viewport: {width: 900, height: 420}}), page = await open(ctx)

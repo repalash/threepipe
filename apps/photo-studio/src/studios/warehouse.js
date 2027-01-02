@@ -28,7 +28,7 @@ export const warehouse = {
         flats.forEach((o, i) => u['neon' + i].value.copy(o.position))
         tripod.position.set(3.657, 0, 3.873)
         mergePieces(scene)
-        const contact = contactBelow(scene, {x: 7, z: 8, y: 0.008, tall: 1.326, above: 0.008, fade: [50, 8, 2.2], size: 1536, leave: [sweep]}),
+        const contact = contactBelow(scene, {x: 7, z: 8, y: 0.008, tall: 1.326, above: 0.008, fade: [50, 8, 2.2], size: [1536, 1536], leave: [sweep]}),
             mirror = mirrorAt(0, 1152),
             sun = sunShadows(scene, u, {x: 11, y: 8, away: Math.hypot(21, 9.75, 7.17), far: 46, open: glass}),
             podium = scene.getObjectByName('Podium')
