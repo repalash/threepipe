@@ -175,7 +175,8 @@ export async function submission(rows, families, by) {
         if (seen.has(row.name)) p.push('twice')
         seen.add(row.name)
         problems.push(...p.map(x => `${row.name}: ${x}`))
-        assets.push({...asset, metadata: {...asset.metadata, submitted_by: by}})
+        // the family of the row is the one it is in: a tag of an earlier one goes
+        assets.push({...asset, tags: (asset.tags ?? []).filter(t => !t.startsWith('family:')), metadata: {...asset.metadata, submitted_by: by}})
     }
     return {assets, problems}
 }

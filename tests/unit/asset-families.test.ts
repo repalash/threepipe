@@ -73,6 +73,8 @@ describe('asset families', () => {
         expect(problems).toEqual([])
         expect(assets[0]).toMatchObject({name: 'elm_a', source: 'threepipe', kind: 'model', status: 'ok', metadata: {submitted_by: 'Ann'}})
         expect(assets[0].family).toBeUndefined()
+        // sent again under another family: the tag of the old one goes, the others stay
+        expect((await submission([row({tags: ['family:oak', 'style:gothic']})], families, 'Ann')).assets[0].tags).toEqual(['style:gothic'])
         const bad = async(r: any) => (await submission([r], families)).problems.join()
         expect(await bad(row({family: undefined}))).toContain('no family')
         expect(await bad(row({family: 'palm'}))).toContain('no family "palm"')
