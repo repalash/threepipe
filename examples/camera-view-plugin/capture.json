@@ -1,0 +1,20 @@
+{
+  "note": "The camera animates between saved views: the video clicks them.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "orbit": false,
+    "seconds": 10,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Top View"},
+      {"wait": 2.5},
+      {"click": "Left View"},
+      {"wait": 2.5},
+      {"click": "Right View"},
+      {"wait": 2.5},
+      {"click": "Reset"},
+      {"wait": 2}
+    ]
+  }
+}

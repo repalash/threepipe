@@ -1,0 +1,4 @@
+{
+  "note": "The tiles stream in after the page is ready: the still waits for them.",
+  "settle": 10
+}

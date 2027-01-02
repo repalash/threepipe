@@ -1,0 +1,15 @@
+{
+  "note": "The still has the depth target in the preview; the video draws the depth on the canvas and back.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
+  "video": {
+    "seconds": 8,
+    "steps": [
+      {"wait": 2},
+      {"click": "Toggle Depth rendering"},
+      {"wait": 3},
+      {"click": "Toggle Depth rendering"},
+      {"wait": 3}
+    ]
+  }
+}

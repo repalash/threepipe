@@ -1,0 +1,4 @@
+{
+  "note": "The SVG is drawn at twice its size on a HiDPI screen (the preview is rendered at deviceScaleFactor 2): the shapes sit at the bottom right.",
+  "wip": "ThreeSVGRendererPlugin sizes the SVG by the canvas drawing buffer (canvas.width), so on a HiDPI screen it is twice too big and the model is cut off"
+}

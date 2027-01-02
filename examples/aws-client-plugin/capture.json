@@ -1,0 +1,4 @@
+{
+  "note": "Uploads to S3 need an AWS key of your own: the preview is the scene it would export.",
+  "tags": ["needs-server"]
+}

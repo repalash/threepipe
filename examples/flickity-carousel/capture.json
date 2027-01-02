@@ -1,0 +1,19 @@
+{
+  "note": "The page has no ready signal (_testFinish): it waits 8 s. The carousel is moved to its 3D slide (the second) for the still; the video slides on and back.",
+  "ready": {"wait": 8},
+  "steps": [
+    {"click": {"selector": ".flickity-button.next"}},
+    {"wait": 1.5},
+    {"still": true}
+  ],
+  "video": {
+    "seconds": 8,
+    "steps": [
+      {"wait": 3},
+      {"click": {"selector": ".flickity-button.next"}},
+      {"wait": 2},
+      {"click": {"selector": ".flickity-button.previous"}},
+      {"wait": 3}
+    ]
+  }
+}

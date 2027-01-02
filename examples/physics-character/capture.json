@@ -1,0 +1,19 @@
+{
+  "note": "The video walks the character with the keys (W, D, A) and jumps (space).",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "orbit": false,
+    "seconds": 10,
+    "steps": [
+      {"wait": 0.5},
+      {"key": "KeyW", "hold": 2},
+      {"key": "KeyD", "hold": 1.5},
+      {"key": "Space"},
+      {"wait": 0.8},
+      {"key": "KeyW", "hold": 2},
+      {"key": "KeyA", "hold": 1.5},
+      {"wait": 1.7}
+    ]
+  }
+}
