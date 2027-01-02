@@ -7,6 +7,10 @@
 
 layout(location = 0) out highp vec4 outReflection;
 layout(location = 1) out highp vec4 outReflectionData;
+#if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
+// xyz: ray direction, w: log2 of its density (log2 to fit in half float)
+layout(location = 2) out highp vec4 outRay;
+#endif
 
 // Rougher surfaces get no screen-space reflection (the material patch uses the same limit).
 #define SSR_MAX_ROUGHNESS 0.9
@@ -25,6 +29,9 @@ void main() {
     if (depth >= 0.999) {
         outReflection = vec4(0.);
         outReflectionData = vec4(0., 1., 0., 0.);
+        #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
+        outRay = vec4(0.);
+        #endif
         return;
     }
 
@@ -42,7 +49,7 @@ void main() {
     if (roughness < SSR_MAX_ROUGHNESS) {
         #pragma unroll_loop_start
         for (int i = 0; i < 8; i++) {
-            if (SSR_RAY_COUNT > UNROLLED_LOOP_INDEX) {
+            if (SSR_TRACED_RAYS > UNROLLED_LOOP_INDEX) {
                 vec4 s = calculateSSR(float(UNROLLED_LOOP_INDEX), screenPos, normal, UNROLLED_LOOP_INDEX % 3 == 0 ? 1. : UNROLLED_LOOP_INDEX % 3 == 1 ? 0.5 : 1.5, roughness);
                 sum += s;
                 distanceSum += ssrHitDistance;
@@ -58,4 +65,7 @@ void main() {
     float hits = sum.a;
     outReflection = hits > 0. ? vec4(min(sum.rgb / hits, vec3(16.)), 1.) : vec4(0.);
     outReflectionData = vec4(hits > 0. ? distanceSum / hits : 0., roughness, 0., 0.);
+    #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
+    outRay = roughness < SSR_MAX_ROUGHNESS && ssrRayDensity > 0. ? vec4(ssrRayDir, log2(ssrRayDensity)) : vec4(0.);
+    #endif
 }

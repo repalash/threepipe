@@ -80,6 +80,25 @@ vec2 GetRandomE(float seed){
 
 }
 
+#if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
+uniform float ssrRayReuseActive; // 0 in still frames
+#define SSR_TRACED_RAYS (ssrRayReuseActive > 0.5 ? 1 : SSR_RAY_COUNT)
+#else
+#define SSR_TRACED_RAYS SSR_RAY_COUNT
+#endif
+
+// direction and density of the last ray, for ray reuse
+vec3 ssrRayDir = vec3(0.);
+float ssrRayDensity = 0.;
+
+// density of the lobe sampled by ComputeReflectionL, up to a constant factor
+float ssrLobeDensity(const in vec3 N, const in vec3 V, const in vec3 L, const in float rough) {
+    float r4 = max(rough * rough * rough * rough, 1e-6);
+    float n = max(2. / r4 - 2., 0.);
+    vec3 H = normalize(V + L);
+    return (n + 1.) / (2. * PI) * pow(max(dot(N, H), 0.), n) / (4. * max(dot(V, H), 1e-4));
+}
+
 // Distance (view units) from the surface to the hit of the last calculateSSR call, 0 when it missed. The SSR trace pass
 // passes it to the denoiser, which reprojects glossy reflections with the reflected point.
 float ssrHitDistance = 0.;
@@ -97,6 +116,8 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     vec3 L = ComputeReflectionL(normal, E, V, roughness * ssrRoughnessFactor);
 
     L = normalize(L);
+    ssrRayDir = L;
+    ssrRayDensity = ssrLobeDensity(normal, V, L, roughness * ssrRoughnessFactor);
 //    L *= sign(dot(L, normal));
 
     float cameraDist = length(cameraPositionWorld);
