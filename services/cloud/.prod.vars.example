@@ -22,3 +22,6 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 # Not a Worker secret (stays a comment): a project's Discord webhook is set on the project (/reports, Settings).
 # THREEPIPE_PROJECT_DISCORD_WEBHOOK=
+# reads Analytics Engine for the catalog's nightly counts (src/catalogEvents.ts): an account API token with Account Analytics, Read.
+# Empty: nothing is added up
+ANALYTICS_TOKEN=

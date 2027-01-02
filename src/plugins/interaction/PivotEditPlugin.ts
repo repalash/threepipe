@@ -1,10 +1,10 @@
 import {uiButton, uiColor, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
-import {PickingPlugin} from './PickingPlugin'
+import {PickingPlugin, type PickingPluginEventMap} from './PickingPlugin'
 import {JSUndoManager, onChange} from 'ts-browser-helpers'
 import {OrbitControls3, TransformControls} from '../../three'
 import {Group2, IObject3D, IWidget, UnlitLineMaterial, UnlitMaterial} from '../../core'
-import {Mesh, MeshBasicMaterial, Object3D, SphereGeometry, Vector3} from 'three'
+import {EventListener2, Mesh, MeshBasicMaterial, Object3D, SphereGeometry, Vector3} from 'three'
 import type {UndoManagerPlugin} from './UndoManagerPlugin'
 import type {TransformControlsPlugin} from './TransformControlsPlugin'
 import type {PivotControlsPlugin} from './PivotControlsPlugin'
@@ -69,6 +69,7 @@ export class PivotEditPlugin extends AViewerPluginSync {
         preFrame: () => this._updateMarker(),
     }
 
+    private _picking?: PickingPlugin
     private _unregisterActions?: () => void
 
     /**
@@ -95,31 +96,14 @@ export class PivotEditPlugin extends AViewerPluginSync {
         super.onAdded(viewer)
 
         const picking = viewer.getPlugin(PickingPlugin)!
+        this._picking = picking
+        this._selectedObject = picking.getSelectedObject<IObject3D>() ?? null // it may have changed while the plugin was not added
 
         // Intercept pivot marker clicks before selection happens.
         // hitObject fires before setSelected, so setting selectedObject to the
         // current selection prevents any selection change — no other plugin sees the click.
-        picking.addEventListener('hitObject', (event) => {
-            if (event.intersects?.selectedHandle?.userData.isPivotMarker) {
-                // Mark consumed so the picker skips selection changes for this click
-                event.intersects.consumed = true
-                this.editPivot = !this.editPivot
-                this._onEditPivotChange()
-            }
-        })
-
-        picking.addEventListener('selectedObjectChanged', (event) => {
-            const newObject = event.object as IObject3D | null
-            const objectChanged = newObject !== this._selectedObject
-            this._selectedObject = newObject
-            if (this._markerWidget) this._markerWidget.object = this._selectedObject
-            // Exit edit mode on object change or deselection
-            if (this.editPivot && objectChanged) {
-                this.editPivot = false
-                this._onEditPivotChange()
-            }
-            this._updateMarker()
-        })
+        picking.addEventListener('hitObject', this._hitObject)
+        picking.addEventListener('selectedObjectChanged', this._selectedObjectChanged)
 
         viewer.forPlugin<UndoManagerPlugin>('UndoManagerPlugin', (um) => {
             this.undoManager = um.undoManager
@@ -162,7 +146,33 @@ export class PivotEditPlugin extends AViewerPluginSync {
         viewer.scene.addObject(this._markerRoot, {addToRoot: true})
     }
 
+    private _hitObject: EventListener2<'hitObject', PickingPluginEventMap, PickingPlugin> = (event) => {
+        if (event.kind !== 'select') return // clicks only: with hover on, every pointer move over the marker is a hit too
+        if (event.intersects?.selectedHandle?.userData.isPivotMarker) {
+            // Mark consumed so the picker skips selection changes for this click
+            event.intersects.consumed = true
+            this.editPivot = !this.editPivot
+            this._onEditPivotChange()
+        }
+    }
+
+    private _selectedObjectChanged: EventListener2<'selectedObjectChanged', PickingPluginEventMap, PickingPlugin> = (event) => {
+        const newObject = event.object as IObject3D | null
+        const objectChanged = newObject !== this._selectedObject
+        this._selectedObject = newObject
+        if (this._markerWidget) this._markerWidget.object = this._selectedObject
+        // Exit edit mode on object change or deselection
+        if (this.editPivot && objectChanged) {
+            this.editPivot = false
+            this._onEditPivotChange()
+        }
+        this._updateMarker()
+    }
+
     onRemove(viewer: ThreeViewer) {
+        this._picking?.removeEventListener('hitObject', this._hitObject)
+        this._picking?.removeEventListener('selectedObjectChanged', this._selectedObjectChanged)
+        this._picking = undefined
         this._unregisterActions?.()
         this._unregisterActions = undefined
         this._destroyGizmo(viewer)

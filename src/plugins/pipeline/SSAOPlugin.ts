@@ -250,6 +250,9 @@ export class SSAOPlugin
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
+        // a new pass gets the extension again when the plugin is added again
+        this._gbufferUnpackExtension = undefined
         this._disposeTarget()
         return super.onRemove(viewer)
     }

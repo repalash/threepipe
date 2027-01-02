@@ -1,7 +1,5 @@
 /* global monaco, monacoTM */
 
-import {loadFileFromPath} from './loadTypes.mjs';
-
 function getCssColorVar (name) {
     const rootStyles = getComputedStyle(document.documentElement);
     const color = rootStyles.getPropertyValue(name).trim();
@@ -53,7 +51,7 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
         },
     };
 
-    require(['vs/editor/editor.main'], async () => {
+    require(['vs/editor/editor.main'], () => {
         const codebox = document.querySelector('.codebox');
 
         const tsConfig = {
@@ -65,10 +63,17 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             // react-jsx
             jsx: monaco.languages.typescript.JsxEmit.React,
             esModuleInterop: true,
+            // as in examples/tsconfig.json
+            experimentalDecorators: true,
+            allowSyntheticDefaultImports: true,
+            strictNullChecks: true,
+            noImplicitAny: true,
+            noImplicitThis: true,
+            lib: ['esnext', 'dom', 'dom.iterable'],
         }
 
         monaco.languages.typescript.typescriptDefaults.setCompilerOptions(tsConfig);
-        monaco.languages.typescript.javascriptDefaults.setCompilerOptions(tsConfig);
+        monaco.languages.typescript.javascriptDefaults.setCompilerOptions({...tsConfig, allowJs: true});
 
         const lightPlus = monacoTM.fetchTheme('light-plus');
         const darkPlus = monacoTM.fetchTheme('dark-plus');
@@ -97,8 +102,6 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             ],
         });
 
-        const darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
         const editor = monaco.editor.create(codebox, {
             model: null,
 
@@ -108,7 +111,10 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             roundedSelection: false,
             scrollBeyondLastLine: false,
             readOnly: false,
-            theme: darkMode ? 'tp-dark' : 'tp-light',
+            // the page's light or dark (the root's .dark, see examples/index.html), and again when it changes
+            theme: document.documentElement.classList.contains('dark') ? 'tp-dark' : 'tp-light',
+            padding: {top: 14, bottom: 14},
+            lineNumbersMinChars: 3,
             // theme: darkMode ? "dark-plus" : "light-plus",
             // theme :'vs-dark',
             // semanticHighlighting: true,
@@ -147,6 +153,7 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
         editor._onSaveActions = []
         editor.onSaveAction = (action)=>{
             editor._onSaveActions.push(action);
+            return () => { editor._onSaveActions = editor._onSaveActions.filter(item => item !== action) }
         }
         editor.doSaveAction = ()=>{
             const actions = editor._onSaveActions;
@@ -180,7 +187,7 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
         document.getElementById('codefiles-action-format').onclick = () => editor.getAction('editor.action.formatDocument').run()
 
         resolve(editor);
-    });
+    }, reject);
 }
 
 export async function createMonacoEditor () {
@@ -194,9 +201,6 @@ export async function createMonacoEditor () {
     window.monacoPromise = new Promise(createEditor)
     window.monacoEditor = await window.monacoPromise
 
-    loadFileFromPath(new URL('./examples-utils/example-card.js', window.location.href).href)
-    // loadFileFromPath(new URL('./tweakpane-editor/ThreeEditor.ts?raw', window.location.href).href)
-    // loadFileFromPath(new URL('./examples-utils/global-loading.mjs', window.location.href).href)
     return window.monacoEditor;
 }
 

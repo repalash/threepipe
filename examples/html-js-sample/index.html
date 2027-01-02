@@ -28,7 +28,7 @@
 
     const viewer = new ThreeViewer({canvas: document.getElementById('three-canvas')})
 
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Paper', colors: ['#e34c26', '#f0b91f', '#264de4']}))
 
     // Load an environment map
     const envPromise = viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

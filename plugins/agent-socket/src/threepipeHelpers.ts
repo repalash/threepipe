@@ -1,4 +1,4 @@
-import type {ICamera, IObject3D, PickingPlugin, ThreeViewer} from 'threepipe'
+import type {ICamera, IObject3D, PickingPlugin, ThreeViewer, UiObjectConfig} from 'threepipe'
 import {Vector3} from 'threepipe'
 import type {AgentHelperDoc, AgentHelperFn} from 'uiconfig.js/agent'
 
@@ -129,7 +129,7 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recor
         doc: {
             name: 'select',
             signature: 'select(nameOrId?: string): string',
-            description: 'Selects an object (by its name or id from scene()), so its settings, and its material\'s, show in the settings (the picking folder); none to clear the selection.',
+            description: 'Selects an object (by its name or id from scene()), so its settings, and its material\'s, show in the settings (it says in which folder); none to clear the selection.',
         },
         fn: (key?: string) => {
             const viewer = need()
@@ -142,7 +142,7 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recor
             const obj = findObject(viewer.scene.modelRoot, String(key))
             if (!obj) throw new Error(`no object named or with the id "${key}": see scene()`)
             picking.setSelectedObject(obj)
-            const label = typeof picking.uiConfig?.label === 'string' ? picking.uiConfig.label : 'Picker'
+            const label = !picking.selectionUi ? SELECTION : typeof picking.uiConfig?.label === 'string' ? picking.uiConfig.label : 'Picker'
             return `Selected ${obj.name ? JSON.stringify(obj.name) : obj.uuid.slice(0, 8)} (${obj.type}). Its settings, and its material's, are in the "${label}" folder: outline("${label.toLowerCase()}", 3).`
         },
     }, {
@@ -234,6 +234,24 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recor
     }]
 }
 
+const SELECTION = 'Selection'
+
+/**
+ * The settings of the selected object, its geometry and its materials, for the agent: in an app that shows them in a place of its own
+ * (`PickingPlugin.selectionUi` off, as the tweakpane-editor's inspector does), they are in no plugin's settings.
+ */
+export function selectionConfig(viewer: () => ThreeViewer | undefined): UiObjectConfig {
+    const picking = () => viewer()?.getPlugin<PickingPlugin>('PickingPlugin')
+    return {
+        type: 'folder', label: SELECTION,
+        hidden: () => !picking() || picking()!.selectionUi,
+        children: [() => {
+            const o = picking()?.getSelectedObject() as Partial<IObject3D> | undefined
+            return o ? [o, o.geometry, ...[o.material].flat()].map(x => x?.uiConfig).filter((c): c is UiObjectConfig => !!c) : []
+        }],
+    }
+}
+
 /** Records an undo step on the viewer's undo manager, for helpers used without the plugin's agent */
 function recordOn(viewer: ThreeViewer): RecordAgentStep {
     return step => viewer.getPlugin<any>('UndoManagerPlugin')?.undoManager?.record(step)
@@ -256,10 +274,14 @@ export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, t
     // since with controls that don't face the target (first person, pointer lock) setDirty doesn't turn the camera
     const snapshot = () => ({view: camera.getView(true), fov: (camera as any).fov as number | undefined})
     const before = snapshot()
+    // before the fit: how far off the camera has to be comes from its fov
+    if (fov !== undefined) {
+        (camera as any).fov = fov
+        camera.setDirty()
+    }
     if (set.fit) await viewer.fitToView(undefined, 1, 0)
     if (position) camera.position.copy(position)
     if (target) camera.target.copy(target)
-    if (fov !== undefined) (camera as any).fov = fov
     if (zoom !== undefined) camera.zoom = zoom
     camera.setDirty()
     const after = snapshot()

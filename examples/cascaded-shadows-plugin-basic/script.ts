@@ -22,7 +22,7 @@ async function init() {
         debug: true,
         tonemap: false,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin, new CascadedShadowsPlugin(), SSAAPlugin, BloomPlugin, SSReflectionPlugin, SSAOPlugin, TemporalAAPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ff2d4a', '#2d7dff', '#a63bd6']}), new CascadedShadowsPlugin(), SSAAPlugin, BloomPlugin, SSReflectionPlugin, SSAOPlugin, TemporalAAPlugin, PickingPlugin],
     })
 
     // viewer.renderManager.webglRenderer.shadowMap.type = THREE.PCFSoftShadowMap

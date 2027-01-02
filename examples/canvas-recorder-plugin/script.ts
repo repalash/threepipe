@@ -22,7 +22,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin, ProgressivePlugin, PopmotionPlugin, FileTransferPlugin, CameraViewPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue'}), ProgressivePlugin, PopmotionPlugin, FileTransferPlugin, CameraViewPlugin],
     })
 
     // Records the canvas to MP4 (ffmpeg.js), WebM/MP4 (MediaRecorder, mimeType 'auto') or an image sequence.

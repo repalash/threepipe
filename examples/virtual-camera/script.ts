@@ -25,7 +25,7 @@ async function init() {
         debug: true,
         rgbm: true,
         msaa: true,
-        plugins: [new ProgressivePlugin(16), LoadingScreenPlugin],
+        plugins: [new ProgressivePlugin(16), new LoadingScreenPlugin({preset: 'Blue', colors: ['#0f6a80', '#37c5d1', '#d08a35']})],
     })
     const virtualCameras = viewer.addPluginSync(VirtualCamerasPlugin)
     const popmotion = viewer.addPluginSync(PopmotionPlugin)

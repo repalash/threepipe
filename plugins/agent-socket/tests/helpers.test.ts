@@ -60,6 +60,31 @@ describe('threepipe helpers', () => {
         expect(new Quaternion().copy(camera.quaternion).angleTo(q1)).toBeLessThan(1e-6)
     })
 
+    test('setCamera: fits the scene with the fov that was asked for, not the one before', async() => {
+        const camera = new PerspectiveCamera2()
+        camera.target = new Vector3(0, 0, 0)
+        ;(camera as any).fov = 50
+        let fitted: number | undefined
+        await setCamera({scene: {mainCamera: camera}, fitToView: async() => { fitted = (camera as any).fov }, getPlugin: () => undefined} as any, {fit: true, fov: 20})
+        expect(fitted).toBe(20)
+    })
+
+    test('the selection\'s settings reach the agent also when the editor shows them somewhere else', () => {
+        const plugin = new AgentSocketPlugin()
+        const exposure = {value: 1}, picker = {type: 'folder', label: 'Picker', children: [] as any[]}
+        const material = {isMaterial: true, uiConfig: {type: 'folder', label: 'Red', children: [{type: 'number', label: 'Roughness', property: [exposure, 'value']}]}}
+        const box = {isObject3D: true, uiConfig: {type: 'folder', label: 'Box', children: []}, material}
+        const picking = {uiConfig: picker, selectionUi: false, selected: undefined as any, getSelectedObject: () => picking.selected, setSelectedObject: (o: any) => { picking.selected = o }}
+        const viewer = {getPlugin: (p: any) => p === 'PickingPlugin' ? picking : undefined, plugins: {}, addEventListener: () => undefined, removeEventListener: () => undefined, scene: {}}
+        plugin.onAdded(viewer as any)
+        expect(plugin.agent.outline('selection', 3)).not.toMatch(/Roughness/)
+        picking.selected = box
+        expect(plugin.agent.outline('selection', 3)).toMatch(/Roughness/)
+        // the picker shows them itself: not twice
+        picking.selectionUi = true
+        expect(plugin.agent.outline(undefined, 3)).not.toMatch(/Selection/)
+    })
+
     test('the camera step of the plugin\'s agent is the agent\'s, in the undo step of the script that moved it', async() => {
         const plugin = new AgentSocketPlugin({codeMode: true})
         const camera = new PerspectiveCamera2()

@@ -3,6 +3,7 @@ import {$Database, D1Adapter, OpenApiExtension, PocketUIExtension, teenyHono} fr
 import config from 'virtual:teenybase'
 import {CloudEnv, d1Transient, logError, redactLog} from './env'
 import {filesHost} from './files'
+import {appHosts} from './studio'
 import {accessRoutes} from './access'
 import {uploadRoutes} from './uploads'
 import {partsRoutes} from './parts'
@@ -15,14 +16,21 @@ import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
 import {catalogPageRoutes} from './catalogPage'
+import {catalogSeoRoutes} from './catalogSeo'
 import {catalogRoutes} from './catalog'
+import {catalogSourceRoutes} from './catalogSources'
+import {catalogEventRoutes, catalogStatsCron} from './catalogEvents'
+import {catalogScoresCron, voteRoutes, VOTES_CRON} from './votes'
+import {likeRoutes} from './likes'
+import {factoryRoutes} from './factory'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
 import {inviteRoutes} from './invites'
 import {findingRoutes} from './findings'
+import {fileListRoutes} from './fileList'
 
 /**
- * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
+ * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below), the files host and the hosts of our apps (Light Studio, the factory).
  * See README.md.
  */
 const app = new Hono<CloudEnv>()
@@ -49,6 +57,7 @@ app.use('*', async(c, next) => {
         headers: {'content-type': 'application/json', 'retry-after': '5', 'cache-control': 'no-store', 'access-control-allow-origin': '*'}})
 })
 app.use('*', filesHost) // before teenybase: file reads never touch the database
+app.use('*', appHosts) // and nothing of the API answers on the hosts of our apps
 app.use('/api/v1/table/*', catalogCache) // the catalog tables' reads cached at the edge, their writes purge it
 
 teenyHono<CloudEnv>(async(c) => {
@@ -68,11 +77,26 @@ connectRoutes(app)
 bucketRoutes(app)
 devLoginRoutes(app)
 projectRoutes(app)
+factoryRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
 catalogPageRoutes(app)
+catalogSeoRoutes(app)
 catalogRoutes(app)
+catalogSourceRoutes(app)
+catalogEventRoutes(app)
+voteRoutes(app)
+likeRoutes(app)
 inviteRoutes(app)
 findingRoutes(app)
+fileListRoutes(app)
 
-export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>
+export default {
+    fetch: app.fetch,
+    // once a night, and VOTES_CRON in the day (wrangler.jsonc `triggers`)
+    scheduled: async(event, env, ctx) => {
+        const day = event.cron === VOTES_CRON
+        if (!day) await catalogStatsCron(env)
+        await catalogScoresCron(env, ctx, day)
+    },
+} satisfies ExportedHandler<CloudflareBindings>

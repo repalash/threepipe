@@ -7,13 +7,19 @@ const fileLoadState = {
     files: new Map(),
 }
 
+/** For the scripts in TypeScript and the ones in JavaScript */
+function addLib (text, uri) {
+    monaco.languages.typescript.typescriptDefaults.addExtraLib(text, uri);
+    monaco.languages.typescript.javascriptDefaults.addExtraLib(text, uri);
+}
+
 export function registerFile (path, text, prefix = monacoPrefix) {
     path = prefix + path
     if(fileLoadState.files.has(path)) {
         console.warn('Replacing existing file', path, 'with new content');
     }
     fileLoadState.files.set(path, text)
-    monaco.languages.typescript.typescriptDefaults.addExtraLib(text, path);
+    addLib(text, path);
 }
 
 export function urlToUri (absUrl) {
@@ -24,19 +30,40 @@ export function urlToUri (absUrl) {
         .replace(/\?raw/g, '')
 }
 
-export async function loadFileFromPath (path) {
-    if(fileLoadState.packages.has(path)) {
-        // const version = fileLoadState.packages.get(path).version || '0.0.0';
-        // console.warn('File already loaded');
-        return;
-    }
-    fileLoadState.packages.set(path, {version: '<unknown>'});
+const scriptExt = /(?:\.d)?\.(?:ts|tsx|js|jsx|mjs)$/
 
-    const file = await fetch(path).then(r => r.text()).catch(e => {
-        console.error('Error loading file from path', path, e);
-        return null;
-    })
-    monaco.languages.typescript.typescriptDefaults.addExtraLib(file, urlToUri(path));
+/** The source of a file an example imports: `./x.js` is written as x.ts(x), or has an x.d.ts */
+async function fetchSource (url) {
+    const given = scriptExt.exec(url.pathname)?.[0], base = url.pathname.replace(scriptExt, '')
+    for (const ext of !given || /^\.jsx?$/.test(given) ? ['.ts', '.tsx', '.d.ts', '.js'] : [given]) {
+        const res = await fetch(new URL(base + ext + '?raw', url)).catch(() => null)
+        if(res?.ok) return {ext, text: await res.text()}
+    }
+    return null
+}
+
+/**
+ * Makes the files that a script imports by path known to the editor, and the ones those import.
+ * @param {string} code the script
+ * @param {URL} from where its files are on the site
+ * @param {URL} as where the editor has the script (a copy of an example has a folder of its own)
+ * @param {Set<string>} skip imports that the editor has open as files
+ */
+export async function loadImportedFiles (code, from, as, skip = new Set()) {
+    const specs = new Set([...code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"?]+)['"]/g)].map(m => m[1]))
+    await Promise.all([...specs].filter(s => !skip.has(s)).map(async spec => {
+        const url = new URL(spec, from), uri = new URL(spec, as)
+        if(fileLoadState.packages.has(uri.href)) return
+        fileLoadState.packages.set(uri.href, {version: '<file>'})
+        const source = await fetchSource(url)
+        if(!source) {
+            fileLoadState.packages.delete(uri.href)
+            return
+        }
+        uri.pathname = uri.pathname.replace(scriptExt, '') + source.ext
+        addLib(source.text, urlToUri(uri.href))
+        await loadImportedFiles(source.text, url, uri)
+    }))
 }
 
 const ignoredPackages = new Set([
@@ -56,16 +83,50 @@ const ignoredPackages = new Set([
     'hey-listen',
     'framesync',
     '@types/wicg-file-system-access',
+    '@webgpu/types',
+    'meshoptimizer',
 ])
 
-export function loadTypesFromTarGz (packageName, version1 = 'latest', level = 0) {
+/** threepipe and its plugins as they are built for this site (scripts/generate-example-types.mjs), undefined if they are not here */
+async function loadBuiltTypes (packageName) {
+    if(!/^(threepipe$|@threepipe\/)/.test(packageName)) return undefined
+    const res = await fetch(new URL('../types/' + packageName.replace('/', '__') + '.json', import.meta.url)).catch(() => null)
+    return res?.ok ? res.json().catch(() => undefined) : undefined
+}
+
+/** The files of a package on npm. Kept in the browser's cache, where there is one: a sandboxed page has none. */
+async function loadTarball (tarball) {
+    const cacheKey = tarball.replace('https://', 'cc-')
+    const cache = await Promise.resolve().then(() => caches.open('node-modules-tarball')).catch(() => null)
+    const cached = await cache?.match(cacheKey).catch(() => null)
+    if(cached) return untar(await cached.arrayBuffer())
+    const buffer = await fetch(tarball).then(r => r.arrayBuffer())
+    const decompressed = pako.inflate(buffer)
+    await cache?.put(cacheKey, new Response(decompressed.buffer)).catch(() => null) // full
+    return untar(decompressed.buffer)
+}
+
+function loadDependencies (packageName, dependencies, level) {
+    for (const [key, value] of Object.entries(dependencies || {})) {
+        let version = value
+        version = version.replace(/^[\^~><=]+/, ''); // Remove leading operators
+        version = version.split(/\s+/)[0]; // Take first part if there's a range (e.g., ">=0.1.0 <1.0.0")
+        if(!version.includes('.')) version = 'latest'
+        loadTypesFromTarGz(key, version, level + 1)
+    }
+}
+
+/** Resolves when the package is there and its dependencies are on their way. */
+export async function loadTypesFromTarGz (packageName, version1 = 'latest', level = 0) {
+    // `@threepipe/rapier/plugin` is a file of the package
+    if(!packageName.startsWith('react')) packageName = packageName.split('/').slice(0, packageName.startsWith('@') ? 2 : 1).join('/')
     if(packageName.startsWith('react/')) packageName = 'react'
     if(packageName.startsWith('react-dom')) packageName = 'react-dom'
     if(ignoredPackages.has(packageName)) return // too big, @types/three is already there...
     if(packageName === 'react') packageName = '@types/react'
     if(packageName === 'react-dom') packageName = '@types/react-dom'
     if(packageName === 'three') packageName = '@types/three'
-    if(packageName === '@types/three' && !version1.startsWith('https')) return // dont load @types/three from npm, use the fork
+    if(packageName === '@types/three' && !/^(npm:|https)/.test(version1)) return // only the fork, as threepipe names it
 
     // console.log('Loading package', packageName, 'version', version1, 'at level', level);
     if(fileLoadState.packages.has(packageName)) {
@@ -85,7 +146,17 @@ export function loadTypesFromTarGz (packageName, version1 = 'latest', level = 0)
     // tgz - https://registry.npmjs.org/@threepipe/plugin-tweakpane/-/plugin-tweakpane-0.6.2.tgz
 
     // json - https://registry.npmjs.org/@threepipe/plugin-tweakpane/latest
-    (async ()=>{
+    await (async ()=>{
+        const built = await loadBuiltTypes(packageName)
+        if(built) {
+            fileLoadState.packages.set(packageName, built.package);
+            loadDependencies(packageName, built.package.dependencies, level)
+            registerFile(packageName + '/package.json', JSON.stringify(built.package));
+            registerFile(packageName + '/index.d.ts', `export * from './${built.package.types}';`);
+            for (const [name, text] of Object.entries(built.files)) registerFile(packageName + '/' + name, text);
+            return
+        }
+
         let tarball
         if(version1 === 'latest') {
             let url = 'https://registry.npmjs.org/' + packageName + '/latest'
@@ -99,7 +170,10 @@ export function loadTypesFromTarGz (packageName, version1 = 'latest', level = 0)
             tarball = 'https://registry.npmjs.org/' + packageName + '/-/' + packageName.split('/').pop() + '-' + version + '.tgz';
         }else {
             // todo
-            if(version1.startsWith('http'))
+            const alias = /^npm:(.+)@([^@]+)$/.exec(version1) // another package under this name: npm:three-types-modded@0.168.10005
+            if(alias)
+                tarball = 'https://registry.npmjs.org/' + alias[1] + '/-/' + alias[1].split('/').pop() + '-' + alias[2] + '.tgz';
+            else if(version1.startsWith('http'))
                 tarball = 'https://cors-proxy.r2cache.com/' + version1;
             else
                 tarball = 'https://registry.npmjs.org/' + packageName + '/-/' + packageName.split('/').pop() + '-' + version1 + '.tgz';
@@ -107,17 +181,7 @@ export function loadTypesFromTarGz (packageName, version1 = 'latest', level = 0)
 
         let files
         try {
-            const cache = await caches.open('node-modules-tarball');
-            const cacheKey = tarball.replace('https://', 'cc-')
-            const cached = await cache.match(cacheKey);
-            if(cached) files = await cached.arrayBuffer().then(buf => untar(buf));
-            else {
-                // console.log('cache miss')
-                const buffer = await fetch(tarball).then(r => r.arrayBuffer())
-                const decompressed = pako.inflate(buffer);
-                await cache.put(cacheKey, new Response(decompressed.buffer));
-                files = await untar(decompressed.buffer);
-            }
+            files = await loadTarball(tarball)
         }catch (e) {
             console.error(e)
             console.error('Unable to load tarball for', packageName, version1);
@@ -177,14 +241,7 @@ export function loadTypesFromTarGz (packageName, version1 = 'latest', level = 0)
             }else if(typesFile && hasTypes !== typesFile) {
                 // console.warn('Package', packageName, 'has types file', typesFile, 'but also has index.d.ts file', hasTypes, 'skipping', packageName);
             }
-            for (const [key, value] of Object.entries(packageJson.dependencies || {})) {
-                let version = value
-                version = version.replace(/^[\^~><=]+/, ''); // Remove leading operators
-                version = version.split(/\s+/)[0]; // Take first part if there's a range (e.g., ">=0.1.0 <1.0.0")
-                if(!version.includes('.')) version = 'latest'
-                console.log('Loading dependency', key, 'version', version, 'for package', packageName);
-                loadTypesFromTarGz(key, version, level + 1)
-            }
+            loadDependencies(packageName, packageJson.dependencies, level)
             for (const content of contents) {
                 registerFile(packageName + '/' + content[0], content[1]);
             }

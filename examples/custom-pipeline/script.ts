@@ -14,7 +14,7 @@ const viewer = new ThreeViewer({
     msaa: false,
     rgbm: true,
     zPrepass: false,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Car paint', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']})],
     renderScale: 'auto',
 })
 

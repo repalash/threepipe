@@ -18,6 +18,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #fff1dc; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;
@@ -27,7 +29,7 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, AnimationMixer, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
+        import {_testFinish, _testStart, AnimationMixer, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer, LoadingScreenPlugin} from 'threepipe'
         import {createExampleCard} from '../examples-utils/example-card.js'
         import {modelStats} from '../examples-utils/model-stats.js'
         import {arrange, frame, setupStage} from '../examples-utils/stage.js'
@@ -39,6 +41,7 @@
 
         const viewer = new ThreeViewer({
             canvas: document.getElementById('mcanvas'),
+            plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#e58f9c', '#7d9a5b', '#4a4038']})],
             msaa: true,
             // drop a file on the page (or Open file in the card) to load it in place of these, with its textures
             dropzone: {allowedExtensions: ['fbx', 'png', 'jpg', 'jpeg', 'webp'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},

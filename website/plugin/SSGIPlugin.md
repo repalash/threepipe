@@ -7,19 +7,23 @@ next:
   text: 'AnisotropyPlugin'
   link: './AnisotropyPlugin'
 
-aside: false
 ---
 
-# SSGIPlugin (Screen Space Global Illumination Plugin)
+<script setup>
+import DocScene from '../.vitepress/theme/components/DocScene.vue'
+</script>
 
-[Example](https://threepipe.org/examples/#ssgi-plugin/) &mdash;
-[API Reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
+# SSGIPlugin
 
-<iframe src="https://threepipe.org/examples/ssgi-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe SSGI Plugin Example"></iframe>
+Slide to compare indirect light and contact shadows. Drag to orbit.
 
-Screen Space Global Illumination (SSGI) Plugin adds realistic indirect lighting to the scene by simulating light bounces and diffuse reflections using screen-space ray-tracing, creating natural ambient lighting that responds to scene geometry and colors.
+<DocScene asset="courtyard" />
 
-The SSGIPlugin implements an advanced screen-space ray-tracing algorithm that traces rays from surface points through the depth buffer to gather indirect illumination from visible surfaces. This creates physically-plausible global illumination effects including color bleeding, soft shadows, and ambient occlusion without the computational cost of traditional ray-tracing or light probes.
+[Open the Sponza example](../examples/#ssgi-plugin/){target="_self"} · [API reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
+
+Watch the underside of the steps and the patch of floor beside the red wall. The lights and shadows stay the same on both sides. SSGI samples the visible scene to estimate how much light bounces onto nearby surfaces and how much the surrounding geometry blocks.
+
+Try one ray while orbiting, then increase the count. More rays reduce sampling noise at a higher cost per frame. Expand **SSGI settings** to copy the values into the example below.
 
 ## Features
 
@@ -336,6 +340,40 @@ viewer.addPluginSync(new BaseGroundPlugin())
 - **Recommended**: `ProgressivePlugin` - Accumulates quality in static scenes
 - **Compatible**: `BloomPlugin`, `SSReflectionPlugin` (can be used together)
 - **Conflicts**: `SSAOPlugin` - SSGI automatically disables SSAO when enabled
+
+### Other GI Modules (GIComposer)
+
+GI modules register a provider with the `GIComposer` of the viewer, which combines them in one material patch. A
+provider gives the environment light of a material (lightmaps, environment shadows), the occlusion of the environment
+light (a sky visibility grid), or both.
+
+- Environment light: per pixel, the active provider with the highest priority that has a value replaces three.js's
+  environment irradiance. Where its light already holds the occlusion of the scene (`includesOcclusion`), SSGI applies
+  only the material's own AO map there; where it also holds the bounce light (`includesBounce`), SSGI adds no bounce
+  there (it would count part of it twice).
+- Occlusion: the minimum over the providers. With SSGI the darker of SSGI's occlusion and the providers' applies;
+  without SSGI the composer applies it after the material's AO map.
+
+```typescript
+import {GIComposer, GIEnvProvider} from '@threepipe/webgi-plugins'
+
+const provider: GIEnvProvider = {
+    id: 'myLight', // in the material cache key: letters, digits and _
+    priority: 1, // the highest priority with a value for a pixel gives its environment light
+    isActive: () => true,
+    includesOcclusion: () => true,
+    specularOcclusion: () => true, // scale the environment reflection by this light / the open environment
+    fragmentPars: 'uniform float myLightScale;',
+    fragmentSample: 'giEnvSample = vec4(iblIrradiance * myLightScale, 1.0);', // a > 0.01: this pixel has a value
+    // fragmentOcclusion: 'giOccSample = vec2(diffuseVisibility, specularVisibility);',
+    uniforms: {myLightScale: {value: 0.5}},
+    appliesTo: (material) => !material.transparent, // optional: only some materials
+}
+GIComposer.Get(viewer).register(provider)
+// GIComposer.Get(viewer).unregister(provider)
+```
+
+With no provider registered, the composer adds no code to the materials.
 
 ### Plugin Ordering
 

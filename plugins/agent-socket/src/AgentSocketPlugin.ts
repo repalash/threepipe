@@ -15,7 +15,7 @@ import * as THREE from 'threepipe'
 import {agentSocketTools, UiConfigRendererAgent} from 'uiconfig.js/agent'
 import type {AgentScriptDecision} from 'uiconfig.js/agent'
 import {AgentSocketApp, AgentSocketConnectOptions, AgentSocketLink, loadAgentSocketRuntime} from './runtime'
-import {threepipeHelpers} from './threepipeHelpers'
+import {selectionConfig, threepipeHelpers} from './threepipeHelpers'
 
 export interface AgentSocketPluginOptions {
     /** The app's name for agent-socket (`[A-Za-z0-9_.-]`, shown in its tools.json). Default `threepipe` */
@@ -146,6 +146,7 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
     private _ownManager?: UiConfigRendererAgent['undoManager']
     private _plugins = new Map<IViewerPlugin, UiObjectConfig>()
     private _viewerRoot?: UiObjectConfig
+    private _selection = selectionConfig(() => this._viewer)
 
     onAdded(viewer: ThreeViewer): void {
         super.onAdded(viewer)
@@ -162,6 +163,7 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
         if ((this.options.settings ?? 'plugins') === 'plugins') {
             this._viewerRoot = viewer.uiConfig
             if (this._viewerRoot) this.agent.appendChild(this._viewerRoot)
+            this.agent.appendChild(this._selection)
             for (const p of Object.values(viewer.plugins)) this._pluginAdded({plugin: p})
             viewer.addEventListener('addPlugin', this._pluginAdded)
             viewer.addEventListener('removePlugin', this._pluginRemoved)
@@ -173,7 +175,7 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
         viewer.removeEventListener('removePlugin', this._pluginRemoved)
         this.agent.undoManager?.removeChangeListener(this._undoChanged)
         // what this plugin added; configs the app appended itself stay
-        for (const c of [this._viewerRoot, ...this._plugins.values()]) if (c) this.agent.removeChild(c)
+        for (const c of [this._viewerRoot, this._selection, ...this._plugins.values()]) if (c) this.agent.removeChild(c)
         this._viewerRoot = undefined
         this._plugins.clear()
         if (this._ownManager) {

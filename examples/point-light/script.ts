@@ -28,7 +28,7 @@ async function init() {
                 autoSetEnvironment: true, // when hdr/exr is dropped
             },
         },
-        plugins: [Object3DWidgetsPlugin, LoadingScreenPlugin],
+        plugins: [Object3DWidgetsPlugin, new LoadingScreenPlugin({preset: 'XYZ', colors: ['#1f5566', '#4a95a8', '#16323d']})],
     })
 
     // viewer.scene.addObject(new HemisphereLight(0xffffff, 0x444444, 10))

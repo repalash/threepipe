@@ -29,7 +29,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false,
-        plugins: [LoadingScreenPlugin, GBufferPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#e05a2b', '#e8b53a', '#3aa0c0']}), GBufferPlugin],
     })
     // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
     const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))

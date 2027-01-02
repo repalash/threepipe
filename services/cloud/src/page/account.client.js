@@ -27,7 +27,7 @@ async function load() {
 const when = s => s ? '<span title="' + esc(stamp(s)) + '">' + esc(short(s)) + '</span>' : '<span class="muted">Never</span>'
 const revoke = l => '<button class="danger" data-revoke="' + esc(idOf(l.id)) + '">Revoke</button>'
 function render() {
-    if (!S.links) { el('list').innerHTML = '<div class="empty"><p class="err">' + esc(S.err || 'Reading…') + '</p></div>'; return }
+    if (!S.links) { el('list').innerHTML = S.err ? '<div class="empty"><p class="err">' + esc(S.err) + '</p></div>' : UI.wait('Loading your links'); return }
     const apps = S.links.filter(l => l.app), agents = S.links.filter(l => !l.app)
     const appRows = apps.map(l => '<tr><td><div class="name"><span class="ft">' + icon('grid') + '</span><div><div class="t">' + esc(l.app) + '</div>'
         + '<div class="s">' + (l.app_owner ? 'Served by @' + esc(l.app_owner) : 'On your computer') + '</div></div></div></td>'
@@ -35,7 +35,7 @@ function render() {
         + '<td class="hide-sm">' + when(l.created) + '</td><td class="hide-sm">' + when(l.last_used) + '</td><td class="right">' + revoke(l) + '</td></tr>').join('')
     const agentRows = agents.map(l => '<tr><td><div class="name"><span class="ft">' + icon('key') + '</span><div><div class="t">' + (l.name ? esc(l.name) : '<span class="muted">No name</span>') + '</div></div></div></td>'
         + '<td class="hide-sm">' + when(l.created) + '</td><td class="hide-sm">' + when(l.last_used) + '</td><td class="right">' + revoke(l) + '</td></tr>').join('')
-    el('list').innerHTML = '<h2 class="group-h">Connected apps</h2><p class="intro">Apps you allowed to use your drive with Sign in with threepipe. Revoking stops the app at once; its folder and files stay.</p>'
+    el('list').innerHTML = handleHtml() + '<h2 class="group-h">Connected apps</h2><p class="intro">Apps you allowed to use your drive with Sign in with threepipe. Revoking stops the app at once; its folder and files stay.</p>'
         + (apps.length ? '<table class="list"><colgroup><col><col class="w160"><col class="w110 hide-sm"><col class="w110 hide-sm"><col class="w96"></colgroup>'
             + '<thead><tr><th>App</th><th>Can use</th><th class="hide-sm">Allowed</th><th class="hide-sm">Last used</th><th></th></tr></thead><tbody>' + appRows + '</tbody></table>'
             : '<p class="intro muted">No apps yet.</p>')
@@ -45,6 +45,10 @@ function render() {
             : '<p class="intro muted">No access links yet.</p>')
         + invitesHtml()
 }
+
+/* an account made in one of our own apps (Photo Studio) has a random handle until its owner picks one (src/handle.ts) */
+const handleHtml = () => !UI.user()?.handle_random ? '' : '<h2 class="group-h">Your handle</h2><p class="intro">You are <b>@' + esc(UI.user().username) + '</b>, a random name. You can pick your own once. Links you have shared keep working.</p>'
+    + '<p class="intro"><button data-handle>Choose your handle</button></p>'
 
 /* staff and admins: the invites, newest first */
 function invitesHtml() {
@@ -123,6 +127,7 @@ async function newLink() {
 }
 
 document.addEventListener('click', async e => {
+    if (e.target.closest('[data-handle]')) return UI.chooseHandle(el('login'), {next: '/account'})
     const t = e.target.closest('[data-new-link],[data-revoke],[data-new-invite],[data-revoke-invite]')
     if (!t || t.closest('dialog,#side')) return
     if (t.hasAttribute('data-new-link')) { newLink(); return }

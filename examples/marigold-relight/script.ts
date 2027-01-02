@@ -204,7 +204,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#f2a33a', '#7c8790', '#3f5d4c']})],
     })
     viewer.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
 

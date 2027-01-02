@@ -25,7 +25,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GBufferPlugin, BaseGroundPlugin, SSAAPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), GBufferPlugin, BaseGroundPlugin, SSAAPlugin],
         // rgbm: false,
     })
     viewer.renderManager.stableNoise = true

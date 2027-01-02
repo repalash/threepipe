@@ -28,6 +28,34 @@ export function contentTypeFor(path: string, given?: string | null): string {
     return MIME[ext] || (type && !type.startsWith('application/octet-stream') && !type.startsWith('application/x-www-form-urlencoded') ? type : 'application/octet-stream')
 }
 
+const decoded = (v?: string) => {
+    if (!v) return v
+    try { return decodeURIComponent(v) } catch { return v } // a % that is not an escape: the value as sent
+}
+/** `v` cut to at most `bytes` bytes of UTF-8, at a character's end */
+const cut = (v: string, bytes: number) => {
+    const b = new TextEncoder().encode(v)
+    return b.length <= bytes ? v : new TextDecoder().decode(b.slice(0, bytes)).replace(/\uFFFD+$/, '')
+}
+
+/**
+ * Who made an upload, on its R2 object with the owner: the access link it came through (id and name) and what the
+ * uploader says of itself in the optional headers x-upload-agent (e.g. "Claude Code, Opus 5.5"), x-upload-session (the
+ * chat or transcript, a link or an id) and x-upload-note. Staff see it on /files; the files host never sends it.
+ * A value may be percent-encoded (a header holds Latin-1 only; npm run cloud:upload encodes them all), and is cut to fit
+ * R2's 2 KB of custom metadata.
+ */
+export function madeBy(c: Context<CloudEnv>, user: CloudUser): Record<string, string> {
+    const out: Record<string, string> = {}
+    if (user.link) out.link = user.link
+    if (user.linkName) out.link_name = cut(user.linkName, 160)
+    for (const k of ['agent', 'session', 'note'] as const) {
+        const v = decoded(c.req.header('x-upload-' + k))?.trim()
+        if (v) out[k] = cut(v, k === 'agent' ? 160 : 600)
+    }
+    return out
+}
+
 interface Target {
     key: string
     /** the part of the key that belongs to one owner: `s/<slug>`, `b/<repo>/<ref>`, `p/<name>`; none for `a/` */
@@ -122,13 +150,13 @@ async function claimScope(env: CloudflareBindings, scope: string, user: CloudUse
 }
 
 /**
- * The condition of a PUT to an `s/`, `b/` or `p/` file, from the request: `If-Match: <etag>` writes only over the file
+ * The condition of a PUT to an `s/`, `b/` or `p/` file or a drive item's file, from the request: `If-Match: <etag>` writes only over the file
  * with that ETag (the one files.threepipe.org sent with it, weak `W/"…"` or not), `If-Match: *` only over a file that is there,
  * `If-None-Match: *` only where there is no file, so two
  * clients that read, change and write the same file can't overwrite each other unseen (a failed condition is a 412).
  * A removed file's tombstone counts as no file. None without those headers.
  */
-async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Headers | undefined> {
+export async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Headers | undefined> {
     const ifMatch = c.req.header('if-match')?.trim(), ifNoneMatch = c.req.header('if-none-match')?.trim()
     if (ifMatch && ifNoneMatch) throw new HTTPException(400, {message: 'send if-match or if-none-match, not both'})
     if (ifNoneMatch !== undefined && ifNoneMatch !== '*') throw new HTTPException(400, {message: 'if-none-match takes only *'})
@@ -209,7 +237,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         if (src.start) return c.json(await src.start())
         const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, t.key, await src.body(), src.size, {
             httpMetadata: {contentType},
-            customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}},
+            customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}, ...madeBy(c, user)},
             ...t.sha256 ? {sha256: t.sha256} : {},
             ...onlyIf ? {onlyIf} : {},
         })
@@ -246,7 +274,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
             const body = await file.arrayBuffer()
             await c.env.CLOUD_BUCKET.put(t.key, body, {
                 httpMetadata: {contentType: contentTypeFor(t.key, file.type)},
-                customMetadata: {owner: user.id},
+                customMetadata: {owner: user.id, ...madeBy(c, user)},
             })
             return {key: t.key, size: body.byteLength, sha256: hex(await crypto.subtle.digest('SHA-256', body)), expiresAt: t.expiresAt}
         })

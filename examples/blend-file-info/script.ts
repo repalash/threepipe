@@ -41,7 +41,7 @@ const viewer = new ThreeViewer({
         allowedExtensions: ['blend'],
         addOptions: {disposeSceneObjects: true, autoCenter: false, autoScale: false},
     },
-    plugins: [LoadingScreenPlugin, ProgressivePlugin, SSAAPlugin, SSAOPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ea7600', '#f5a742', '#265787']}), ProgressivePlugin, SSAAPlugin, SSAOPlugin],
 })
 const blendLoader = viewer.addPluginSync(BlendLoadPlugin)
 const dropzone = viewer.getPlugin(DropzonePlugin)!

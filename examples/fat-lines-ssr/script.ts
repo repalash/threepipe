@@ -24,7 +24,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         plugins: [
-            LoadingScreenPlugin,
+            new LoadingScreenPlugin({preset: 'Holographic', colors: ['#7a2be0', '#e9ddff', '#b98cff']}),
             ProgressivePlugin,
             GBufferPlugin, BloomPlugin, SSReflectionPlugin, TemporalAAPlugin,
             PickingPlugin, BaseGroundPlugin,
@@ -65,7 +65,7 @@ async function init() {
     ground.material!.metalness = 0.2
 
     const ssr = viewer.getPlugin(SSReflectionPlugin)!
-    ssr.pass.stepCount = 32
+    ssr.pass!.stepCount = 32
 
     // animate light position in a circle
     const popmotion = viewer.getOrAddPluginSync(PopmotionPlugin)

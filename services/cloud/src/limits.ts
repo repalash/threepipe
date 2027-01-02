@@ -72,6 +72,8 @@ export const CATALOG_EDGE_CACHE = 'max-age=86400, stale-while-revalidate=3600'
 export const ACCESS_KEY_SECONDS = 30 * DAY
 /** An app key (Sign in with threepipe); the app asks again, silently once approved. */
 export const APP_KEY_SECONDS = DAY
+/** The app key of one of our own apps (OWN_APPS): people stay signed in there, as in any app they use. */
+export const OWN_APP_KEY_SECONDS = 30 * DAY
 
 // ---- drive (src/drive.ts) ----
 /** The sum of a user's drive files, per role. */
@@ -127,6 +129,24 @@ export const REPORTS_DAILY = {
     /** bytes of attached files, all reports */
     fileBytes: 20 * GB,
 }
+
+// ---- the factory (src/factory.ts) ----
+/** Nodes in one project: it is loaded whole. Peaks has 238, Everytown 367. */
+export const FACTORY_NODES_MAX = 3000
+/** One node's data, and the body of one change (many nodes). */
+export const FACTORY_NODE_BYTES = 100 * 1024
+export const FACTORY_BODY_BYTES = MB
+/** A picture sent from the page. */
+export const FACTORY_PICTURE_BYTES = 20 * MB
+/** Rows of a list: projects, events of a node, events of a project per page, links that lead to one thing. */
+export const FACTORY_LIST_MAX = 200
+
+// ---- votes on the catalog's assets (src/votes.ts) ----
+/** Votes in 24 hours, by who votes: anonymous ones per IP address (a school or an office shares one). */
+export const VOTES_DAILY: Record<'staff' | 'user' | 'anon', number> = {staff: 5000, user: 1000, anon: 300}
+
+/** Assets a user can like (src/likes.ts). */
+export const LIKES_MAX = 5000
 
 // ---- per user ----
 /** A user's row of user_limits (set by an admin): each one set replaces the role's limit. */

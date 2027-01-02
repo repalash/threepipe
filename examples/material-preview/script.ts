@@ -25,7 +25,7 @@ import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin, MaterialPreviewPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#d9b25a', '#d23a3a', '#3f63b8']}), MaterialPreviewPlugin],
 })
 
 const previews = viewer.getPlugin(MaterialPreviewPlugin)!

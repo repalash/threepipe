@@ -19,7 +19,7 @@ async function init() {
         dropzone: {
             allowedExtensions: ['ktx'],
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#c06a3a', '#8a8463', '#b9a27a']})],
     })
     viewer.addPluginSync(KTXLoadPlugin)
 

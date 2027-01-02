@@ -1,0 +1,727 @@
+body header .right #motionStudio {
+    order: 3;
+    background: #ffffff09;
+    border: 1px solid #ffffff1c;
+    font-weight: 550;
+    color: #eee;
+    height: 34px;
+}
+body header .right #motionStudio:hover {
+    background: #ffffff17;
+}
+@media (max-width: 1380px) {
+    #motionStudio span {
+        display: none;
+    }
+    body header .right #motionStudio {
+        padding: 6px;
+    }
+}
+body #motionEditor[open] {
+    --line: #ffffff14;
+    --soft: #a1a4ab;
+    --accent: #ff8a45;
+    display: grid;
+    position: fixed;
+    inset: 0;
+    transform: none;
+    max-width: none;
+    max-height: none;
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    margin: 0;
+    background: #1a1b1e;
+    color: #eeeef1;
+    font:
+        13px/1.4 -apple-system,
+        BlinkMacSystemFont,
+        'Inter',
+        'Segoe UI',
+        sans-serif;
+    grid-template-columns: clamp(212px, 17vw, 280px) minmax(0, 1fr) clamp(262px, 20vw, 326px);
+    grid-template-rows: 56px minmax(0, 1fr) clamp(146px, 18vh, 196px);
+    overflow: hidden;
+    letter-spacing: -0.1px;
+    isolation: isolate;
+}
+#motionEditor::backdrop {
+    background: #101113;
+}
+#motionEditor [hidden] {
+    display: none !important;
+}
+#motionEditor * {
+    scrollbar-width: thin;
+    scrollbar-color: #404248 transparent;
+    min-width: 0;
+}
+#motionEditor b {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.24px;
+}
+#motionEditor button {
+    height: 33px;
+    min-width: 33px;
+    padding: 0 8px;
+    color: #c6c8ce;
+    border-radius: 7px;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 530;
+}
+#motionEditor button:disabled {
+    opacity: 0.33;
+    cursor: default;
+}
+#motionEditor button.on {
+    color: var(--accent);
+    background: #ff802619;
+}
+#motionEditor button:hover:not(:disabled) {
+    background-color: #ffffff13;
+    color: white;
+}
+#motionEditor button.primary,
+#motionEditor #moExport {
+    background: #ff812e;
+    color: #1d130b;
+    font-weight: 650;
+    padding: 0 14px;
+}
+#motionEditor button.primary:hover,
+#motionEditor #moExport:hover {
+    background: #ff9d59;
+    color: #191919;
+}
+#motionEditor select,
+#motionEditor input:not([type='range']) {
+    font: inherit;
+    font-size: 12px;
+    color: #eeeef1;
+    display: block;
+    min-height: 32px;
+    padding: 5px 7px;
+    border-radius: 7px;
+    background: #282a2e;
+    border: 1px solid #ffffff10;
+    text-overflow: ellipsis;
+}
+#motionEditor select:hover {
+    border-color: #ffffff36;
+}
+#motionEditor .moRow,
+#motionEditor .moTop {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+#motionEditor .moSpace {
+    flex: 1;
+}
+#motionEditor .moTop {
+    grid-column: 1/-1;
+    padding: 0 17px 0 11px;
+    background: #1e1f22;
+    border-bottom: 1px solid var(--line);
+}
+#motionEditor .moTop b {
+    font-size: 15px;
+    padding: 0 18px 0 16px;
+    margin-left: 5px;
+    border-left: 1px solid #ffffff24;
+    letter-spacing: -0.4px;
+}
+#motionEditor #moNew {
+    margin-right: 9px;
+    width: 126px;
+}
+#motionEditor #moFile {
+    margin-right: 8px;
+}
+#motionEditor .moLib,
+#motionEditor .moPanel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 14px;
+}
+#motionEditor .moLib {
+    border-right: 1px solid var(--line);
+}
+#motionEditor .moPanel {
+    border-left: 1px solid var(--line);
+}
+#motionEditor .moLib > .moRow,
+#motionEditor .moPanel > .moRow {
+    flex: none;
+    height: 49px;
+}
+#motionEditor :is(#moBrowse, #moEdit, #moDone, #moDoneEdit) {
+    display: none;
+}
+#motionEditor #moMoves,
+#motionEditor #moControls {
+    overflow: auto;
+    margin: 0 -14px;
+    padding: 0 14px 24px;
+    overscroll-behavior: contain;
+}
+#motionEditor #moMoves {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+#motionEditor h4 {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: #92969f;
+    margin: 16px 1px 5px;
+    grid-column: 1/-1;
+}
+#motionEditor h4:first-child {
+    margin-top: 0;
+}
+#motionEditor #moMoves button {
+    border: 1px solid #ffffff09;
+    background: #242529;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    height: 64px;
+    font-size: 11px;
+    letter-spacing: -0.13px;
+}
+#motionEditor #moMoves svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.5;
+}
+#motionEditor #moMoves .on {
+    border-color: #ff914e88;
+    background: #ff914e14;
+    color: #ffa56e;
+}
+#motionEditor .moMiddle {
+    background: #101113;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding: 0 19px;
+}
+#motionEditor .moBar {
+    height: 47px;
+    color: #989ba4;
+    font-size: 12px;
+    flex: none;
+}
+#motionEditor #moSubject {
+    color: #cacbd0;
+    font-weight: 540;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#motionEditor #moMeta {
+    font-variant-numeric: tabular-nums;
+}
+#motionEditor #moStage {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+}
+#motionEditor #motionPreview {
+    position: absolute;
+    cursor: grab;
+    box-shadow: 0 4px 25px #0005;
+}
+#motionEditor #motionPreview:active {
+    cursor: grabbing;
+}
+#motionEditor .moTransport {
+    padding: 10px 0 15px;
+    flex: none;
+}
+#motionEditor .moTransport > .moRow {
+    position: relative;
+    margin-top: 5px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+#motionEditor #moTotal {
+    color: var(--soft);
+}
+#motionEditor .moCenter {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 10px;
+}
+#motionEditor #moPlay {
+    background: #f2f2f2;
+    color: #17181a;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+}
+#moPlay svg {
+    fill: currentColor;
+    width: 15px;
+    height: 15px;
+}
+#motionEditor input[type='range'] {
+    appearance: none;
+    display: block;
+    width: 100%;
+    margin: 0;
+    cursor: pointer;
+    height: 22px;
+    background: linear-gradient(to right, #ff8c46 0 var(--pos, 0%), #45474d var(--pos, 0%) 100%) center/100% 3px no-repeat;
+    accent-color: var(--accent);
+}
+#motionEditor input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    background: #eee;
+    border-radius: 50%;
+    box-shadow: 0 0 2px #0008;
+}
+#motionEditor #moScrub {
+    background:
+        var(--cuts, linear-gradient(transparent, transparent)),
+        linear-gradient(to right, #ff8c46 0 var(--pos, 0%), #45474d var(--pos, 0%) 100%) center/100% 3px no-repeat;
+}
+#motionEditor #moScrub::-webkit-slider-thumb {
+    background: var(--accent);
+}
+#motionEditor .moTabs {
+    display: flex;
+    padding: 3px;
+    background: #111214;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+#motionEditor .moTabs button {
+    flex: 1;
+    height: 28px;
+    color: #b0b2b9;
+}
+#motionEditor .moTabs button.on {
+    color: white;
+    background: #323337;
+    box-shadow: 0 1px 4px #0004;
+    border-radius: 5px;
+}
+#motionEditor label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #c6c8cc;
+    margin: 11px 0 15px;
+}
+#motionEditor label select {
+    width: 59%;
+}
+#motionEditor label input[type='text'] {
+    width: 100%;
+    margin-top: 5px;
+}
+#motionEditor output {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: #eee;
+}
+#motionEditor #moControls h4 {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+}
+#motionEditor p {
+    font-size: 12px;
+    margin-top: 7px;
+    color: #a2a5ac;
+}
+#motionEditor .moTimeline {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px 12px;
+    min-height: 0;
+}
+#motionEditor .moTimeline > .moRow {
+    height: 46px;
+    flex: none;
+    gap: 2px;
+}
+#motionEditor #moCount {
+    margin-left: 10px;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+}
+#motionEditor #moAdd {
+    background: #303237;
+    color: #eee;
+    height: 29px;
+    margin-left: 10px;
+}
+#motionEditor #moStrip {
+    display: flex;
+    align-items: stretch;
+    gap: 9px;
+    flex: 1;
+    overflow: auto hidden;
+    position: relative;
+    scrollbar-width: none;
+}
+#motionEditor #moStrip button {
+    position: relative;
+    flex: 0 0 clamp(120px, 11vw, 200px); /* and the rest by length: flex-grow */
+    background: #26282c;
+    overflow: hidden;
+    border: 1px solid #ffffff16;
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: minmax(0, 1fr) 27px;
+    text-align: left;
+    gap: 0;
+    padding: 0 9px;
+    border-radius: 9px;
+    align-self: stretch;
+}
+#motionEditor #moStrip button.on {
+    border-color: var(--accent);
+    background: #422e24;
+    color: #fff;
+}
+#moStrip button:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 27px;
+    width: var(--progress);
+    height: 2px;
+    background: #ff8a45;
+}
+#moStrip canvas {
+    height: 100%;
+    width: calc(100% + 18px);
+    margin-left: -9px;
+    object-fit: cover;
+    grid-column: 1/-1;
+    pointer-events: none;
+}
+#moStrip em {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    letter-spacing: 0.5px;
+    border: 1px solid #ffffff18;
+    font: 500 10px/17px system-ui;
+    padding: 0 5px;
+    color: white;
+    background: #101114b8;
+    border-radius: 5px;
+}
+#moStrip small {
+    color: #b9bac1;
+    font-size: 11px;
+}
+#motionEditor #moOverlay {
+    position: absolute;
+    inset: 0;
+    background: #050507b5;
+    display: grid;
+    place-items: center;
+    z-index: 5;
+    backdrop-filter: blur(6px);
+}
+#motionEditor #moCard {
+    width: min(380px, 95vw);
+    max-height: 94dvh;
+    overflow: auto;
+    background: #202125;
+    box-shadow: 0 18px 50px #0006;
+    border: 1px solid #ffffff20;
+    border-radius: 16px;
+    padding: 16px 20px 20px;
+}
+#motionEditor #moCard b {
+    font-size: 16px;
+}
+#motionEditor #moBody {
+    display: grid;
+    gap: 12px;
+    padding-top: 14px;
+}
+#motionEditor #moBody label {
+    margin: 0;
+}
+#motionEditor #moBody button {
+    height: 39px;
+    background: #36383e;
+}
+#motionEditor #moBody button.primary {
+    background: #ff8738;
+}
+#moBody video {
+    width: 100%;
+    max-height: 54dvh;
+    border-radius: 7px;
+    background: #111;
+}
+#moBody progress {
+    width: 100%;
+    accent-color: #ff8738;
+}
+#moNote {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 24px;
+    background: #33353b;
+    border: 1px solid #fff2;
+    padding: 9px 16px;
+    border-radius: 8px;
+    box-shadow: 0 6px 25px #0008;
+}
+body #motionEditor.moBig[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+}
+#motionEditor.moBig :is(.moPanel, .moLib, .moTimeline, .moTop, .moBar) {
+    display: none;
+}
+@media (max-height: 650px) {
+    body #motionEditor[open] {
+        grid-template-rows: 46px minmax(0, 1fr) 125px;
+    }
+    #motionEditor .moBar {
+        height: 33px;
+    }
+    #motionEditor .moTransport {
+        padding: 1px 0 9px;
+    }
+    #motionEditor .moTransport > .moRow {
+        margin: 0;
+    }
+    #motionEditor .moTimeline > .moRow {
+        height: 39px;
+    }
+    #motionEditor .moTimeline {
+        padding-bottom: 7px;
+    }
+    #motionEditor #moMoves button {
+        height: 51px;
+        gap: 4px;
+    }
+}
+@media (max-width: 940px) {
+    body #motionEditor[open] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #motionEditor :is(#moBrowse, #moEdit, #moDone, #moDoneEdit) {
+        display: inline-flex;
+        background: #ffffff0d;
+    }
+    #motionEditor .moMiddle {
+        padding: 0 11px;
+    }
+    #motionEditor .moBar {
+        height: 46px;
+        gap: 12px;
+    }
+    #motionEditor :is(.moPanel, .moLib) {
+        display: none;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        width: min(310px, 86vw);
+        background: #1b1c1f;
+        box-shadow: -8px 0 34px #0009;
+        z-index: 3;
+    }
+    #motionEditor .moLib {
+        left: 0;
+        box-shadow: 8px 0 34px #0009;
+    }
+    #motionEditor[data-drawer='moves'] .moLib,
+    #motionEditor[data-drawer='edit'] .moPanel {
+        display: flex;
+    }
+    #motionEditor .moTop {
+        padding: 0 9px;
+        gap: 3px;
+    }
+    #motionEditor .moTop b,
+    #motionEditor #moBack span {
+        display: none;
+    }
+    #motionEditor #moFile,
+    #motionEditor #moNew {
+        margin: 0;
+    }
+    #motionEditor .moTimeline {
+        padding-inline: 10px;
+    }
+    #motionEditor input[type='range']::-webkit-slider-thumb {
+        width: 16px;
+        height: 16px;
+    }
+    #motionEditor input[type='range'] {
+        height: 29px;
+    }
+    #motionEditor #moStrip button {
+        flex-basis: 150px;
+    }
+    #motionEditor label {
+        margin: 9px 0;
+    }
+}
+@media (max-width: 610px) {
+    #motionEditor #moExport span,
+    #motionEditor #moTotal,
+    #motionEditor #moCount,
+    #motionEditor #moMeta {
+        display: none;
+    }
+    #motionEditor #moNew {
+        width: 99px;
+    }
+    #motionEditor .moTop button,
+    #motionEditor #moExport {
+        padding: 0 6px;
+        min-width: 30px;
+    }
+    #motionEditor .moCenter {
+        gap: 3px;
+    }
+    #motionEditor #moNow {
+        font-size: 11px;
+    }
+    #motionEditor .moTop select {
+        padding: 5px 2px;
+    }
+    #motionEditor #moNote {
+        width: 90%;
+        text-align: center;
+    }
+    #motionEditor .moTimeline > .moRow {
+        gap: 0;
+    }
+    #motionEditor #moAdd {
+        margin-left: 2px;
+    }
+    #motionEditor #moControls input[type='text'] {
+        font-size: 16px;
+    }
+}
+@media (max-width: 940px) and (max-height: 510px) {
+    body #motionEditor[open] {
+        grid-template-columns: minmax(0, 1fr) 204px;
+        grid-template-rows: 44px minmax(0, 1fr);
+    }
+    #motionEditor .moTimeline {
+        grid-column: 2;
+        border-top: 0;
+        border-left: 1px solid var(--line);
+    }
+    #motionEditor .moTimeline b,
+    #motionEditor #moCount,
+    #motionEditor #moAdd span {
+        display: none;
+    }
+    #motionEditor .moTimeline > .moRow {
+        justify-content: center;
+    }
+    #motionEditor #moStrip {
+        flex-direction: column;
+        overflow: hidden auto;
+    }
+    #motionEditor #moStrip button {
+        flex: 0 0 82px;
+    }
+    #motionEditor .moBar {
+        height: 38px;
+    }
+}
+@media (max-width: 699px) and (min-height: 511px) {
+    body #motionEditor[open]:is([data-drawer='edit'], [data-drawer='moves']) {
+        grid-template-rows: 50px minmax(0, 1fr) min(46dvh, 410px);
+    }
+    #motionEditor[data-drawer='edit'] .moPanel,
+    #motionEditor[data-drawer='moves'] .moLib {
+        position: static;
+        grid-row: 3;
+        width: 100%;
+        border-top: 1px solid var(--line);
+        border-right: 0;
+        border-left: 0;
+        box-shadow: none;
+    }
+    #motionEditor:is([data-drawer='edit'], [data-drawer='moves']) .moTimeline {
+        display: none;
+    }
+    #motionEditor:is([data-drawer='edit'], [data-drawer='moves']) .moBar {
+        height: 39px;
+    }
+    #motionEditor:is([data-drawer='edit'], [data-drawer='moves']) .moTransport {
+        padding: 0 0 5px;
+    }
+    #motionEditor:is([data-drawer='edit'], [data-drawer='moves']) .moTransport > .moRow {
+        margin-top: 0;
+    }
+    #motionEditor #moMoves {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #motionEditor .moLib > .moRow,
+    #motionEditor .moPanel > .moRow {
+        height: 43px;
+    }
+    #motionEditor .moPanel .moTabs {
+        margin-bottom: 4px;
+    }
+}
+@media (max-width: 940px) and (max-height: 510px) {
+    body #motionEditor[open]:is([data-drawer='edit'], [data-drawer='moves']) {
+        grid-template-columns: minmax(0, 1fr) min(44vw, 290px);
+    }
+    #motionEditor[data-drawer='edit'] .moPanel,
+    #motionEditor[data-drawer='moves'] .moLib {
+        position: static;
+        grid-column: 2;
+        grid-row: 2;
+        width: 100%;
+        box-shadow: none;
+    }
+    #motionEditor:is([data-drawer='edit'], [data-drawer='moves']) .moTimeline {
+        display: none;
+    }
+}
+@media (max-width: 355px) {
+    #motionEditor .moTop {
+        padding-inline: 4px;
+        gap: 1px;
+    }
+    #motionEditor #moRatio {
+        min-width: 54px;
+    }
+    #motionEditor #moNew {
+        width: 86px;
+    }
+}

@@ -28,7 +28,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GBufferPlugin, BloomPlugin, PickingPlugin, SSAAPlugin, TemporalAAPlugin, OutlinePlugin, Object3DWidgetsPlugin, AssetExporterPlugin, new SSReflectionPlugin(ssrInline), SSGIPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Gold'}), GBufferPlugin, BloomPlugin, PickingPlugin, SSAAPlugin, TemporalAAPlugin, OutlinePlugin, Object3DWidgetsPlugin, AssetExporterPlugin, new SSReflectionPlugin(ssrInline), SSGIPlugin],
         // rgbm: false,
     })
     viewer.renderManager.stableNoise = true
@@ -38,7 +38,7 @@ async function init() {
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
     const model = await viewer.load<IObject3D>('https://samples.threepipe.org/demos/sponza-ssgi-ssr.glb')
     viewer.scene.environmentIntensity = 0.0
-    viewer.getPlugin(SSGIPlugin)!.pass.stepCount = 8
+    viewer.getPlugin(SSGIPlugin)!.pass!.stepCount = 8
 
     ui.setupPluginUi(SSGIPlugin)
     ui.setupPluginUi(SSReflectionPlugin)

@@ -16,7 +16,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [SceneUiConfigPlugin, LoadingScreenPlugin],
+        plugins: [SceneUiConfigPlugin, new LoadingScreenPlugin({preset: 'Cardboard'})],
     })
 
     viewer.getPlugin(LoadingScreenPlugin)!.minimizeOnSceneObjectLoad = false

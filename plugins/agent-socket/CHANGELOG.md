@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Not on npm yet (`private`): it waits for uiconfig.js's agent entry.
+- `select()`: the settings of the selection are in a `Selection` folder when the app shows them in a place of its own.
+- `camera({fit, fov})` fits the scene with the new fov.
+
 ## [0.1.0] - 2026-12-14
 
 The first version.

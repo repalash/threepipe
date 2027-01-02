@@ -2,12 +2,13 @@
     "name": "@threepipe/plugin-agent-socket",
     "description": "Let an AI agent use a threepipe app: the settings every plugin shows (through uiconfig.js's agent renderer), a render, the scene, loading and the camera, as tools any agent reaches through an Agent Socket link, or inside an AI chat (claude.ai) as an MCP App",
     "version": "0.1.0",
+    "private": true,
     "devDependencies": {},
     "dependencies": {
         "threepipe": "file:./../../src/",
         "uiconfig.js-agent": "https://files.threepipe.org/p/uiconfig-agent/6daa639/uiconfig.js-6daa639.tgz"
     },
-    "//": "uiconfig.js-agent: a build of uiconfig.js with its agent entry (repalash/uiconfig.js PRs 38 and 39), until uiconfig.js is published with it; then the plugin imports it from threepipe's uiconfig.js",
+    "//": "uiconfig.js-agent: a build of uiconfig.js with its agent entry (repalash/uiconfig.js PRs 38 and 39), until uiconfig.js is published with it; then the plugin imports it from threepipe's uiconfig.js, and `private` goes: until then a push to master would publish a package that needs it",
     "peerDependencies": {
         "threepipe": ">=0.7.0"
     },

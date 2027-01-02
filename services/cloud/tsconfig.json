@@ -13,6 +13,7 @@
             ]
         },
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "lib": [
             "ESNext"
         ]

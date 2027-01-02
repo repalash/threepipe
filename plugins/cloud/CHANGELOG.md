@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- `CloudFeedback` on its own, without a viewer: its dialog does not offer the 3D view and the scene.
+- `auth.signInPopup({provider, returnUrl})`: sign in in a small window, so the app's page stays open; `CloudAuth.finishPopup()`
+  is all the page at `returnUrl` calls. `auth.signIn({provider})` too goes straight to `github` or `google`, for an app with its
+  own buttons.
+- `auth.follow({returnUrl})`: signs the app in when the person is signed in to threepipe cloud, and out when they are not, with nothing
+  shown. `auth.signOutEverywhere()` signs out of the cloud too, for threepipe's own apps.
+- `new CloudAuth(endpoint, {remember: true})` keeps people signed in for the next visit, for an app on its own origin. Signing in or
+  out in one tab does so in the others (`auth.onChange`). `auth.email`.
+- `drive.readTagged(id, path)` and `drive.write(id, path, blob, {ifMatch})`: save over a file only if nobody else did since.
+- `drive.write(id, path, blob)`: writes one file of an item, new or in place of the one there, so an app can save a document
+  again under the same item.
+- `CloudDriveError`: the drive's errors have the HTTP `status` (404, 409, 413 when the drive is full).
+- `drive.list(folder, {usage: true})`: also `usage`, the bytes used and the quota of the person's drive.
+
+## [0.1.1] - 2026-12-27
+
 ### Changed
 
 - `drive.save` and `drive.saveFolder` save files up to 1 GB: a file over 90 MB goes up in parts of 50 MB (threepipe cloud's

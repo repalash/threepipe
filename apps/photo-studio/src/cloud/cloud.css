@@ -1,0 +1,499 @@
+#account,
+#easyAccount {
+    white-space: nowrap;
+}
+.desk header .right #account {
+    order: 4;
+}
+.desk header .brand :is(#saveProject, #projects) {
+    height: 32px;
+    width: 32px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: #c9cad0;
+}
+.desk header .brand :is(#saveProject, #projects) svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2;
+    color: inherit;
+}
+.desk header .brand :is(#saveProject, #projects):hover {
+    background: #ffffff12;
+    color: #fff;
+}
+.desk header .brand {
+    gap: 6px;
+}
+.desk header .right #account {
+    background: #343539;
+    padding-inline: 12px;
+    font-size: 13px;
+}
+:is(#account, #easyAccount) svg,
+:is(#account, #easyAccount).signedIn svg {
+    display: none;
+}
+.desk header .right #account {
+    margin-left: 6px;
+}
+.desk header .right #motionStudio {
+    margin-left: 4px;
+}
+:is(#account, #easyAccount).signedIn,
+.desk header .right #account.signedIn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0;
+    border-radius: 50%;
+    background: #ff892e;
+    color: #211307;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    margin-left: 10px;
+}
+#easyAccount.signedIn {
+    margin-left: 0;
+}
+:is(#saveProject, #easySaveProject) {
+    position: relative;
+}
+:is(#saveProject, #easySaveProject)[data-state]:not([data-state=''])::after {
+    content: '';
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #65d08b;
+    box-shadow: 0 0 0 2px #232428;
+}
+:is(#saveProject, #easySaveProject)[data-state='busy']::after {
+    background: #ffc164;
+    animation: cloudBusy 1s infinite alternate;
+}
+:is(#saveProject, #easySaveProject)[data-state='bad']::after {
+    background: #ff6257;
+}
+@keyframes cloudBusy {
+    to {
+        opacity: 0.3;
+    }
+}
+:is(.handset, .quick) header :is(#saveProject, #projects, #account) {
+    display: none;
+}
+.cloudDialog {
+    width: min(920px, 94vw);
+    max-width: none;
+    max-height: min(760px, 90dvh);
+    padding: 0;
+    border-radius: 16px;
+    border: 1px solid #ffffff21;
+    background: #242529;
+    color: #f0f0f3;
+    font-size: 14px;
+    overflow: hidden;
+}
+.cloudDialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+/* the box takes the focus itself, so no field opens a phone's keyboard: no ring around all of it */
+body .cloudDialog[tabindex]:focus,
+body .cloudDialog[tabindex]:focus-visible {
+    outline: 0;
+}
+.cloudDialog::backdrop {
+    background: #08080a90;
+    backdrop-filter: blur(5px);
+}
+.cloudDialog h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 620;
+}
+.cloudDialog button {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: inherit;
+    font-weight: 520;
+    color: inherit;
+    background: #36373b;
+    cursor: pointer;
+}
+.cloudDialog button:hover {
+    background: #44454a;
+}
+.cloudDialog button.primary {
+    background: linear-gradient(#ff9f52, #ff8127);
+    color: #211307;
+    font-weight: 650;
+}
+.cloudDialog button svg {
+    width: 16px;
+    height: 16px;
+}
+.cloudDialog input:is([type='text'], [type='search']) {
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid #ffffff1c;
+    background: #17181b;
+    color: inherit;
+    font: inherit;
+    min-width: 0;
+}
+.cloudDialog a {
+    color: #ffae67;
+}
+.cloudTop {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 16px;
+    border-bottom: 1px solid #ffffff14;
+}
+.cloudTop input[type='search'] {
+    flex: 1;
+}
+.cloudTop h2 {
+    margin: 0;
+    font-size: 17px;
+}
+.cloudCurrent {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #ffffff14;
+}
+.cloudCurrent label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 1 360px;
+    color: #a9abb3;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.cloudName {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+}
+.cloudCurrent small,
+.cloudFoot small,
+.cloudTile small,
+.cloudGrid small,
+.cloudHello small {
+    color: #a9abb3;
+    font-size: 12px;
+}
+#cloudStatus {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+.cloudBody {
+    padding: 14px 16px;
+    overflow: auto;
+    flex: 1;
+    min-height: 230px;
+}
+.cloudHello {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    background: #1b1c1f;
+}
+.cloudHello p,
+.cloudSmall p {
+    margin: 0;
+    color: #c3c5cb;
+    line-height: 1.55;
+    max-width: 56ch;
+}
+.cloudDialog .cloudProvider {
+    height: 40px;
+    padding: 0 16px;
+    background: #f4f4f6;
+    color: #1b1c1f;
+    font-weight: 600;
+}
+.cloudDialog .cloudProvider:hover {
+    background: #fff;
+}
+/* only the sign-in: as wide as what it says */
+.cloudDialog.cloudSignIn {
+    width: min(440px, 94vw);
+}
+.cloudSignIn .cloudTop {
+    border-bottom: 0;
+    padding: 16px 16px 0 24px;
+}
+.cloudSignIn .cloudTop h2 {
+    font-size: 14px;
+    font-weight: 500;
+    color: #a9abb3;
+}
+.cloudSignIn .cloudBody {
+    min-height: 0;
+    padding: 4px 24px 24px;
+}
+.cloudSignIn .cloudHello {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    background: none;
+}
+.cloudSignIn .cloudHello h2 {
+    font-size: 21px;
+}
+.cloudSignIn .cloudHello .cloudRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 6px;
+}
+.cloudSignIn .cloudProvider {
+    justify-content: center;
+}
+.cloudSignIn .cloudNote:empty {
+    display: none;
+}
+.cloudTabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+.cloudDialog .cloudTabs button {
+    background: none;
+    color: #b9bbc2;
+}
+.cloudDialog .cloudTabs button[aria-selected='true'] {
+    background: #38393e;
+    color: #fff;
+}
+.cloudNote {
+    margin: 8px 0;
+    color: #c3c5cb;
+    min-height: 1.4em;
+}
+.cloudNote:empty {
+    min-height: 0;
+    margin: 4px 0;
+}
+.cloudGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+}
+.cloudTile {
+    position: relative;
+    min-width: 0;
+}
+.cloudDialog .cloudGrid > button,
+.cloudDialog .cloudTile > button:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    width: 100%;
+    height: auto;
+    padding: 7px;
+    text-align: left;
+    background: #1b1c1f;
+    border-radius: 11px;
+    justify-items: stretch;
+    min-width: 0;
+}
+.cloudDialog .cloudGrid > button:hover,
+.cloudDialog .cloudTile > button:first-child:hover {
+    background: #303136;
+}
+.cloudGrid :is(img, .cloudBlank) {
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    border-radius: 7px;
+    background: #121315;
+}
+.cloudBlank {
+    display: grid;
+    place-items: center;
+    color: #73757c;
+    overflow: hidden;
+}
+.cloudBlank > img {
+    width: 100%;
+    height: 100%;
+}
+.cloudGrid :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: block;
+}
+.cloudGrid strong {
+    font-weight: 550;
+    margin-top: 4px;
+}
+.cloudDialog .cloudTile > button:nth-child(2) {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+    background: #17181bd9;
+    opacity: 0;
+}
+.cloudTile:is(:hover, :focus-within) > button:nth-child(2) {
+    opacity: 1;
+}
+@media (hover: none) {
+    .cloudDialog .cloudTile > button:nth-child(2) {
+        opacity: 1;
+    }
+}
+.cloudMore {
+    margin: 16px auto 4px;
+}
+.cloudDialog .cloudMore:not([hidden]) {
+    display: flex;
+}
+.cloudFoot {
+    margin: 0;
+    padding: 11px 16px;
+    border-top: 1px solid #ffffff14;
+    color: #a9abb3;
+    font-size: 13px;
+}
+.cloudFoot:empty {
+    display: none;
+}
+.cloudRow {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    flex-wrap: wrap;
+}
+.cloudRow label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.cloudSmall {
+    width: min(440px, 94vw);
+    padding: 20px;
+}
+.cloudSmall form,
+.cloudSmall[open]:not(:has(form)) {
+    display: grid;
+    gap: 14px;
+}
+@media (max-width: 640px) {
+    .cloudDialog:not(.cloudSmall, .cloudSignIn) {
+        width: 100vw;
+        height: 100dvh;
+        max-height: none;
+        border-radius: 0;
+        margin: 0;
+    }
+    .cloudCurrent label {
+        flex-basis: 100%;
+    }
+    .cloudGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.cloudCatalog .cloudGrid :is(img, .cloudBlank) {
+    aspect-ratio: 1;
+}
+.cloudDialog a {
+    padding: 0;
+    background: none;
+}
+/* the view switch sits in the middle of the header: make room for the account next to it */
+@media (max-width: 1560px) {
+    .desk header .right #import span {
+        display: none;
+    }
+    .desk header .right #import {
+        padding-inline: 9px;
+    }
+}
+@media (max-width: 1240px) {
+    .desk header .right button {
+        padding-inline: 7px;
+    }
+    .desk header .right #account:not(.signedIn) {
+        padding-inline: 8px;
+    }
+}
+@media (max-width: 1180px) {
+    .desk header .right .divider {
+        display: none;
+    }
+    .desk header .right {
+        gap: 1px;
+    }
+}
+@media (max-width: 1080px) {
+    .desk header #modes button {
+        width: auto;
+        padding-inline: 11px;
+    }
+}
+/* Quick edit on a phone: its header has room for the model, the account and the photo. Save is in the account's box */
+@media (max-width: 740px) {
+    #easyHeader #easySaveProject,
+    #easyHeader #easyAccount span {
+        display: none;
+    }
+    #easyHeader #easyAccount:not(.signedIn) svg,
+    #easyHeader #easyAccount.signedIn span {
+        display: block;
+    }
+}
+/* a circle: the buttons of Quick edit have a smallest size */
+#quickView #easyAccount.signedIn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 50%;
+}
+body.handset header .right #motionStudio {
+    margin-left: 6px;
+}
+/* the smallest desk: an icon, not a button squeezed until it says nothing */
+.desk header .right #account {
+    flex: none;
+}
+@media (max-width: 970px) {
+    .desk header .right #account:not(.signedIn) span {
+        display: none;
+    }
+    .desk header .right #account:not(.signedIn) svg {
+        display: block;
+    }
+}

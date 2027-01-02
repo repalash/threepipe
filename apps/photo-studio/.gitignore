@@ -1,0 +1,5 @@
+dist
+node_modules
+dist-e2e
+dist-presets
+dist-preview
