@@ -1,5 +1,6 @@
 // The renderer of the walk-in studios, from the set kit of Light Studio (README.md, Walk-in studios). Units are metres.
 import * as T from 'threepipe'
+import {lampGLSL} from './lamps.js'
 import {build} from './room.js'
 import {transport} from './transport.js'
 import {gltfLoader} from '../loaders.js'
@@ -7,8 +8,8 @@ const palette={tube:0xfff8ed,clay:0xb66039,stock:0x96583b,trimstone:0xe3d5bb,sla
 const V=(...p)=>new T.Vector3(...p)
 const vert=`varying vec3 P,N; varying vec2 U;
 void main(){N=mat3(modelMatrix)*normal;P=(modelMatrix*vec4(position,1.)).xyz;U=uv;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`
-const frag=`
-varying vec3 P,N;varying vec2 U;
+const frag=`${lampGLSL}
+varying vec2 U;
 uniform mat4 sunPV,mirrorPV,subjectPV;
 uniform sampler2D indirect,veilDepth,subjectDepth;
 uniform float linenAmount,bounceStrength,overhead,moved;
@@ -20,11 +21,7 @@ vec4 sampleLight(vec3 w){
  return mix(texture2D(indirect,a),texture2D(indirect,a+vec2(0.,1./32.)),fract(f.z));
 }
 uniform sampler2D depthTex,cement,brick,mirror,skyline,canopy,displayTex,bounce,oak,hud,silkDepth,hide;
-uniform vec3 col,L,sunTint;
-uniform vec2 seed;
-uniform sampler2D under;uniform vec4 underAt;
-uniform int lamps;uniform vec3 lampAt[7],lampTo[7],lampTint[7];
-uniform mat4 lampPV[7];uniform vec2 lampSize[7];uniform sampler2D lampDepth;
+uniform vec3 col,L;
 uniform float daylight,exposure,staging,lamp,diffuser;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
@@ -41,37 +38,6 @@ float shadow(vec3 p,vec3 n){
   v=rot*v;
  }
  return vis*.0625;
-}
-// The shadow of lamp j: softer with the size of the lamp, and with the distance from what throws it. One tile of 4 by 2 for each lamp
-const float LAMP_TAN=1.19,LAMP_NEAR=.01,LAMP_FAR=16.;
-float lampGap(int j,vec2 q){
- vec2 tile=vec2(float(j%4),float(j/4));
- float d=textureLod(lampDepth,(tile+clamp(q,vec2(.001),vec2(.999)))*vec2(.25,.5),0.).r;
- return LAMP_NEAR*LAMP_FAR/(LAMP_FAR-d*(LAMP_FAR-LAMP_NEAR));
-}
-float lampShadow(int j,vec3 p,vec3 n){
- vec4 h=lampPV[j]*vec4(p+n*.0015,1.);
- if(h.w<LAMP_NEAR)return 1.;
- vec2 q=h.xy/h.w*.5+.5;
- if(any(greaterThan(abs(q-.5),vec2(.5))))return 1.;
- // Even points over the lamp, which is a rectangle (the R2 sequence), moved by another amount in each pixel
- float far=h.w,bias=.0015+.004*far,near=0.,hits=0.;
- vec2 wide=.5*lampSize[j]/(LAMP_TAN*far),at=vec2(hash(floor(gl_FragCoord.xy)+seed+float(j)*7.),hash(floor(gl_FragCoord.yx)+seed.yx+float(j)*11.+31.));
- // Counts what stands between this point and the lamp, and not what is only near that line in the picture of the lamp
- vec2 search=clamp(2.*wide,vec2(.003),vec2(.2));
- for(int i=0;i<16;i++){
-  at=fract(at+vec2(.7548777,.5698403));
-  vec2 o=(at-.5)*search;float z=lampGap(j,q+o);
-  if(z<far-bias&&all(lessThanEqual(abs(o),max(.5*wide*(far-z)/z,vec2(.0006))))){near+=z;hits+=1.;}
- }
- near=hits<.5?far:near/hits;
- vec2 soft=clamp(wide*(far-near)/near,vec2(.0012),vec2(.24));
- float closed=0.;
- for(int i=0;i<24;i++){
-  at=fract(at+vec2(.7548777,.5698403));
-  closed+=step(lampGap(j,q+(at-.5)*soft),far-bias);
- }
- return mix(1.-min(1.,closed/24.),1.,smoothstep(.44,.5,max(abs(q.x-.5),abs(q.y-.5))));
 }
 float edge(float d){return .42+.58*smoothstep(-.1,1.25,d);}
 vec3 environment(vec3 r){
@@ -245,7 +211,7 @@ void main(){
  vec2 a=abs(P.xz);
  float occ=0.;
  if(staging>.5){
-   occ+=2.1*exp(-9.*length(max(abs(P.xz-vec2(4.5,2.7))-.23,0.)));
+   occ+=plinth*2.1*exp(-9.*length(max(abs(P.xz-vec2(4.5,2.7))-.23,0.)));
    occ+=.65*exp(-3.5*length(max(abs(P.xz-cartPos.xz)-vec2(.46,.33),0.)));
    occ+=1.15*exp(-4.8*length(max(abs(P.xz-vec2(8.63,5.35))-vec2(.36,3.15),0.)));
    occ+=1.06*exp(-5.*length(max(abs(P.xz-vec2(.96,9.9))-vec2(.48,1.15),0.)));
@@ -281,11 +247,7 @@ void main(){
  C*=.7+.62*sat(n.x+.5);
  #endif
  #if defined(STONE)||defined(PAPER)||defined(SLAB)
- // Where the product stands: dark below it
- if(underAt.w>0.&&abs(N.y)>.5&&abs(P.y-underAt.y)<.02){
-  vec2 f=(P.xz-underAt.xz)/underAt.w+.5;
-  if(all(lessThan(abs(f-.5),vec2(.5)))){float shade=exp(-dot(textureLod(under,f,2.6).rgb,vec3(.95,.5,.2)));ao*=shade;lit*=mix(1.,shade,.5);}
- }
+ float shade=belowProduct();ao*=shade;lit*=mix(1.,shade,.5);
  #endif
  float ndl=max(dot(n,L),0.);
  float fres=pow(1.-sat(dot(n,V)),4.);
@@ -304,10 +266,7 @@ void main(){
  vec3 bank=vec3(P.x<4.5?3.:6.,4.39,P.z<5.?3.:7.)-P;
  color+=overhead*C*max(0.,dot(n,normalize(bank)))*vec3(.94,.96,1.)*(.24+3./(1.+dot(bank,bank)));
  #endif
- for(int j=0;j<lamps;j++){
-  vec3 w=lampAt[j]-P;float r2=dot(w,w);w/=sqrt(r2);
-  color+=C*lampTint[j]*max(0.,dot(n,w))*max(0.,-dot(lampTo[j],w))/(r2+.01)*lampShadow(j,P,n);
- }
+ color+=lampLight(C,n);
  #ifdef BULB
  color=vec3(.65,.56,.41)+lamp*vec3(8.,4.6,1.71);
  #else
@@ -463,7 +422,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`
 export async function create(gl,config={},samples=4){
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,16/9,.025,100)
+ const scene=new T.Scene()
  const spec=await (await fetch(config.files+'layout.json')).json()
  const u={},U=(k,v)=>u[k]={value:v}
  const texLoader=new T.TextureLoader()
@@ -473,7 +432,14 @@ export async function create(gl,config={},samples=4){
   m.wrapS=m.wrapT=T.MirroredRepeatWrapping;m.anisotropy=8;U(k,m)
  }))
  const layers=await build(scene,spec,config,gltfLoader(gl))
- if(config.level===3)for(const k of ['Shoot','Camera','Head','Lead','Cart','Flag','Grip','Subject',...Array.from({length:8},(_,j)=>'Stand'+j)])layers[k].visible=false
+ // Tripod, silk, V-flat and cart where this studio has them. The room is built with them where the loft has them
+ const from=[['Camera',4.5,5.65],['Grip',1.91,2.9],['Flag',7.16,2.74],['Cart',6.54,5.5]],stands=from.map(([,x,z])=>[x,z])
+ for(const [i,[x,z,turn]] of Object.entries(config.placement||{})){
+  const [name,x0,z0]=from[i],g=layers[name]
+  g.rotation.y=turn*Math.PI/180
+  g.position.copy(V(x,0,z)).sub(V(x0,0,z0).applyQuaternion(g.quaternion))
+  stands[i]=[x,z]
+ }
  await maps
  if(config.indoor){U("canopy",u.cement.value);U("skyline",u.cement.value)}
  const target=(w=1,h=1)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,depthTexture:new T.DepthTexture(w,h)})
@@ -492,12 +458,12 @@ export async function create(gl,config={},samples=4){
  if(!config.indoor)scene.add(sky)
  const silks=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024)})
  U('silkDepth',silks.depthTexture);U('lamp',1);U('diffuser',1)
- U('sunPV',new T.Matrix4());U('L',V(-1,.3138,.39).normalize());U('mirrorPV',new T.Matrix4());U('depthTex',depth.depthTexture);U('daylight',3.56);U('seed',new T.Vector2());U('underAt',new T.Vector4());U('sunTint',new T.Color(1,.69,.409));U('lamps',0);for(const k of ['lampAt','lampTo','lampTint'])U(k,Array.from({length:7},()=>V()));U('lampPV',Array.from({length:7},()=>new T.Matrix4()));U('lampSize',Array.from({length:7},()=>new T.Vector2()));U('staging',1);U('mirror',mirror.texture);U('displayTex',display.texture)
+ U('sunPV',new T.Matrix4());U('L',V(-1,.3138,.39).normalize());U('mirrorPV',new T.Matrix4());U('depthTex',depth.depthTexture);U('daylight',3.56);U('seed',new T.Vector2());U('underAt',new T.Vector4());U('sunTint',new T.Color(...(config.tint||[1,1,1])));U('lamps',0);for(const k of ['lampAt','lampTo','lampTint'])U(k,Array.from({length:8},()=>V()));U('lampPV',Array.from({length:8},()=>new T.Matrix4()));U('lampSize',Array.from({length:8},()=>new T.Vector2()));U('staging',1);U('mirror',mirror.texture);U('displayTex',display.texture)
  const veil=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024)})
  const contact=new T.WebGLRenderTarget(512,512,{depthTexture:new T.DepthTexture(512,512)})
  const closeLight=new T.OrthographicCamera(-.24,.24,.24,-.24,.05,3)
  U('subjectPV',new T.Matrix4());U('subjectDepth',contact.depthTexture);U('veilDepth',veil.depthTexture)
- U('ice',1);U('copper',1);U('overhead',0);U('moved',0);U('silkPos',V(1.91,1.47,2.9));U('cartPos',V(6.54,0,5.5));U('flagPos',V(7.16,0,2.74));U('tripodPos',V(4.5,0,5.65))
+ U('ice',1);U('copper',1);U('overhead',config.indoor?1:0);U('plinth',1);U('moved',0);U('silkPos',V(stands[1][0],1.47,stands[1][1]));U('cartPos',V(stands[3][0],0,stands[3][1]));U('flagPos',V(stands[2][0],0,stands[2][1]));U('tripodPos',V(stands[0][0],0,stands[0][1]))
  U('linenAmount',.48);U('bounceStrength',1)
  // Look up from the slab. Store falloff at three heights for a filtered ground visibility map.
  let floorPass=()=>{}
@@ -508,7 +474,7 @@ export async function create(gl,config={},samples=4){
   const bottom=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:`varying float y;void main(){vec4 p=modelMatrix*vec4(position,1.);y=p.y;gl_Position=projectionMatrix*viewMatrix*p;}`,fragmentShader:`varying float y;void main(){gl_FragColor=vec4(exp(-max(0.,y-.014)*vec3(30.,6.,1.3)),1.);}`})
   U('footprint',ground.texture)
   floorPass=()=>{
-   const hidden=[layers.Floor,layers.Set,layers.Practicals,layers.Exterior,layers.Curtains,layers.Lead,layers.Structure].filter(g=>g.visible)
+   const hidden=[layers.Subject,layers.Floor,layers.Set,layers.Practicals,layers.Exterior,layers.Curtains,layers.Lead,layers.Structure].filter(g=>g.visible)
    const bg=scene.background,prev=scene.overrideMaterial
    hidden.forEach(o=>o.visible=false);scene.overrideMaterial=bottom;scene.background=new T.Color(0)
    pass(bounds,ground)
@@ -527,8 +493,8 @@ export async function create(gl,config={},samples=4){
  for(const i of [-1,1])for(const j of [-1,1]){const x=450+i*140,y=300+j*124;ctx.beginPath();ctx.moveTo(x-i*29,y);ctx.lineTo(x,y);ctx.lineTo(x,y-j*28);ctx.stroke()}
  ctx.strokeRect(811,16,50,23);ctx.fillRect(818,22,31,11)
  U('hud',new T.CanvasTexture(overlay))
- if(config.lightField)U('villaBounce',await config.lightField(T))
- if(config.palette)Object.assign(palette,config.palette)
+ if(config.lightField)U('villaBounce',await config.lightField(T,config.files))
+ const colours={...palette,...config.palette}
  const under=new T.WebGLRenderTarget(512,512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const lampTile=gl.capabilities.maxTextureSize<8192?512:1024,lampMap=new T.WebGLRenderTarget(4*lampTile,2*lampTile,{depthTexture:new T.DepthTexture(4*lampTile,2*lampTile,T.UnsignedIntType)})
  U('lampDepth',lampMap.depthTexture)
@@ -537,14 +503,14 @@ export async function create(gl,config={},samples=4){
  scene.traverse(o=>{
    if(!o.userData.finish)return
    const k=o.userData.finish
-   if(!materials[k])materials[k]=new T.ShaderMaterial({uniforms:{...u,kind:{value:config.kinds?.[k]||0},col:{value:new T.Color(palette[k])}},side:T.DoubleSide,transparent:k==='glass'||k==='linen',depthWrite:k!=='glass'&&k!=='linen',defines:config.indoor?{}:{[k.toUpperCase()]:1},vertexShader:vert,fragmentShader:config.shader||(config.fragment?config.fragment(frag):frag).replace('mat3(cameraMatrixWorld)','transpose(mat3(viewMatrix))')})
+   if(!materials[k])materials[k]=new T.ShaderMaterial({uniforms:{...u,kind:{value:config.kinds?.[k]||0},col:{value:new T.Color(colours[k])}},side:T.DoubleSide,transparent:k==='glass'||k==='linen',depthWrite:k!=='glass'&&k!=='linen',defines:config.indoor?{}:{[k.toUpperCase()]:1},vertexShader:vert,fragmentShader:config.shader||(config.fragment?config.fragment(frag):frag).replace('mat3(cameraMatrixWorld)','transpose(mat3(viewMatrix))')})
    o.material=materials[k];if(k==='linen'){o.renderOrder=3;o.material.forceSinglePass=true}
  })
  const scr=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
- const final=new T.ShaderMaterial({uniforms:{seed:u.seed,kelvin:{value:5350},stock:{value:.76},filmGrain:{value:.016},aperture:{value:4},mist:{value:config.indoor?0:.54},worldEye:{value:cam.matrixWorld},lightPV:u.sunPV,shadowMapSun:u.depthTex,img:{value:main.texture},zTex:{value:main.depthTexture},invP:{value:cam.projectionMatrixInverse},blur:{value:0},focus:{value:1},exposure:{value:config.exposure||1.09},px:{value:new T.Vector2()}},depthTest:false,vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:post})
+ const final=new T.ShaderMaterial({uniforms:{seed:u.seed,kelvin:{value:5350},stock:{value:.76},filmGrain:{value:.016},aperture:{value:4},mist:{value:config.indoor?0:.54},worldEye:{value:new T.Matrix4()},lightPV:u.sunPV,shadowMapSun:u.depthTex,img:{value:main.texture},zTex:{value:main.depthTexture},invP:{value:new T.Matrix4()},blur:{value:0},focus:{value:1},exposure:{value:config.exposure||1.09},px:{value:new T.Vector2()}},depthTest:false,vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:post})
  scr.add(new T.Mesh(new T.PlaneGeometry(2,2),final))
  const shootCam=new T.PerspectiveCamera(3.95,1.5,.01,20)
- shootCam.position.set(4.5,1.4,5.41);shootCam.lookAt(V(...spec.captureCamera.target))
+ shootCam.position.set(stands[0][0],1.4,stands[0][1]-.24)
  const reflCam=new T.PerspectiveCamera()
  function pass(camera,rt){gl.setRenderTarget(rt);gl.clear();gl.render(scene,camera)}
  // The product: what its shadow is drawn of, and who draws the product itself into a picture of the room (places.js)
@@ -603,6 +569,7 @@ export async function create(gl,config={},samples=4){
    const lcd=[]
    scene.traverse(o=>{if(o.userData.finish==='lcd'){lcd.push(o);o.visible=false}})
    const shown=layers.Head.visible
+   shootCam.lookAt(aim.center);shootCam.fov=2*Math.atan(aim.half*.95/shootCam.position.distanceTo(aim.center))*180/Math.PI;shootCam.updateProjectionMatrix()
    layers.Head.visible=false;u.displayTex.value=null;pass(shootCam,display);aim.draw?.(shootCam,display);u.displayTex.value=display.texture;layers.Head.visible=shown;lcd.forEach(o=>o.visible=true)
    gl.setRenderTarget(null)
  }
@@ -612,14 +579,6 @@ export async function create(gl,config={},samples=4){
    u.mirrorPV.value.multiplyMatrices(reflCam.projectionMatrix,reflCam.matrixWorldInverse)
    layers.Floor.visible=false;u.mirror.value=null;pass(reflCam,mirror);aim.draw?.(reflCam,mirror);u.mirror.value=mirror.texture;layers.Floor.visible=true
  }
- function draw(w,h){
-   cam.aspect=w/h;cam.updateProjectionMatrix();cam.updateMatrixWorld()
-   if(w!==main.width||h!==main.height){
-    main.setSize(w,h);if(!config.noMirror)mirror.setSize(Math.ceil(w*.62),Math.ceil(h*.62));final.uniforms.px.value.set(1/w,1/h)
-   }
-   if(cam.fov>7&&!config.noMirror)reflectRoom(cam)
-   pass(cam,main);gl.setRenderTarget(null);gl.clear();gl.render(scr,eye)
- }
  // The room for another camera, with what `aim.draw` adds, in `main`: light, before the film
  // `turn`: which one of a photo made of many, each a little beside the other; 0: the only one
  // `aside`: groups of the room that this picture leaves out. Their shadows and mirror images stay
@@ -627,8 +586,8 @@ export async function create(gl,config={},samples=4){
    const n=turn?0:samples
    if(main.samples!==n){main.samples=n;main.dispose()}
    u.seed.value.set(turn*37.3%101,turn*61.7%97)
-   if(w!==main.width||h!==main.height){main.setSize(w,h);mirror.setSize(Math.ceil(w*.62),Math.ceil(h*.62));final.uniforms.px.value.set(1/w,1/h)}
-   reflectRoom(camera)
+   if(w!==main.width||h!==main.height){main.setSize(w,h);if(!config.noMirror)mirror.setSize(Math.ceil(w*.62),Math.ceil(h*.62));final.uniforms.px.value.set(1/w,1/h)}
+   if(!config.noMirror)reflectRoom(camera)
    for(const o of aside)o.visible=false
    pass(camera,main);for(const o of aside)o.visible=true
    aim.draw?.(camera,main)
@@ -665,15 +624,17 @@ export async function create(gl,config={},samples=4){
   const out=new T.WebGLRenderTarget(512,256,{type:T.FloatType,depthBuffer:false}),{draw}=aim,before=gl.getRenderTarget(),clears=gl.autoClear
   const unfold=new T.FullScreenQuad(new T.ShaderMaterial({uniforms:{cube:{value:cube.texture}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:'varying vec2 v;uniform samplerCube cube;void main(){float a=(v.x-.5)*6.28318531,b=(v.y-.5)*3.14159265;gl_FragColor=vec4(textureCube(cube,vec3(-cos(b)*cos(a),sin(b),cos(b)*sin(a))).rgb,1.);}'}))
-  const data=new Float32Array(512*256*4)
+  const data=new Float32Array(512*256*4),own=[]
   try{
    aim.draw=null;gl.autoClear=true
+   scene.traverse(o=>{if(o.visible&&config.hidden?.includes(o.userData.finish)){o.visible=false;own.push(o)}})
    six.children.forEach((face,i)=>{
     face.position.copy(at);face.updateMatrixWorld()
-    reflectRoom(face);gl.setRenderTarget(cube,i);gl.render(scene,face)
+    if(!config.noMirror)reflectRoom(face);gl.setRenderTarget(cube,i);gl.render(scene,face)
    })
    gl.setRenderTarget(out);unfold.render(gl);gl.readRenderTargetPixels(out,0,0,512,256,data)
   }finally{
+   for(const o of own)o.visible=true
    aim.draw=draw;gl.autoClear=clears;gl.setRenderTarget(before)
    for(const it of [cube,out,unfold.material,unfold])it.dispose()
   }
@@ -698,79 +659,5 @@ export async function create(gl,config={},samples=4){
   gl.setRenderTarget(meter);gauge.render(gl);gl.readRenderTargetPixels(meter,0,0,1,1,px);gl.setRenderTarget(before)
   return px[0]
  }
- const scouting=[
-   [[2.61,1.46,11.04],[3.61,1.39,1.7],19.5],
-   [[6.65,1.51,4.47],[0,1.36,3.95],15.7],
-   [[4.32,1.51,2.31],[4.65,1.31,11.85],20.5],
-   [[6.56,1.17,6.49],[8.83,1.118,6.14],14.6],
-   [[7.45,3.91,9.53],[4.29,.31,4.85],19.4],
-   [[4.735,1.516,6.342],[4.574,1.384,5.752],47],
-   [[4.163,1.558,5.09],[4.5,1.412,5.648],64],
-   [[5.26,1.73,7.13],[6.49,.72,5.47],22.5],
-   [[7.24,1.854,4.44],[8.34,1.64,3.39],37],
-   [[3.66,1.26,8.06],[1.18,.64,9.966],28],
-   [[1.78,1.75,6.06],[-10.2,1.655,5.27],24],[[4.5,1.4,5.41],[4.5,.9075,2.70],294]]
- spec.views.push({id:7,title:'Front element'},{id:8,title:'Tether cart'},{id:9,title:'Grip hardware'},{id:10,title:'Lounge'},{id:11,title:'Roofline'},{id:12,title:'On set'})
- spec.views.forEach((v,i)=>{[v.position,v.target,v.lensMM]=scouting[i];if(config.cameras?.[i])Object.assign(v,config.cameras[i])})
- if(config.indoor)spec.views=spec.views.map(({position,target,lensMM},i)=>({id:i+1,title:config.names[i],note:config.notes[i],meterEV:config.cameras[i]?.meterEV||0,position,target,lensMM,clip:config.cameras?.[i]?.clip||.025,hfov:Math.round(2*Math.atan(18/lensMM)*1800/Math.PI)/10}))
- function view(i){
-  const v=spec.views[i]
-  if(config.indoor)final.uniforms.exposure.value=(config.exposure||1.09)*2**(v.meterEV||0)
-  const elevation=i===3?10:17
-  if(!config.indoor&&Math.abs(u.L.value.y-Math.sin(elevation*Math.PI/180))>.0005)sun(elevation)
-  cam.near=config.cameras?.[i]?.clip||.025;cam.position.fromArray(v.position);cam.lookAt(V(...v.target))
-  final.uniforms.focus.value=cam.position.distanceTo(V(...v.target))
-  final.uniforms.blur.value=[0,0,0,.004,0,.013,.015,.009,.01,.006,0,.012][i]
-  if(config.villa)final.uniforms.blur.value=config.level<6?0:[0,.002,0,.003,0,.008,.012,.006,.006,.004,.005,.009][i];else if(config.contact&&(i===5||i===3))final.uniforms.blur.value=i===5?.0032:0; baseBlur=final.uniforms.blur.value;cam.fov=2*Math.atan(20.25/(2*v.lensMM))*180/Math.PI
- }
- let baseBlur=0,angle=0,azimuth=21.3058
- function sun(degrees,az=azimuth){
-   azimuth=az
-   const a=az*Math.PI/180,e=(config.indoor&&!config.villa?47+degrees*.8:degrees)*Math.PI/180
-   if(config.villa)u.L.value.set(-Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));else u.L.value.set(-Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e));refresh()
- }
- const pivot=V(4.5,.856,2.7)
- function rotate(degrees,lights=true){
-   angle=((degrees%360)+360)%360
-   const o=layers.Subject
-   o.rotation.y=angle*Math.PI/180
-   o.position.copy(pivot).applyQuaternion(o.quaternion).negate().add(pivot)
-   if(lights)refresh();else productShadow()
- }
- function captureProbe(size=256){
-  const probe=new T.PerspectiveCamera(90,1,.005,120)
-  const rt=target(size,size),faces=[],vis=layers.Subject.visible
-  const masks=[]
-  scene.traverse(o=>{if(o.userData.finish==='lcd')masks.push([o,o.visible])})
-  const orientation=[[1,0,0,0,1,0],[-1,0,0,0,1,0],[0,1,0,0,0,1],[0,-1,0,0,0,-1],[0,0,1,0,1,0],[0,0,-1,0,1,0]]
-  probe.position.set(4.5,.92,2.7)
-  try{
-   layers.Subject.visible=false;refresh()
-   for(const [o] of masks)o.visible=false
-   for(const [x,y,z,i,j,k] of orientation){
-    probe.up.set(i,j,k);probe.lookAt(probe.position.clone().add(V(x,y,z)));probe.updateMatrixWorld()
-    reflectRoom(probe);pass(probe,rt)
-    const face=new Uint16Array(size*size*4)
-    gl.readRenderTargetPixels(rt,0,0,size,size,face)
-    if(!face.some(value=>value!==0))throw Error('No HDR data from this device')
-    faces.push(face)
-   }
-   return faces
-  }finally{
-   rt.dispose();layers.Subject.visible=vis;for(const [o,v] of masks)o.visible=v
-   gl.setRenderTarget(null);refresh()
-  }
- }
- if(config.indoor){u.overhead.value=1;sun(17,config.azimuth??21.3)}else refresh();view(0)
- const ray=new T.Raycaster()
- function focusAt(x,y){
-   cam.updateMatrixWorld();ray.setFromCamera(new T.Vector2(x,y),cam)
-   const candidates=[]
-   scene.traverseVisible(o=>{if(o.isMesh&&o.userData.finish&&!['glass','canopy','distant'].includes(o.userData.finish))candidates.push(o)})
-   const pick=ray.intersectObjects(candidates,false)[0]
-   if(!pick)return
-   final.uniforms.focus.value=-pick.point.applyMatrix4(cam.matrixWorldInverse).z
-   return final.uniforms.focus.value
- }
- return {lampShadows,aim,aimProduct,productShadow,expose,develop,surroundings,sunSeen,main,shootCam,focusAt,get baseBlur(){return baseBlur},sun,gl,scene,cam,final,spec,view,draw,u,layers,refresh,palette,rotate,captureProbe,get angle(){return angle},get azimuth(){return azimuth}}
+ return {lampShadows,aim,aimProduct,productShadow,expose,develop,surroundings,sunSeen,shootCam,scene,final,u,layers,refresh}
 }
