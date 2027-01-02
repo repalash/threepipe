@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pack Plugin: one kit, two looks</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/plugin-tweakpane": "./../../plugins/tweakpane/dist/index.mjs",
+          "@threepipe/plugin-packs": "./../../plugins/packs/dist/index.mjs"
+        }
+    }
+    </script>
+    <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #cdd8cf; }
+        html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        #canvas-container { position: relative; }
+        #bar { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 14px; background: #1c211deb; font: 600 15px system-ui, sans-serif; white-space: nowrap; }
+        #bar button { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: #e9eee8; font: inherit; cursor: pointer; }
+        #bar button:hover { background: #ffffff1a; } #bar [aria-pressed=true], #bar [aria-pressed=true]:hover { background: #e9eee8; color: #1c211d; }
+        #bar button:disabled { opacity: .5; } #bar button:focus-visible { outline: 3px solid #8fd06a; }
+        #bar i { width: 1px; margin: 6px 4px; background: #ffffff38; }
+        @media (max-width: 420px) { #bar { font-size: 14px; } #bar button { padding: 0 11px; } }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+    <div id="bar" role="group" aria-label="The look of the scene">
+        <button data-look="own" aria-pressed="true" disabled>Scanned</button>
+        <button data-look="painted" aria-pressed="false" disabled>Painted</button>
+        <i></i>
+        <button id="again" disabled>Other ones</button>
+    </div>
+</div>
+</body>
+</html>
