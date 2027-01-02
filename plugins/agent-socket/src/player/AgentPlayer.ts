@@ -301,6 +301,7 @@ export class AgentPlayer {
     protected async _sleep(seconds: number, enough: () => boolean = () => false): Promise<boolean> {
         for (const end = performance.now() + seconds * 1000; performance.now() < end;) {
             if (enough()) return true
+            if (!this._session) return false
             await new Promise(resolve => setTimeout(resolve, Math.min(150, end - performance.now())))
         }
         return enough()
@@ -400,6 +401,10 @@ export class AgentPlayer {
         await this._sleep(3, finds)
         return to ?? this._target(at)
     }
+    /** Nothing more is done once the person pressed Stop, whatever it is in the middle of */
+    protected _goesOn() {
+        if (!this._session) throw new Error('the person ended this.')
+    }
     /** The cursor goes there, with the view along when that is needed. Whatever covers it is in the way, as for everybody */
     protected async _goes(to: Target, far?: number) {
         if (to.bring) {
@@ -409,7 +414,7 @@ export class AgentPlayer {
         }
         await this._hand.to(to.page)
         const p = to.page(), {el, name, mine} = inFront(p)
-        if (!this._session) throw new Error('the person ended this.')
+        this._goesOn()
         if (mine) throw new Error(`what is at "${to.id}" is only for the person to press.`)
         if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) throw new Error(`"${to.id}" is not on the screen: the person moves the view just now.`)
         if (!to.isAt(el)) throw new Error(`"${to.id}" is behind "${name || 'something'}". ${windows().length ? 'Close that window first, if the person does not need it.' : 'Move the view, or tap another point.'}`)
@@ -452,6 +457,7 @@ export class AgentPlayer {
                 // the person had time to do something else
                 await this._goes(to)
                 await hand.click()
+                this._goesOn()
                 press(to.page(), {pointer, right: o.right && pointer === 'mouse'})
                 if (o.write !== undefined) {
                     const c = to.control
@@ -471,7 +477,7 @@ export class AgentPlayer {
             for (const at of o.drag.slice(0, 24)) all.push(await this._awaits(at))
             await this._goes(all[0])
             await this._isRead()
-            await drag(all.slice(1).map(to => async() => hand.to(to.page)), () => hand.at, pointer)
+            await drag(all.slice(1).map(to => async() => hand.to(to.page).then(() => this._goesOn())), () => hand.at, pointer)
             await this._sleep(0.45)
             return `Drew from "${all[0].id}" to "${all[all.length - 1].id}".`
         }

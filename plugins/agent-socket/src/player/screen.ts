@@ -115,10 +115,15 @@ export async function drag(along: (() => Promise<void>)[], at: () => Spot, point
     const moves = (type: string, buttons: number) => { const p = at(); send(el, new PointerEvent(type, {clientX: p.x, clientY: p.y, bubbles: true, cancelable: true, pointerId: HAND, pointerType: pointer, isPrimary: true, button: 0, buttons})) }
     moves('pointerdown', 1)
     const timer = setInterval(() => moves('pointermove', 1), 30)
-    try { for (const go of along) await go() } finally {
-        clearInterval(timer)
+    // what was not drawn to its end counts for nothing
+    let ends = 'pointercancel'
+    try {
+        for (const go of along) await go()
         moves('pointermove', 1)
-        moves('pointerup', 0)
+        ends = 'pointerup'
+    } finally {
+        clearInterval(timer)
+        moves(ends, 0)
     }
 }
 /** The mouse is there, without a button: then the page shows what a click would do. Returns what takes it away again */

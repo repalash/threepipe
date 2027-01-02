@@ -144,7 +144,7 @@ export class AgentHand {
         this._busy = this._time
         this._target = target
         const from = {...this._at}, p = this._shown(target()), far = Math.hypot(p.x - from.x, p.y - from.y)
-        if (isHidden() || far < 3) {
+        if (this._el.hidden || isHidden() || far < 3) {
             this._at = p
             return Promise.resolve()
         }
@@ -187,7 +187,7 @@ export class AgentHand {
         const f = this._field, v = f.view, [near, most] = f.range
         this._follows = undefined
         if (far === undefined && this._isFree(f.page(at()))) return Promise.resolve(true)
-        if (this.isTheirs && !isHidden()) return Promise.resolve(false)
+        if (this._el.hidden || this.isTheirs && !isHidden()) return Promise.resolve(false)
         this._view?.done(false)
         const goal = () => ({...at(), far: clamp(far ?? v.far, near, most)})
         if (isHidden()) {

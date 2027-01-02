@@ -2841,11 +2841,24 @@ test('agent-player', async({page}) => {
     expect(await page.evaluate(() => (window as any).held.slice(0, 2))).toEqual([true, false])
     await expect.poll(async() => page.evaluate(() => [(window as any).revoked, (window as any).sessionClosed])).toEqual(['as_test', true])
     await expect(page.locator('#agent-hand')).toBeHidden()
-    // and Stop while its cursor is on the way, which ends the call too
-    await page.evaluate(async() => (window as any).threeViewers[0].getPlugin('AgentPlayerPlugin').player.connect())
-    const onTheWay = tool('/do', {steps: [{point: 'lamp A1'}]})
-    await page.evaluate(() => new Promise<void>(resolve => setTimeout(() => { (window as any).threeViewers[0].getPlugin('AgentPlayerPlugin').player.stop(); resolve() }, 200)))
-    expect((await onTheWay).did[0]).toBe('Not done: the person ended this.')
+    // and Stop in the middle of anything else, which ends the call too: a way, a line with the button down, a wait
+    await page.evaluate(() => {
+        const w = window as any
+        w.ends = []
+        for (const type of ['pointerup', 'pointercancel']) document.getElementById('mcanvas')!.addEventListener(type, () => w.ends.push(type))
+    })
+    const stopped = async(step: any, after: number) => page.evaluate(async([o, ms]) => {
+        const w = window as any, {player} = w.threeViewers[0].getPlugin('AgentPlayerPlugin')
+        await player.connect()
+        const called = w.agentTools.find((t: any) => t.path === '/do').handler({body: JSON.stringify({steps: [o]})})
+        await new Promise(resolve => setTimeout(resolve, ms))
+        player.stop()
+        return Promise.race([called, new Promise(resolve => setTimeout(() => resolve({did: ['it never ended']}), 4000))])
+    }, [step, after])
+    expect((await stopped({point: 'lamp A1'}, 200) as any).did[0]).toBe('Not done: the person ended this.')
+    expect((await stopped({drag: ['lamp A1', 'lamp C1', 'lamp C3', 'lamp A3']}, 2200) as any).did[0]).toBe('Not done: the person ended this.')
+    expect(await page.evaluate(() => (window as any).ends)).toEqual(['pointercancel'])
+    expect((await stopped({wait: 40}, 500) as any).did[0]).not.toBe('it never ended')
     // and nothing of it stays when the plugin goes
     await page.evaluate(() => { const v = (window as any).threeViewers[0]; v.removePluginSync(v.getPlugin('AgentPlayerPlugin')) })
     await expect(page.locator('#agent-hand, #agent-player')).toHaveCount(0)
