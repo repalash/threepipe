@@ -82,6 +82,8 @@ npm run deploy                   # the first one creates the D1 database: commit
   `build:samples` builds it into `samples-lib/studio/`. It is an origin of its own, where nothing of the API answers, so the studio
   has the key to its own folder and never the session cookie. Another app of ours goes the same way: a host, a folder in
   `samples-lib/`, and its page in `OWN_APPS`. Locally it is http://studio.localhost:8787.
+- **Threepipe factory** (`apps/factory`) goes that way at `factory.threepipe.org` (`FACTORY_HOST`; locally http://factory.localhost:8787).
+  Its key may also use the routes of projects and the factory (`assertProjects`, `src/auth.ts`), as a person: see Threepipe factory below.
 - The /catalog page's scripts: threepipe, `@threepipe/plugins-extra-importers`, `@threepipe/webgi-plugins`, the material
   studio (`examples/_render-model/studio.ts`) and the Draco, Basis and meshopt decoders (from the lockfile's `three`) are
   built from the deployed commit by `npm run build:samples` (`scripts/build-samples.mjs`, into `samples-lib/`) and uploaded
@@ -298,10 +300,39 @@ A choice counts half a vote, and only for our own games. How long a game is play
 The run's log line (`catalog_scores`) has `accuracy` per kind: how often the model says the winner of votes kept out of it
 (one in ten), where 0.5 is a coin's. A rank that changed is written without touching the asset's `updated` date.
 
+## Threepipe factory
+
+Games and apps made by people and their agents together: https://factory.threepipe.org (`apps/factory`), routes in `src/factory.ts` (its
+header lists them), what agents read in `apps/factory/public/agents.md`. A project (below) with `graph` set, `public` or `private`, is a
+graph of nodes, and a node is one thing that can be made better by itself: a scene, the log in it, its bark, a rule, a screen.
+
+| Table | One row for |
+|---|---|
+| `graph_nodes` | each node as it is now: `data` is all about it, whatever its kind is |
+| `graph_links` | each line from it: what it is `in`, `uses`, its `family`, `model` and `lead`. Made from `data` on each save, to be read backwards |
+| `graph_events` | each thing that happened: who did it, and the whole node afterwards. Never changed |
+| `graph_looks` | how often a person, or that person's agents, looked at a node |
+
+- **One right is checked: the role in the project.** A reader looks, a member works on everything in it, a manager also changes its people
+  and settings, the owner can delete it. Anyone can look at a public one. An agent (an access key) has the role of its person, but does
+  not add people, change who can see it, or delete it. Everything else is written down with who did it, and can be undone.
+- **The key says who asks**, never the request: an access key is an agent, by the name of its link; a session and the key of the factory's
+  own page are a person. An agent may add what it calls itself (`as`).
+- **A change is saved only over the `rev` it was made from.** The unique `(project_id, node, rev)` of `graph_events` refuses the second of
+  two at once, and its whole batch with it.
+- **A new kind of project, node or field needs no migration:** it goes into `data`, and a field the Worker does not know is kept.
+- **Workflows** are the nodes of the project `workflows`: how each kind of node is made, and what was learned. Anyone who works in a
+  project adds a lesson from it (`lesson`); the steps are for the members of `workflows`.
+- **Pictures** sent from the page are in `p/factory-<id>/` of the files host, at random names: the only thing that keeps those of a private
+  project private.
+
+Tests: `node test/factory.e2e.mjs` (routes), `npm test` and `npm run test:e2e` in `apps/factory` (the agents' tool, the page), each against
+a running `npm run dev`. `npm test` here runs the first two.
+
 ## Projects and reports
 
 Report a Problem / feedback for any threepipe app (`src/projects.ts`, `src/reports.ts`). Any member creates up
-to 5 projects (slugs starting with `threepipe` are for staff) and adds members as `reader` or `manager`. Members read the
+to 5 projects (slugs starting with `threepipe` are for staff) and adds members as `reader`, `member` or `manager` (an agent does not: a person adds people). Members read the
 reports on `/reports` (signed in) or through the API.
 
 | Route | Who | What |

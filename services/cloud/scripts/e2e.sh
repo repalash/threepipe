@@ -498,6 +498,12 @@ echo "$S1" | grep -q "Light Studio" && grep -qi "content-security-policy: frame-
 [ "$(code -H "$SH" "$A/api/v1/health")" = "404" ] && [ "$(code -H "$SH" -H "$CK" "$A/api/v1/me")" = "404" ] && [ "$(code -H "$SH" "$A/drive")" = "404" ] && [ "$(code -H "$SH" "$A/../manifest.json" --path-as-is)" = "404" ] \
   && [ "$(code -X POST -H "$SH" "$A/api/v1/sign-out")" = "405" ] && [ "$(code "$A/catalog/lib/studio/index.html")" = "404" ] && [ "$(code "$A/signed-in.html")" = "404" ] \
   && ok "studio: no API on its host, and not its pages on the cloud's" || bad "studio host, others"
+# the factory: its host as the studio's, with the page's own rules; its routes, and the tool its agents use (each a test of its own)
+FH="Host: factory.localhost:8787"; curl -s -D $TMP/fa.h -H "$FH" "$A/" | grep -q "<title>Threepipe factory" && grep -qi "content-security-policy: default-src 'self'; script-src 'self';" $TMP/fa.h \
+  && curl -s -H "$FH" "$A/agents.md" | grep -q "^# Threepipe factory" && [ "$(code -H "$FH" "$A/graph.mjs")" = "200" ] && [ "$(code -H "$FH" "$A/api/v1/factory")" = "404" ] && ok "factory: its page, its agents.md and its tool; no API on its host" || bad "factory host: $(head -c 300 $TMP/fa.h)"
+node test/factory.e2e.mjs "$A" > $TMP/factory.log 2>&1 & FP=$!; node ../../apps/factory/tests/tool.mjs "$A" > $TMP/tool.log 2>&1 & TP=$!
+wait $FP; R1=$?; wait $TP; R2=$?; grep -hE "^(OK|FAIL)" $TMP/factory.log $TMP/tool.log
+[ $R1 -eq 0 ] && [ $R2 -eq 0 ] || bad "factory: $(grep -hvE '^OK' $TMP/factory.log $TMP/tool.log | head -c 1500)"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"
