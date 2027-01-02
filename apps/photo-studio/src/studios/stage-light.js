@@ -190,7 +190,7 @@ void main(){
  #endif
  float corner=min(min(P.x,9.-P.x),min(P.z,12.-P.z));
  if(kind!=1.)c*=1.-.22*exp(-8.*max(0.,corner))-.22*exp(-14.*abs(P.y));
- c=studioLamps(c,base,n);
  c*=mix(vec3(1.),sunTint,1.-.4*dark);
+ c=studioLamps(c,base,n);
  gl_FragColor=vec4(max(vec3(.00018),c),1.);
 }`}

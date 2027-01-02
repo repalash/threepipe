@@ -494,7 +494,7 @@ export async function create(gl,config={},samples=4){
  ctx.strokeRect(811,16,50,23);ctx.fillRect(818,22,31,11)
  U('hud',new T.CanvasTexture(overlay))
  if(config.lightField)U('villaBounce',await config.lightField(T,config.files))
- if(config.palette)Object.assign(palette,config.palette)
+ const colours={...palette,...config.palette}
  const under=new T.WebGLRenderTarget(512,512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const lampTile=gl.capabilities.maxTextureSize<8192?512:1024,lampMap=new T.WebGLRenderTarget(4*lampTile,2*lampTile,{depthTexture:new T.DepthTexture(4*lampTile,2*lampTile,T.UnsignedIntType)})
  U('lampDepth',lampMap.depthTexture)
@@ -503,7 +503,7 @@ export async function create(gl,config={},samples=4){
  scene.traverse(o=>{
    if(!o.userData.finish)return
    const k=o.userData.finish
-   if(!materials[k])materials[k]=new T.ShaderMaterial({uniforms:{...u,kind:{value:config.kinds?.[k]||0},col:{value:new T.Color(palette[k])}},side:T.DoubleSide,transparent:k==='glass'||k==='linen',depthWrite:k!=='glass'&&k!=='linen',defines:config.indoor?{}:{[k.toUpperCase()]:1},vertexShader:vert,fragmentShader:config.shader||(config.fragment?config.fragment(frag):frag).replace('mat3(cameraMatrixWorld)','transpose(mat3(viewMatrix))')})
+   if(!materials[k])materials[k]=new T.ShaderMaterial({uniforms:{...u,kind:{value:config.kinds?.[k]||0},col:{value:new T.Color(colours[k])}},side:T.DoubleSide,transparent:k==='glass'||k==='linen',depthWrite:k!=='glass'&&k!=='linen',defines:config.indoor?{}:{[k.toUpperCase()]:1},vertexShader:vert,fragmentShader:config.shader||(config.fragment?config.fragment(frag):frag).replace('mat3(cameraMatrixWorld)','transpose(mat3(viewMatrix))')})
    o.material=materials[k];if(k==='linen'){o.renderOrder=3;o.material.forceSinglePass=true}
  })
  const scr=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
