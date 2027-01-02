@@ -2818,11 +2818,12 @@ test('agent-player', async({page}) => {
         const w = window as any, button = document.getElementById('new-game')!
         document.querySelector('#hud [role=status]')!.insertAdjacentHTML('beforeend', '<span data-private> PIN 1234</span>')
         button.dataset.private = ''
+        document.getElementById('hud')!.insertAdjacentHTML('beforeend', '<button id="half"><span data-private>SECRET</span><span>Open</span></button>')
         button.addEventListener('click', () => { w.pressedPrivate = true })
     })
     const at = (await page.locator('#new-game').boundingBox())!
     expect((await tool('/do', {steps: [{tap: [at.x + 20, at.y + 20]}]})).did[0]).toMatch(/^Not done: .* only for the person to press/)
-    expect(JSON.stringify(await tool('/look'))).not.toMatch(/PIN 1234|New game/)
+    expect(JSON.stringify(await tool('/look'))).not.toMatch(/PIN 1234|New game|SECRET/)
     expect(await page.evaluate(() => (window as any).pressedPrivate)).toBeUndefined()
 
     // Stop, while it explains something: the game goes on at once
@@ -2848,6 +2849,24 @@ test('agent-player', async({page}) => {
     // and nothing of it stays when the plugin goes
     await page.evaluate(() => { const v = (window as any).threeViewers[0]; v.removePluginSync(v.getPlugin('AgentPlayerPlugin')) })
     await expect(page.locator('#agent-hand, #agent-player')).toHaveCount(0)
+    // also when it goes while a link is being made
+    expect(await page.evaluate(async() => {
+        const w = window as any, {AgentPlayerPlugin} = await import('@threepipe/plugin-agent-socket/player' as any), runtime = w.AgentSocket.connect
+        let made = (_: any) => undefined as void
+        w.sessionClosed = false
+        w.AgentSocket.connect = async(o: any) => {
+            const app = await runtime(o)
+            app.session.mintAgentToken = async() => new Promise(resolve => { made = resolve })
+            return app
+        }
+        const viewer = w.threeViewers[0], plugin = viewer.addPluginSync(new AgentPlayerPlugin({name: 'Again', is: 'a game'})), {player} = plugin
+        const connects = player.connect()
+        await new Promise(resolve => setTimeout(resolve, 200))
+        viewer.removePluginSync(plugin)
+        made({url: 'https://agentsocket.dev/v1/t/as_late/agents.md'})
+        await connects
+        return [w.sessionClosed, player.isOn, sessionStorage.length]
+    })).toEqual([true, false, 0])
 })
 
 // The agent's tools in the threepipe editor (the tweakpane-editor example's), without a relay: the settings (the

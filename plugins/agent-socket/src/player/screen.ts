@@ -26,7 +26,7 @@ export function reads(isWindow: string) { WINDOWS = isWindow }
 /** What nobody else shall read or press: `data-private` on it, or around it. What its own cursor says and asks is for the person too */
 const isPrivate = (el: Element) => !!el.closest('[data-private], #agent-hand')
 
-function isVisible(el: Element): boolean {
+export function isVisible(el: Element): boolean {
     const r = el.getBoundingClientRect()
     return r.width > 3 && r.height > 3 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && (el as any).checkVisibility?.({visibilityProperty: true, opacityProperty: false}) !== false
 }
@@ -46,7 +46,7 @@ const nameOf = (el: Element) => {
 }
 /** What is written there, without what is private */
 export function textOf(el: HTMLElement, longest: number, without = ''): string {
-    if (isPrivate(el) || !isVisible(el)) return ''
+    if (isPrivate(el)) return ''
     const out: string[] = [], walk = (n: Node) => {
         if (n.nodeType === 3) out.push(n.textContent ?? '')
         else if (n instanceof HTMLElement && !n.hidden && !isPrivate(n) && n.tagName !== 'TEXTAREA' && !(without && n.matches(without)) && isVisible(n)) {
@@ -68,13 +68,13 @@ export function controls(): Control[] {
         if (!at) return []
         const input = el instanceof HTMLInputElement ? el : undefined, text = textOf(el, 160)
         // what is written on it itself, else the first word in it that says something
-        const own = line([...el.childNodes].map(o => o.nodeType === 3 ? o.textContent : '').join(' ')), first = own || line(el.querySelector('b, span')?.textContent)
-        const label = line(el.getAttribute('aria-label')) || (input ? line(input.labels?.[0]?.textContent) || input.placeholder : '') || (first.length > 1 ? first : text).slice(0, 40), n = (names.get(label) ?? 0) + 1
+        const own = line([...el.childNodes].map(o => o.nodeType === 3 ? o.textContent : '').join(' ')), first = own || [...el.querySelectorAll<HTMLElement>('b, span')].map(o => textOf(o, 160)).find(Boolean) || ''
+        const label = line(el.getAttribute('aria-label')) || (input ? input.labels?.[0] && textOf(input.labels[0], 160) || input.placeholder : '') || (first.length > 1 ? first : text).slice(0, 40), n = (names.get(label) ?? 0) + 1
         names.set(label, n)
         const pressed = el.getAttribute('aria-pressed') ?? el.getAttribute('aria-checked'), box = el.closest(WINDOWS + ', [role=group]')
         return [{
             id: n > 1 ? `${label} ${n}` : label, el, at, text, kind: input ? input.type === 'range' ? 'slider' : 'text field' : el.getAttribute('role') === 'switch' ? 'switch' : 'button', of: box ? nameOf(box) : '',
-            ...pressed === 'true' || el.classList.contains('on') ? {on: true} : {}, ...el.classList.contains('off') ? {off: true} : {}, ...input ? {value: input.value} : {},
+            ...pressed === 'true' || el.classList.contains('on') ? {on: true} : {}, ...el.classList.contains('off') ? {off: true} : {}, ...input && input.type !== 'password' ? {value: input.value} : {},
         }]
     })
 }

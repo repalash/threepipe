@@ -61,7 +61,7 @@ const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9+
 export class AgentPlayer {
     protected _hand: AgentHand
     protected _session?: AgentSocketSession
-    protected _connecting?: Promise<void>
+    protected _connecting: Promise<void> = Promise.resolve()
     protected _gone = new AbortController()
     protected _news: {n: number, text: string}[] = []
     protected _count = 0
@@ -112,7 +112,8 @@ export class AgentPlayer {
 
     /** Makes the link, or the same one again after the page was loaded again */
     async connect(again = false): Promise<void> {
-        return this._connecting ??= this._connect(again).finally(() => this._connecting = undefined)
+        // one after the other: the link of before is tried first, and when there is none this makes one
+        return this._connecting = this._connecting.catch(() => undefined).then(async() => this._connect(again))
     }
     protected async _connect(again: boolean) {
         if (this._session) return
@@ -138,7 +139,10 @@ export class AgentPlayer {
             this._keep(true)
             return
         }
-        this.link = isSame ? kept!.link : (await session.mintAgentToken({label: 'game'})).url
+        const link = isSame ? kept!.link : (await session.mintAgentToken({label: 'game'})).url
+        // the plugin went meanwhile
+        if (this._gone.signal.aborted) return session.close()
+        this.link = link
         this._session = session
         this._keep()
         this.changed()
