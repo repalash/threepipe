@@ -371,11 +371,11 @@ const scenarios = {
         assert(apart(loft, evening) > 4, 'the first lamp is the sun of the room')
         // the draft on this device has the new sun
         await page.waitForFunction(() => new Promise(resolve => {
-            const open = indexedDB.open('photo-studio')
-            open.onerror = () => resolve(false)
-            open.onsuccess = () => {
-                const all = open.result.transaction('drafts').objectStore('drafts').getAll()
-                all.onsuccess = () => { open.result.close(); resolve(all.result.some(d => d.project.current?.lighting?.lamps?.[0]?.ev === 1)) }
+            const db = indexedDB.open('photo-studio')
+            db.onerror = () => resolve(false)
+            db.onsuccess = () => {
+                const all = db.result.transaction('drafts').objectStore('drafts').getAll()
+                all.onsuccess = () => { db.result.close(); resolve(all.result.some(d => d.project.current?.lighting?.lamps?.[0]?.ev === 1)) }
             }
         }), null, {timeout: 30000, polling: 500})
         await page.reload()
