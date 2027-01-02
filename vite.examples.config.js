@@ -18,6 +18,8 @@ const alias = {
     '@threepipe/plugin-tweakpane': path.resolve(import.meta.dirname, './plugins/tweakpane/src/index.ts'),
     '@threepipe/plugin-blueprintjs': path.resolve(import.meta.dirname, './plugins/blueprintjs/src/index.ts'),
     '@threepipe/plugin-cloud': path.resolve(import.meta.dirname, './plugins/cloud/src/index.ts'),
+    // the subpath first, see @threepipe/rapier below
+    '@threepipe/plugin-agent-socket/player': path.resolve(import.meta.dirname, './plugins/agent-socket/src/player/index.ts'),
     '@threepipe/plugin-agent-socket': path.resolve(import.meta.dirname, './plugins/agent-socket/src/index.ts'),
     '@threepipe/plugin-svg-renderer': path.resolve(import.meta.dirname, './plugins/svg-renderer/src/index.ts'),
     '@threepipe/plugin-tweakpane-editor': path.resolve(import.meta.dirname, './plugins/tweakpane-editor/src/index.ts'),

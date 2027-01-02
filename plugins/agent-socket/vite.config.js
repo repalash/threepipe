@@ -15,42 +15,50 @@ const globals = {
     'ts-browser-helpers': 'threepipe',
 }
 
-export default defineConfig({
-    optimizeDeps: {
-        exclude: ['uiconfig.js', 'ts-browser-helpers'],
-    },
-    base: '',
-    build: {
-        sourcemap: true,
-        minify: false,
-        cssMinify: isProd,
-        cssCodeSplit: false,
-        watch: !isProd && process.argv.includes('--watch') ? {
-            buildDelay: 1000,
-        } : null,
-        lib: {
-            entry: 'src/index.ts',
-            formats: isProd ? ['es', 'umd'] : ['es'],
-            name: name,
-            fileName: (format) => (format === 'umd' ? main : module).replace('dist/', ''),
+// Two entry points, two builds (`npm run build` runs both), as in @threepipe/rapier:
+// - `.`: AgentSocketPlugin, an agent that changes the app. It brings uiconfig.js's agent renderer along.
+// - `./player` (`vite build --mode player`, ES modules only): an AI that plays along in a game, without any of that.
+export default defineConfig(({mode}) => {
+    const player = mode === 'player'
+    return {
+        optimizeDeps: {
+            exclude: ['uiconfig.js', 'ts-browser-helpers'],
         },
-        outDir: 'dist',
-        emptyOutDir: isProd,
-        commonjsOptions: {
-            exclude: [/uiconfig.js/, /ts-browser-helpers/],
-        },
-        rollupOptions: {
-            output: {
-                inlineDynamicImports: true,
-                globals,
+        base: '',
+        build: {
+            sourcemap: true,
+            minify: false,
+            cssMinify: isProd,
+            cssCodeSplit: false,
+            watch: !isProd && process.argv.includes('--watch') ? {
+                buildDelay: 1000,
+            } : null,
+            lib: {
+                entry: player ? 'src/player/index.ts' : 'src/index.ts',
+                formats: isProd && !player ? ['es', 'umd'] : ['es'],
+                name: name,
+                fileName: (format) => player ? 'player.mjs' : (format === 'umd' ? main : module).replace('dist/', ''),
             },
-            external: Object.keys(globals),
+            outDir: 'dist',
+            // the second build keeps the first one's files
+            emptyOutDir: isProd && !player,
+            commonjsOptions: {
+                exclude: [/uiconfig.js/, /ts-browser-helpers/],
+            },
+            rollupOptions: {
+                output: {
+                    inlineDynamicImports: true,
+                    globals,
+                },
+                external: Object.keys(globals),
+            },
         },
-    },
-    plugins: [
-        uiconfigAgent({to: 'threepipe'}),
-        isProd ? declarations() : null,
-        ...globalsReplacePlugin(globals, isProd),
-        ...commonPlugins(packageJson, __dirname, isProd),
-    ],
+        plugins: [
+            uiconfigAgent({to: 'threepipe'}),
+            // once, in the first build: they cover both entries
+            isProd && !player ? declarations() : null,
+            ...globalsReplacePlugin(globals, isProd),
+            ...commonPlugins(packageJson, __dirname, isProd),
+        ],
+    }
 })

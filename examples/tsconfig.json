@@ -28,6 +28,7 @@
             "@threepipe/rapier": ["../plugins/rapier/src"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/src/plugin"],
             "@threepipe/cannon": ["../plugins/cannon/src"],
+            "@threepipe/plugin-agent-socket/player": ["../plugins/agent-socket/src/player"],
             "threepipe": ["../src/"],
             "uiconfig.js/agent": ["../node_modules/uiconfig.js-agent/dist/agent/index.d.ts"]
         },

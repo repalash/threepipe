@@ -1,0 +1,7 @@
+export {AgentPlayerPlugin, agentField, agentGame} from './AgentPlayerPlugin'
+export type {AgentGameOptions} from './AgentPlayerPlugin'
+export {AgentPlayer} from './AgentPlayer'
+export type {AgentAbout, AgentGame, AgentThing} from './AgentPlayer'
+export {AgentHand} from './hand'
+export type {AgentField, Place, Point} from './hand'
+export {agentPanel} from './panel'

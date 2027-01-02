@@ -24,6 +24,8 @@ export interface AgentSocketLink {
 /** The link door's session (`@agent-socket/sdk`'s Session, the part used here) */
 export interface AgentSocketSession {
     readonly sessionId: string
+    /** With the id: goes on with the same session after the page was loaded again, see {@link AgentSocketConnectOptions.resume} */
+    readonly resumeSecret?: string
     readonly connected: boolean
     mintAgentToken(opts: {label: string}): Promise<AgentSocketLink>
     revokeAgentToken(token: string): Promise<{ok: boolean}>
@@ -60,6 +62,10 @@ export interface AgentSocketConnectOptions {
     restore?: (state: unknown) => void | Promise<void>
     card?: {title?: string, subtitle?: string | ((options: Record<string, unknown>) => string), icon?: string}
     el?: HTMLElement
+    /** The link door: the session of before, so that its links go on working */
+    resume?: {sessionId: string, secret: string}
+    /** The link door: the session has another id now, and its links other addresses (old to new) */
+    onSessionChanged?: (change: {tokensRemapped?: Record<string, string>}) => void
 }
 
 export interface AgentSocketRuntime {

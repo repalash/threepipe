@@ -2779,6 +2779,47 @@ test('annotations-plugin', async({page}) => {
     }
 })
 
+// An AI that plays along (@threepipe/plugin-agent-socket/player), with a stand-in for agent-socket's runtime: it reads
+// the screen, and its cursor plays through threepipe's own picking, as the person's does.
+test('agent-player', async({page}) => {
+    await page.evaluate(() => {
+        const w = window as any
+        w.AgentSocket = {connect: async(options: any) => {
+            w.agentTools = options.tools
+            return {door: 'link', session: {
+                sessionId: 'session', resumeSecret: 'secret', mintAgentToken: async() => ({url: 'https://agentsocket.dev/v1/t/as_test/agents.md'}),
+                revokeAgentToken: async(token: string) => { w.revoked = token }, close: () => { w.sessionClosed = true },
+            }}
+        }}
+    })
+    const tool = async(path: string, o = {}) => page.evaluate(async([p, body]) => (window as any).agentTools.find((t: any) => t.path === p).handler({body}), [path, JSON.stringify({by: 'Tester', ...o})])
+    await page.getByRole('button', {name: 'Play with an AI'}).click()
+    await page.getByRole('button', {name: 'Make a link'}).click()
+    await expect(page.getByLabel('What to paste into the chat')).toHaveValue(/Play Nine Lamps with me.*as_test/)
+
+    const seen = await tool('/look')
+    expect(seen.says).toBe('Light every lamp: 4 are dark. Moves: 0')
+    expect(seen.things).toHaveLength(9)
+    expect(seen.buttons.map((o: any) => o.id)).toEqual(['New game', 'Play with an AI'])
+
+    // the first lamp is explained, and waits for the person
+    const first = tool('/do', {steps: [{say: 'This one turns five', tap: 'lamp B2', why: 'Four are dark.'}]})
+    await page.getByRole('button', {name: 'Go on'}).click()
+    expect((await first).did).toEqual(['Tapped "lamp B2".'])
+    const last = await tool('/do', {steps: [{tap: 'lamp A1'}, {tap: 'lamp C2'}]})
+    expect(last.screen.says).toBe('All lamps are lit, in 3 moves!') // the words of the page, not its own
+    // what something covers cannot be pressed
+    await page.getByRole('button', {name: 'Play with an AI'}).click()
+    expect((await tool('/do', {steps: [{tap: 'lamp B2'}]})).did[0]).toMatch(/^Not done: "lamp B2" is behind "Play with an AI"/)
+
+    await page.getByRole('button', {name: 'Stop'}).click()
+    await expect.poll(async() => page.evaluate(() => [(window as any).revoked, (window as any).sessionClosed])).toEqual(['as_test', true])
+    await expect(page.locator('#agent-hand')).toBeHidden()
+    // and nothing of it stays when the plugin goes
+    await page.evaluate(() => { const v = (window as any).threeViewers[0]; v.removePluginSync(v.getPlugin('AgentPlayerPlugin')) })
+    await expect(page.locator('#agent-hand, #agent-player')).toHaveCount(0)
+})
+
 // The agent's tools in the threepipe editor (the tweakpane-editor example's), without a relay: the settings (the
 // panels'), the editor's modes, the threepipe helpers, one undo history with the person, a render, and the scene kept and
 // restored (Continue inside an AI chat). The link door and app mode against agent-socket's relay are checked by hand

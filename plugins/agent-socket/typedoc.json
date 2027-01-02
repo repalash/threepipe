@@ -3,7 +3,8 @@
         "../../typedoc.json"
     ],
     "entryPoints": [
-        "src/index.ts"
+        "src/index.ts",
+        "src/player/index.ts"
     ],
     "name": "Threepipe Agent Socket Plugin",
     "readme": "none"
