@@ -91,17 +91,17 @@ describe('Age of Internet: companies', () => {
         const at = (size: number) => rankOf(size)
         expect([at(0), at(LIST.from - 1), at(LIST.from), at(LIST.needs - 1)! > LIST.top, at(LIST.needs), at(1e12)]).toEqual([undefined, undefined, LIST.long, true, LIST.top, 1])
         for (let size = LIST.from; size < 3 * LIST.needs; size += 40) expect(at(size + 40)!).toBeLessThanOrEqual(at(size)!)
-        const g = createGame(), n = g.npcs.find(o => NPCS[o.id].firm !== undefined)!, was = sizeOfFirm(n)
+        const g = createGame(), n = g.npcs.find(o => NPCS[o.id].firm !== undefined)!, was = sizeOfFirm(g, n)
         g.earned = 500
         expect(sizeOf(g)).toBe(500)
         // a desktop makes both of them bigger: who has it, and who it is online with
         n.has.desktop = 1
         g.since[ROUTE_OF[n.id]] = 1
-        expect([sizeOf(g), sizeOfFirm(n) - was]).toEqual([500 + LIST.online, LIST.desktops])
+        expect([sizeOf(g), sizeOfFirm(g, n) - was]).toEqual([500 + LIST.online, LIST.desktops])
         // nobody in the city is out of reach
         for (const o of g.npcs) if (NPCS[o.id].firm !== undefined) {
             o.has.desktop = NPCS[o.id].wants
-            expect(sizeOfFirm(o), o.name).toBeLessThan(LIST.needs)
+            expect(sizeOfFirm(g, o), o.name).toBeLessThan(LIST.needs)
         }
     })
 

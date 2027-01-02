@@ -4,7 +4,7 @@
  */
 import {DOING, stateOf} from './report.js'
 import {
-    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, FLOORED, GARDENS, GOODS, HALL, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, Placed, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, stockOf, STUFF, StuffId, takesOf, team, Worker,
+    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, FLOORED, GARDENS, GOODS, HALL, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, Placed, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, stockOf, STUFF, StuffId, takesOf, team, Worker, dayOf, floorsOf, isGrowing, wantsOf,
 } from './sim.js'
 
 /** What is selected, when it is nobody of yours. `side`: whose it is, and 0 is you. `at`: its place among those of its kind, and of somebody in the other company the id */
@@ -17,7 +17,7 @@ export interface Told {name: string, has: [ResourceId | RoleId | 'office' | 'wor
 /** Each building once. HOMES has an entry for everybody who lives there */
 const BUILT = HOMES.flatMap(({house}, i) => HOMES.findIndex(o => o.house.x === house.x && o.house.y === house.y) === i ? [i] : [])
 const livesAt = (i: number) => HOMES.flatMap(({house}, k) => house.x === HOMES[i].house.x && house.y === HOMES[i].house.y ? [k] : [])
-const highOf = (i: number): number => ({block: 11, tower: 17, firm: 0.8 + 2.9 * FIRMS[NPCS[i].firm ?? 0].floors, house: 4, quarters: 4} as Record<BuildingId, number>)[NPCS[i].building]
+export const highOf = (i: number, day: number): number => ({block: 11, tower: 17, firm: 0.8 + 2.9 * floorsOf(NPCS[i].firm ?? 0, day), house: 4, quarters: 4} as Record<BuildingId, number>)[NPCS[i].building]
 
 /** All that stands somewhere and that you know of. People are found by where one sees them */
 export function seenOf(g: Game): Seen[] {
@@ -32,7 +32,7 @@ export function seenOf(g: Game): Seen[] {
             ...!c.side || there(BASES[c.side].garage) ? [{what: 'garage' as const, at: 0, side: c.side, high: 4.5, rect: BASES[c.side].garage}] : [],
         ]),
         ...HEAPS.map((rect, at): Seen => ({what: 'heap', at, side: 0, high: 1.8, rect})).filter(o => there(o.rect)),
-        ...BUILT.map((at): Seen => ({what: 'home', at, side: 0, high: highOf(at), rect: HOMES[at].house})).filter(o => there(o.rect)),
+        ...BUILT.map((at): Seen => ({what: 'home', at, side: 0, high: highOf(at, dayOf(g)), rect: HOMES[at].house})).filter(o => there(o.rect)),
         ...SIGHTS.map((rect, at): Seen => ({what: 'sight', at, side: 0, high: 6, rect})).filter(o => there(o.rect)),
         ...GARDENS.map((rect, at): Seen => ({what: 'garden', at, side: 0, high: 0.4, rect})).filter(o => there(o.rect)),
     ]
@@ -40,7 +40,7 @@ export function seenOf(g: Game): Seen[] {
 export const isSame = (a?: Look, b?: Look) => !!a && !!b && a.what === b.what && a.at === b.at && a.side === b.side
 
 const some = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
-const listed = (all: string[]) => all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]
+export const listed = (all: string[]) => all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]
 
 /** What one reads about something. Your own stands and offices have more to say: see `script.ts` */
 export function told(g: Game, {what, at, side}: Look): Told | undefined {
@@ -86,8 +86,8 @@ export function told(g: Game, {what, at, side}: Look): Told | undefined {
     const with_ = sides(g).map(o => all.filter(k => k.uses === o.side).length), search = with_.some(Boolean) ? ` ${with_[0] >= Math.max(...with_) ? 'They search with you.' : `They search with ${g.names[with_.indexOf(Math.max(...with_))]}.`}` : ''
     const line = {online: 'They are online with you, and pay you every morning.', cable: 'Your cable is there. Whoever gets a desktop is online at once.', owns: 'No cable comes here yet.', none: 'They have no computer yet. They buy one at a stand that they see.', theirs: `They are online with ${g.names[1]}.`}[state] + search
     if (n.building === 'firm') {
-        const firm = FIRMS[n.firm!], place = rankOf(sizeOfFirm(all[0]))
-        return {name: firm.name, has: [[g.age ? 'desktop' : 'computer', `${product(g.age ? 'desktops' : 'computers')} of ${firm.wants}`]], says: `“${firm.says}” ${place ? `No. ${place} of the biggest companies. ` : ''}${line}`}
+        const firm = FIRMS[n.firm!], place = rankOf(sizeOfFirm(g, all[0])), owned = product(g.age ? 'desktops' : 'computers'), day = dayOf(g)
+        return {name: firm.name, has: [[g.age ? 'desktop' : 'computer', `${owned} of ${wantsOf(g, people[0])}`]], says: `“${owned ? firm.then : firm.says}” ${isGrowing(n.firm!, day) ? 'They build: tomorrow they have a floor more, and want one more. ' : ''}${place ? `No. ${place} of the biggest companies. ` : ''}${line}`}
     }
     return {name: BUILDINGS[n.building].name, has: [['worker', String(people.length)], ...has], says: `${people.length > 3 ? some(people.length, 'person', 'people') : listed(people.map(i => NPCS[i].name))} live${people.length === 1 ? 's' : ''} here. ${line}`}
 }

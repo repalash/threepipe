@@ -345,21 +345,60 @@ function ownGeometry(what: NonNullable<typeof FIRMS[number]['model']>, w: number
         ...[-1, 1].flatMap(k => [tube(0.55, 0.75, 9, '#b0583f', k * 2.4 + 2, 6.5, -face + 1.6), tube(0.6, 0.6, 0.5, '#fffdf5', k * 2.4 + 2, 9.6, -face + 1.6)]), ...[0, 1, 2].map(i => tube(0.45, 0.45, 1.1, ['#c4372a', '#5a6fc0', '#ffcf1a'][i], -5.6 + i * 1.05, 0.55, face - 0.3)),
     ])
 }
-/** A company from its middle: glass between its floors, its name over the door, and something big on the roof */
-export function firmGeometry(i: number): BufferGeometry {
-    const {floors, colors: [wall, dark], name, model} = FIRMS[i], {w, h: d} = {...BUILDINGS.firm, ...FIRMS[i].w && {w: FIRMS[i].w!, h: FIRMS[i].h!}}, each = 2.9, high = 0.4 + floors * each, face = d / 2
+/** From these years on people build in another way: with walls and painted signs, with dark bands of glass, all of glass with a name for the web, and bright with colours */
+export const STYLES = [1975, 1984, 1995, 2004]
+export const styleOf = (year: number) => Math.max(0, STYLES.findLastIndex(y => y <= year))
+/** A colour between two others */
+const mixed = (a: string, b: string, much: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - much) + parseInt(b.slice(i, i + 2), 16) * much).toString(16).padStart(2, '0')).join('')
+const LETTERS_IN = ['#4f67b8', '#c4472f', '#e0a02e', '#4f9a4a']
+/** A company from its middle, with so many floors: its name over the door, and something big on the roof. While they build a crane stands there, and poles around the top */
+export function firmGeometry(i: number, floors = FIRMS[i].floors, style = 0, grows = false): BufferGeometry {
+    const {colors: [wall, dark], name, model} = FIRMS[i], {w, h: d} = {...BUILDINGS.firm, ...FIRMS[i].w && {w: FIRMS[i].w!, h: FIRMS[i].h!}}, each = 2.9, high = 0.4 + floors * each, face = d / 2
     if (model) return ownGeometry(model, w, d)
+    // how high the glass is on each floor, its colour, and how many posts are between it
+    const [tall, blue, shade, posts] = ([[1.5, '#33586b', '#2b4b5c', 5], [1.95, '#2a3a4c', '#22303f', 3], [2.72, '#5f86b8', '#4f74a4', 7], [2.72, '#b4cdea', '#9fbbdc', 4]] as const)[style], up = (each - 0.16 - tall) / 2, isGlass = style > 1
+    // a little of their own colour is in it, so that one still knows them from afar
+    const [glass, side] = [blue, shade].map(o => isGlass ? mixed(o, style === 3 ? wall : dark, 0.3) : o)
+    const label = name.replace(/^The /, '').split(' ').slice(0, 2).join(' ').toUpperCase().replace(/[^A-Z ]/g, '').trim(), board = [['#fffdf5', dark], [dark, '#ffe9a3'], ['#fffdf5', '#33586b'], ['#fffdf5', '']][style]
     return merge([
         box(w + 2, FLOOR, 3.4, '#cfc9ba', 0.5, 0, face + 1.6), box(w, high, d, wall), box(w + 0.2, 0.4, d + 0.2, dark),
-        ...Array.from({length: floors}, (_, f) => f).flatMap(f => [
-            // on the ground a door and shop windows, above it a band of glass
-            ...f ? [box(w - 0.9, 1.5, 0.1, '#33586b', 0, 0.4 + f * each + 0.75, face), ...[-2, -1, 0, 1, 2].map(k => box(0.12, 1.5, 0.16, wall, k * (w - 0.9) / 5.2, 0.4 + f * each + 0.75, face + 0.02))] : [box(1.5, 2.1, 0.12, dark, -w / 2 + 1.5, 0.05, face + 0.02), box(1.1, 1.8, 0.14, '#8fb6c4', -w / 2 + 1.5, 0.1, face + 0.03), box(w - 4, 1.6, 0.1, '#8fb6c4', 1.2, 0.75, face + 0.01)],
-            box(0.1, 1.5, d - 0.9, '#2b4b5c', w / 2, 0.4 + f * each + 0.75, 0), box(w + 0.16, 0.16, d + 0.16, dark, 0, 0.4 + (f + 1) * each - 0.16, 0),
+        ...Array.from({length: floors}, (_, f) => 0.4 + f * each).flatMap((y, f) => [
+            // on the ground a door and shop windows, above it glass
+            ...f ? [box(w - (isGlass ? 0.3 : 0.9), tall, 0.1, glass, 0, y + up, face), ...Array.from({length: posts}, (_, k) => box(isGlass ? 0.07 : 0.12, tall, 0.16, isGlass ? '#e8eef0' : wall, (k - (posts - 1) / 2) * (w - 0.9) / (posts + 0.2), y + up, face + 0.02))] : [box(1.5, 2.1, 0.12, dark, -w / 2 + 1.5, 0.05, face + 0.02), box(1.1, 1.8, 0.14, '#8fb6c4', -w / 2 + 1.5, 0.1, face + 0.03), box(w - 4.2, 1.5, 0.12, '#8fb6c4', 1.5, 0.75, face + 0.02)],
+            box(0.1, tall, d - (isGlass ? 0.3 : 0.9), side, w / 2, y + up, 0), box(w + 0.16, 0.16, d + 0.16, style === 3 ? '#fffdf5' : dark, 0, y + each - 0.16, 0),
         ]),
+        // in the newest way one edge has their colour, from the ground to the roof
+        ...style === 3 ? [box(0.5, high, 0.5, dark, w / 2 - 0.1, 0, face - 0.1)] : [],
         // its name over the ground floor
-        box(w - 0.4, 0.85, 0.2, '#fffdf5', 0, 2.55, face + 0.12), ...words(name.replace(/^The /, '').split(' ').slice(0, 2).join(' ').toUpperCase().replace(/[^A-Z ]/g, '').trim(), 0.105, dark, 2.72, face + 0.23),
-        box(w + 0.4, 0.3, d + 0.4, dark, 0, high), ...ON_ROOF[i](high + 0.3),
+        box(w - 0.4, 0.85, 0.2, board[0], 0, 2.55, face + 0.12), ...style === 1 ? [box(w - 0.3, 0.07, 0.24, board[1], 0, 2.53, face + 0.12), box(w - 0.3, 0.07, 0.24, board[1], 0, 3.35, face + 0.12)] : [],
+        ...words(style === 2 ? label.replace(/ /g, '') + '.COM' : label, 0.105, board[1] || LETTERS_IN, 2.72, face + 0.23),
+        box(w + 0.4, 0.3, d + 0.4, dark, 0, high), ...ON_ROOF[i](high + 0.3), ...grows ? crane(w, d, high) : [],
     ])
+}
+/** They build here: a crane on the roof, and poles around the top */
+const crane = (w: number, d: number, high: number): Part[] => {
+    const x = -w / 2 + 0.9, z = -d / 2 + 0.9, top = high + 8.5, yellow = '#e0a02e', pole = '#8a939c', all = [[-w / 2 - 0.5, d / 2 + 0.5], [0, d / 2 + 0.5], [w / 2 + 0.5, d / 2 + 0.5], [w / 2 + 0.5, 0], [w / 2 + 0.5, -d / 2 - 0.5]]
+    return [
+        box(0.5, top - high, 0.5, yellow, x, high, z), box(w + 2.5, 0.4, 0.4, yellow, x + w / 2 - 0.6, top, z), box(1, 0.8, 0.9, '#5a6468', x - 2, top - 0.5, z), box(0.9, 1, 0.9, '#fffdf5', x, top - 1.1, z + 0.3),
+        limb([x, top + 1.8, z], [x + w - 0.6, top + 0.4, z], 0.05, pole), limb([x, top + 1.8, z], [x - 2, top + 0.4, z], 0.05, pole), box(0.3, 1.8, 0.3, yellow, x, top, z), limb([x + w - 2, top, z], [x + w - 2, top - 2.6, z], 0.04, '#22292c'), box(1.6, 0.3, 0.9, '#b0583f', x + w - 2, top - 2.9, z),
+        ...all.map(([a, b]) => limb([a, high - 3.2, b], [a, high + 2.4, b], 0.06, pole)), ...[high - 2, high + 0.6].flatMap(y => [box(w + 1.1, 0.1, 0.7, '#c99250', 0, y, d / 2 + 0.5), box(0.7, 0.1, d + 1.1, '#c99250', w / 2 + 0.5, y, 0)]), box(w + 1.1, 0.06, 0.06, pole, 0, high + 2.3, d / 2 + 0.5), box(0.06, 0.06, d + 1.1, pole, w / 2 + 0.5, high + 2.3, 0),
+    ]
+}
+/** What people have on the roof of their home, in each of the STYLES: aerials, then dishes, then the sun */
+export function onRoofGeometry(kind: BuildingId, style: number): BufferGeometry {
+    const {h: d, floors} = BUILDINGS[kind], isFlat = kind === 'block' || kind === 'tower', grey = '#5a6468'
+    const aerial = (x: number, y: number, z: number, long = 1.9) => [limb([x, y, z], [x, y + long, z], 0.035, grey), ...[0, 1, 2, 3].map(k => limb([x - 0.55 + k * 0.1, y + long - k * 0.24, z], [x + 0.55 - k * 0.1, y + long - k * 0.24, z], 0.022, grey))]
+    const dish = (x: number, y: number, z: number, r: number) => [limb([x, y, z], [x, y + 0.55, z], 0.05, grey), part(new SphereGeometry(r, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), '#f4f1e6', [x + 0.1, y + 0.45 + r * 0.2, z + r * 0.9], [1.9, 0, 0.3], [1, 0.7, 1]), limb([x + 0.1, y + 0.7, z + 0.1], [x + 0.2, y + 1, z + r * 1.3], 0.025, grey)]
+    if (isFlat) {
+        const y = BASE + floors * FLOOR_HIGH + 0.27
+        return merge(style === 0 ? [...aerial(-0.3, y, 1.4), ...aerial(1.3, y, 1.9, 2.3), ...aerial(0.3, y, -1.6)] : style === 1 ? [...dish(-0.4, y, 0.6, 0.75), ...dish(1.3, y, 1, 0.6), ...aerial(0.3, y, -1.6)] :
+            style === 2 ? [...dish(-3, y, 1, 0.5), ...dish(-1.4, y, 1.2, 0.5), ...dish(0.2, y, 1, 0.5), ...dish(1.8, y, 1.2, 0.5)] :
+                [...[-3, -1.2, 0.6, 2.4].flatMap(x => [part(new BoxGeometry(1.6, 0.07, 1.9), '#2b3f6b', [x, y + 0.62, 1], [0.42, 0, 0]), part(new BoxGeometry(1.7, 0.05, 2), '#d5dbde', [x, y + 0.57, 1], [0.42, 0, 0]), box(0.06, 0.95, 0.06, grey, x, y, 0.3)])])
+    }
+    // on the side of the roof that one sees
+    const high = 2.7, rise = 1.7, half = d / 2 + 0.4, slope = Math.atan2(rise, half), on = (z: number) => high + rise - 0.1 + 0.1 - rise * z / half
+    return merge(style === 0 ? aerial(-2.2, high + rise - 0.1, 0) : style === 1 ? dish(-2.1, on(0.9), 0.9, 0.6) : style === 2 ? [...dish(-2.5, on(0.9), 0.9, 0.38), part(new BoxGeometry(1, 0.1, 0.9), '#fffdf5', [-0.5, on(1.4) + 0.08, 1.4], [slope, 0, 0]), part(new BoxGeometry(0.8, 0.12, 0.7), '#8fb6c4', [-0.5, on(1.4) + 0.1, 1.4], [slope, 0, 0])] :
+        [-2.4, -1.15, 0.1].flatMap(x => [part(new BoxGeometry(1.15, 0.08, 1.7), '#2b3f6b', [x, on(1.35) + 0.13, 1.35], [slope, 0, 0]), part(new BoxGeometry(1.22, 0.06, 1.78), '#d5dbde', [x, on(1.35) + 0.09, 1.35], [slope, 0, 0])]))
 }
 const RAIL = '#e8e3d4'
 /** Something to look at, from the middle of its ground */
@@ -485,9 +524,10 @@ export function workGeometry(trade: TradeId): BufferGeometry {
     return typewriterGeometry()
 }
 /** Words of little blocks: five rows of three */
-const LETTERS: Record<string, string> = {Q: '111101101111001', G: '011100101101011', H: '101101111101101', K: '101101110101101', M: '101111111101101', P: '110101110100100', U: '101101101101111', V: '101101101101010', X: '101101010101101', Y: '101101010010010', I: '111010010010111', J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
-const words = (text: string, k: number, color: string, y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
-    on === '1' ? [box(k * 0.98, k * 0.98, 0.06, color, (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
+const LETTERS: Record<string, string> = {'.': '000000000000010', Q: '111101101111001', G: '011100101101011', H: '101101111101101', K: '101101110101101', M: '101111111101101', P: '110101110100100', U: '101101101101111', V: '101101101101010', X: '101101010101101', Y: '101101010010010', I: '111010010010111', J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
+/** In one colour, or each letter in the next of some */
+const words = (text: string, k: number, color: string | string[], y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
+    on === '1' ? [box(k * 0.98, k * 0.98, 0.06, typeof color === 'string' ? color : color[i % color.length], (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
 const PLANK = '#d3a062', POST = '#8a5a33'
 /** The stand, in the order you build it */
 export const STAND_TOP = 0.95

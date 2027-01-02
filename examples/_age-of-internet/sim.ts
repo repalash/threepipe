@@ -6,7 +6,7 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {AGES, COMPANIES, DATA, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, LIST, LOAD, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, STAGES, StageId, START, State, Stuff, STUFF, StuffId, THROWN, TICKS, TIME, UP, VIEW, WAGE, What, Wish, WISHES, YEARS} from './data.js'
+import {AGES, COMPANIES, DATA, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GROWS, GoodId, HOUR, Job, LevelId, Life, LIST, LOAD, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, STAGES, StageId, START, State, Stuff, STUFF, StuffId, THROWN, TICKS, TIME, UP, VIEW, WAGE, What, Wish, WISHES, YEARS} from './data.js'
 import {
     add, age, amount, begin, clock, Company, count, Desk, Doer, Doing, freeIn, Game, Goal, InOffice, Hall, hourOf, isSpent, lay, made, missing, newHall, newPerson, newStand, newToday, morePlaces, MOST, newPlaces, Npc, OfficeAt, officeOf, packs, pay, Person, pocket, roomAt, isA, isLow, placesOf, priceOf, rowFor, seats, sides, Stand, tablesOf, Tie, trade, things, trait, use, walkSpeed,
     Work, work, Worker,
@@ -23,6 +23,14 @@ export * from './map.js'
 export function renewed(g: any): Game {
     // nor were there server halls
     for (const c of [g, ...g.others]) Object.assign(c, {halls: c.halls ?? [], data: c.data ?? 0})
+    // an empty spot is `undefined`, and when a game is saved that becomes null: in the stores, on the stands, in the halls, and where no cable is
+    const emptied = (all: any[]) => Array.from(all, k => k ?? undefined)
+    for (const c of [g, ...g.others]) {
+        for (const k in c.places) c.places[k] = emptied(c.places[k])
+        for (const s of c.stands) s.shelf = emptied(s.shelf)
+        for (const h of c.halls) h.racks = emptied(h.racks)
+        c.since = emptied(c.since)
+    }
     // before there were stages there was no small office either
     if (!g.stage) {
         g.stage = 'team'
@@ -87,8 +95,33 @@ export const thoseWho = (g: Game, ...doing: Doing[]) => g.npcs.filter(n => n.sho
 export const tieOf = (g: {side: number}, n: Npc): Tie => n.ties[g.side]
 /** Nobody wants this any more: there is something better in its place since this age */
 export const isOutdated = (g: Game, k: ResourceId) => WISHES.some(w => w.instead && (w.age ?? 0) <= g.age && isA(k, w.instead) && !isA(k, w.what))
+/** The day since the beginning: what grows with the years goes by it, so that nothing of it has to be saved */
+export const dayOf = (g: Pick<Game, 'tick'>) => Math.floor((g.tick + START * HOUR) / DAY)
+/** So many floors a company has on this day. Each has a day of its own */
+export const floorsOf = (firm: number, day: number) => {
+    const {floors, model} = FIRMS[firm]
+    return model ? floors : Math.max(floors, Math.min(GROWS.most, floors + Math.floor((Math.max(0, day) + firm % GROWS.every) / GROWS.every)))
+}
+/** They build: on the next day there is a floor more */
+export const isGrowing = (firm: number, day: number) => floorsOf(firm, day + 1) > floorsOf(firm, day)
+/** The day on which it got its last floor. 0: it is as it was at the beginning */
+export const builtOn = (firm: number, day: number) => {
+    let d = day
+    while (d > 0 && !isGrowing(firm, d - 1)) d--
+    return d
+}
+/** Who got a floor more last night, of those that a company has found */
+export const grownToday = (g: Game) => g.npcs.filter(n => {
+    const {firm} = NPCS[n.id], day = dayOf(g)
+    return firm !== undefined && day > 0 && isGrowing(firm, day - 1) && isFound(g, HOMES[n.id].house)
+})
+/** So many computers somebody wants: a company that has grown wants more */
+export const wantsOf = (g: Pick<Game, 'tick'>, id: number) => {
+    const {wants = 1, firm} = NPCS[id]
+    return firm === undefined ? wants : wants + GROWS.wants * (floorsOf(firm, dayOf(g)) - FIRMS[firm].floors)
+}
 /** What somebody wants from this company next: the first thing there that they do not have yet */
-export const wishOf = (g: Game, n: Npc): Wish | undefined => WISHES.find(w => (w.age ?? 0) <= g.age && amount(n.has, w.what) < (NPCS[n.id].wants ?? 1))
+export const wishOf = (g: Game, n: Npc): Wish | undefined => WISHES.find(w => (w.age ?? 0) <= g.age && amount(n.has, w.what) < wantsOf(g, n.id))
 export const canPay = (g: Game, n: Npc) => !!wishOf(g, n) && amount(n.has, 'money') >= priceOf(wishOf(g, n)!.what)
 /** Who a building is online with, or -1. With two cables it is the better one, and of two that are as good the first */
 export function lineOf(g: Game, route: number): number {
@@ -109,11 +142,11 @@ const isOnNet = (g: Game, n: Npc) => owns(n, 'desktops') && lineOf(g, ROUTE_OF[n
 export const usersOf = (g: Game) => g.npcs.reduce((n, o) => n + (o.uses === g.side && isOnNet(g, o) ? amount(o.has, 'desktops') : 0), 0)
 /** How big a company is, and one in the city */
 export const sizeOf = (g: Game) => g.earned + LIST.online * online(g) + LIST.users * usersOf(g)
-export const sizeOfFirm = (n: Npc) => FIRMS[NPCS[n.id].firm!].floors * LIST.floors + amount(n.has, 'desktops') * LIST.desktops
+export const sizeOfFirm = (g: Pick<Game, 'tick'>, n: Npc) => floorsOf(NPCS[n.id].firm!, dayOf(g)) * LIST.floors + amount(n.has, 'desktops') * LIST.desktops
 /** The place of this size on the list of the biggest companies. Nothing: too small for it */
 export const rankOf = (size: number) => size < LIST.from ? undefined : Math.max(1, Math.ceil(LIST.long * (LIST.from / size) ** (Math.log(LIST.long / LIST.top) / Math.log(LIST.needs / LIST.from)) - 1e-9))
 /** The year in which this day is */
-export const yearOf = (g: Pick<Game, 'tick'>) => YEARS.first + YEARS.each * Math.floor((g.tick + START * HOUR) / DAY)
+export const yearOf = (g: Pick<Game, 'tick'>) => YEARS.first + YEARS.each * dayOf(g)
 /** The next piece of cable that somebody can put up: towards the home that you know and that takes the fewest. Not one that somebody else is at */
 function nextWire(g: Game, u: Doer): number {
     const free = (i: number) => !g.wires[i] && !team(g).some(o => o !== u && o.wire === i && o.job === 'connect')
@@ -1392,7 +1425,7 @@ export function step(g: Game, ...orders: Order[][]): Game {
     })
     if (Number.isInteger(hourOf(g)) && hourOf(g) >= START && hourOf(g) < START + 10) searches(g, hourOf(g))
     if (hourOf(g) === UP) for (const n of g.npcs) if (n.doing !== 'works') {
-        const cash = WAGE * (NPCS[n.id].wants ?? 1)
+        const cash = WAGE * wantsOf(g, n.id)
         add(n.has, {cash})
         made(g, {cash})
     }
@@ -1403,6 +1436,8 @@ export function step(g: Game, ...orders: Order[][]): Game {
         n++
     }
     if (clock(g) % DAY === 0) g.log.push(all.map(c => [c.earned, online(c)]))
+    // who knows a company that has grown hears of it, when the work has begun
+    if (hourOf(g) === START + 0.5) for (const c of all) if (grownToday(c).length) c.events.push('grown')
     // the first at the top of the list has won
     if (g.tick % TICKS === 0 && !all.some(c => c.won)) for (const c of all) if (sizeOf(c) >= LIST.needs) {
         c.won = true

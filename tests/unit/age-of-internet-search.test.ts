@@ -168,6 +168,19 @@ describe('Age of Internet: the Search Age', () => {
         expect(longest).toBeLessThan(20)
     }, 30000)
 
+    it('a saved game with a hall that has free places goes on making servers', () => {
+        const g = later(), at = hallAt(g)
+        play(g, [{type: 'buy', what: 'hall', ...at}])
+        for (const w of g.workers) play(g, [{type: 'role', role: 'builder', who: w.id, at: 0}])
+        g.places.chips.fill('chips', 0, 12)
+        g.data = 500
+        until(g, () => serversOf(g) === 1)
+        // as it is saved in the browser, and read again
+        const back = renewed(JSON.parse(JSON.stringify(g)))
+        expect([back.halls[0].racks.includes(undefined), (back.halls[0].racks as unknown[]).includes(null), back.places.metal.length]).toEqual([true, false, g.places.metal.length])
+        until(back, () => serversOf(back) >= 3)
+    }, 20000)
+
     it('a game from before has no hall, and goes on', () => {
         const old: any = structuredClone({...createGame(3)})
         for (const c of [old, ...old.others]) {

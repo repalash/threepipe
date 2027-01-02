@@ -196,7 +196,7 @@ export function sides(g: Game): Game[] {
     for (const o of all) SIDES.set(o, all)
     return all
 }
-export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'server' | 'saves' | 'drops'
+export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'server' | 'saves' | 'drops' | 'grown'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

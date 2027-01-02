@@ -3,7 +3,7 @@
  * state of the company. It says only what the player can know too: nothing of places that nobody has found yet
  */
 import {
-    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, hallRect, serversOf, usersOf, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf,
+    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, hallRect, serversOf, usersOf, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf, wantsOf,
 } from './sim.js'
 
 /** What somebody in a company does now, in a sentence */
@@ -73,7 +73,7 @@ export function thingsOf(g: Game): Thing[] {
         ...HEAPS_OF[g.side].flatMap((k, i): Thing[] => isFound(g, HEAPS[k]) ? [{id: `heap ${i + 1}`, kind: 'heap', at: k, ...middle(HEAPS[k]), high: 1, says: STUFF.map(o => [o, count(g.places.heap.slice(k * EACH, (k + 1) * EACH), o)] as const).filter(([, n]) => n).map(([o, n]) => `${n} ${o}`).join(', ') || 'empty'}] : []),
         ...HOUSES.flatMap(({house, people}, i): Thing[] => {
             if (!isFound(g, house)) return []
-            const n = g.npcs[people[0]], {building, wants} = NPCS[people[0]], state = STATE[stateOf(g, people)]
+            const n = g.npcs[people[0]], {building} = NPCS[people[0]], wants = wantsOf(g, people[0]), state = STATE[stateOf(g, people)]
             return [{
                 id: building === 'firm' ? firm(people[0]).name : `building ${i + 1}`, kind: 'building', at: i, ...middle(house), high: 1.5,
                 says: building === 'firm' ? `company, ${amount(n.has, product(g))} of ${wants} ${product(g)}s, ${state}` : `${{house: 'house', block: 'block of flats', tower: 'high-rise'}[building as 'house']}, ${some(people.length, 'person', 'people')}, ${state}`,
@@ -116,7 +116,7 @@ export function stateReport(g: Game) {
             companies: of('building').filter(o => o.says.startsWith('company')).map(row), knowYourStands: `${g.npcs.filter(n => n.ties[g.side].knows).length} of ${g.npcs.length} people`,
         },
         ...known.length ? {otherCompany: known.map(c => ({name: g.names[c.side], age: AGES[c.age].name, place: rankOf(sizeOf(c)) ? `No. ${rankOf(sizeOf(c))}` : 'not in the top 500 yet'}))} : {},
-        biggestInTheCity: g.npcs.filter(n => NPCS[n.id].firm !== undefined && isFound(g, HOMES[n.id].house)).map(n => ({name: NPCS[n.id].name, place: rankOf(sizeOfFirm(n)) ?? null})).sort((a, b) => (a.place ?? 999) - (b.place ?? 999)).slice(0, 5),
+        biggestInTheCity: g.npcs.filter(n => NPCS[n.id].firm !== undefined && isFound(g, HOMES[n.id].house)).map(n => ({name: NPCS[n.id].name, place: rankOf(sizeOfFirm(g, n)) ?? null})).sort((a, b) => (a.place ?? 999) - (b.place ?? 999)).slice(0, 5),
         canBuy: goodsOf(g).map(k => k === 'age' ? {...offer(g, k, 'next age'), name: age!.name} : offer(g, k, k in GOODS ? GOODS[k as keyof typeof GOODS].name.toLowerCase() : RESOURCES[k as ResourceId].name.toLowerCase())),
         canMakeBigger: (['stand', 'office', 'hall'] as const).flatMap(what => g[`${what}s`].flatMap((_, at) => biggerThan(g, what, at) ? [offer(g, what, `${what} ${at + 1}`, at)] : [])),
         seen: `${Math.round(g.seen.filter(Boolean).length / g.seen.length * 100)}% of the field`,

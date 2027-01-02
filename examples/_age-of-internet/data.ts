@@ -293,20 +293,25 @@ export const TRADES: Table<TradeId, Trade> = {
     none: {kind: 'npc2', many: 8, seat: 'sits', out: [[9, 12.5], [13, 17.5]], goes: ['seek', 'seek', 'garden', 'seek', 'treat']},
 }
 /** The companies: one on each plot with its letter. They are customers like everybody else, but want several computers. Most have something big on the roof, and some are a building of their own */
-export interface Firm {letter: string, name: string, /** so many computers they want */ wants: number, says: string, floors: number, colors: [wall: string, roof: string], model?: 'school' | 'fuel' | 'works', /** how big it is (m) */ w?: number, h?: number}
+export interface Firm {letter: string, name: string, /** so many computers they want at first */ wants: number, says: string, /** what they say when they have some */ then: string, floors: number, colors: [wall: string, roof: string], model?: 'school' | 'fuel' | 'works', /** how big it is (m) */ w?: number, h?: number}
 export const FIRMS: Firm[] = [
-    {letter: '1', name: 'Banana Bank', floors: 5, wants: 6, colors: ['#f1e3a6', '#d9a62b'], says: 'Your money ripens with us. But we count it by hand.'},
-    {letter: '2', name: 'Burger Bling', floors: 2, wants: 4, colors: ['#e9b7a0', '#b5452c'], says: 'Gold on every burger! Only the bills are a mess.'},
-    {letter: '3', name: 'Moose Motors', floors: 3, wants: 5, colors: ['#c9d2d8', '#4f5f6b'], says: 'Big cars for big noses. We draw every one on paper.'},
-    {letter: '4', name: 'The Sock Exchange', floors: 7, wants: 6, colors: ['#cfe0d6', '#3f7f6d'], says: 'We trade left ones for right ones. Who has which? Nobody knows.'},
-    {letter: '5', name: 'Fish & Ships', floors: 3, wants: 4, colors: ['#bcd6e2', '#2f6f93'], says: 'We ship fish, and fish for ships. We keep losing the list.'},
-    {letter: '6', name: 'The Daily Gossip', floors: 4, wants: 5, colors: ['#ece6d6', '#5d5446'], says: 'All the news that is none of your business. Typed twice, with mistakes.'},
-    {letter: '7', name: 'Cloud Nine Airlines', floors: 6, wants: 6, colors: ['#dbe7f4', '#5a6fc0'], says: 'We never land late. We do not know when we take off either.'},
-    {letter: '8', name: 'Rock Around the Clock', floors: 4, wants: 4, colors: ['#e3cfe0', '#7d5299'], says: 'We open at one, two, three o’clock. Somebody should write that down.'},
-    {letter: 'A', name: 'School of Hard Clocks', floors: 2, wants: 6, colors: ['#b0583f', '#fffdf5'], model: 'school', w: 14, h: 7, says: 'Two hundred children, and one typewriter.'},
-    {letter: 'E', name: 'Fill Harmonic', floors: 1, wants: 2, colors: ['#fffdf5', '#c4372a'], model: 'fuel', says: 'Petrol and violin music. We never know how much is left of either.'},
-    {letter: 'X', name: 'Widget Works', floors: 2, wants: 5, colors: ['#c9bfa8', '#5a6fc0'], model: 'works', w: 14, h: 9, says: 'We make widgets. Please do not ask how many.'},
+    {letter: '1', name: 'Banana Bank', floors: 5, wants: 6, colors: ['#f1e3a6', '#d9a62b'], says: 'Your money ripens with us. But we count it by hand.', then: 'Your money ripens with us. Now a machine counts it, and it likes bananas too.'},
+    {letter: '2', name: 'Burger Bling', floors: 2, wants: 4, colors: ['#e9b7a0', '#b5452c'], says: 'Gold on every burger! Only the bills are a mess.', then: 'Gold on every burger! And since we have a computer on every bill too.'},
+    {letter: '3', name: 'Moose Motors', floors: 3, wants: 5, colors: ['#c9d2d8', '#4f5f6b'], says: 'Big cars for big noses. We draw every one on paper.', then: 'Big cars for big noses. The computer says smaller ones. We do not listen.'},
+    {letter: '4', name: 'The Sock Exchange', floors: 7, wants: 6, colors: ['#cfe0d6', '#3f7f6d'], says: 'We trade left ones for right ones. Who has which? Nobody knows.', then: 'We found all the left ones! They were on one screen the whole time.'},
+    {letter: '5', name: 'Fish & Ships', floors: 3, wants: 4, colors: ['#bcd6e2', '#2f6f93'], says: 'We ship fish, and fish for ships. We keep losing the list.', then: 'We found the list! It was under the fish.'},
+    {letter: '6', name: 'The Daily Gossip', floors: 4, wants: 5, colors: ['#ece6d6', '#5d5446'], says: 'All the news that is none of your business. Typed twice, with mistakes.', then: 'All the news that is none of your business. Now before it happens.'},
+    {letter: '7', name: 'Cloud Nine Airlines', floors: 6, wants: 6, colors: ['#dbe7f4', '#5a6fc0'], says: 'We never land late. We do not know when we take off either.', then: 'We never land late. And now we even know where.'},
+    {letter: '8', name: 'Rock Around the Clock', floors: 4, wants: 4, colors: ['#e3cfe0', '#7d5299'], says: 'We open at one, two, three o’clock. Somebody should write that down.', then: 'We open at one, two, three o’clock. Now it is written down.'},
+    {letter: 'A', name: 'School of Hard Clocks', floors: 2, wants: 6, colors: ['#b0583f', '#fffdf5'], model: 'school', w: 14, h: 7, says: 'Two hundred children, and one typewriter.', then: 'Two hundred children, and they explain the computer to us.'},
+    {letter: 'E', name: 'Fill Harmonic', floors: 1, wants: 2, colors: ['#fffdf5', '#c4372a'], model: 'fuel', says: 'Petrol and violin music. We never know how much is left of either.', then: 'Petrol and violin music. The screen says which is which.'},
+    {letter: 'X', name: 'Widget Works', floors: 2, wants: 5, colors: ['#c9bfa8', '#5a6fc0'], model: 'works', w: 14, h: 9, says: 'We make widgets. Please do not ask how many.', then: 'We make widgets. Now you may ask how many. But not why.'},
 ]
+/**
+ * The area grows with the years: the companies get a floor more every so many days, one after the other, until they have `most` of them, and for each they want
+ * so many computers more. On the day before one sees that they build. Who is a building of its own stays as it is
+ */
+export const GROWS = {every: 3, wants: 1, most: 10}
 /** The hours that people keep. Everybody has one of these, a little earlier or later */
 export const LIVES: Life[] = [
     {wakes: 7, out: [[9.5, 13], [14.5, 17.5]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['treat', 'sight', 'garden', 'treat', 'visit']},
@@ -470,7 +475,7 @@ export const YEARS = {first: 1975, each: 4}
  * all the cash that it has earned, `online` for each desktop that is online with it, and `users` for each that searches with it. One in the city has so much for each of its `floors`, and for each
  * of its `desktops`. The smallest one on the list has the size `from`. Whoever gets into the `top`, with the size `needs`, first has won
  */
-export const LIST = {long: 500, from: 1500, top: 50, needs: 22500, online: 100, users: 100, floors: 1000, desktops: 300}
+export const LIST = {long: 500, from: 1500, top: 50, needs: 31000, online: 100, users: 100, floors: 1000, desktops: 300}
 /** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. */
 export const ONLINE = {pays: 8, at: 8, /** pieces of the way with one roll of cable */ roll: 3}
 /** Each desktop that is online with a company leaves so much data at each of these hours, and a server takes so much of it. For each desktop that searches with it a company gets so much cash every morning, from those who want to be found */

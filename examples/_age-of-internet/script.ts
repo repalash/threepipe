@@ -2,11 +2,11 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
     AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DATA, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HALL, hallRect, HEAPS, HOMES, hourOf, inStock, isFound, isPlaced, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
-    NETS, nextAge, dataComes, nextServer, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, Placed, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, serversOf, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, usersOf, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS,
+    NETS, nextAge, dataComes, nextServer, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, Placed, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, serversOf, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, usersOf, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS, grownToday, wantsOf,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
-import {isSame, Look, seenOf, Told, told} from './looks.js'
+import {isSame, listed as inWords, Look, seenOf, Told, told} from './looks.js'
 import {DOING, HOUSES, stateOf} from './report.js'
 import {Ai} from './ai.js'
 import {codeFrom, fetchGame, newCode, spelled, store} from './cloud.js'
@@ -90,7 +90,7 @@ const TALK: Record<TradeId, Talk> = {
         has: 'I learn something new on it each day. Maybe somebody needs that.',
     },
 }
-const talkOf = (n: Npc): Talk => ({...TALK[NPCS[n.id].trade], ...NPCS[n.id].firm !== undefined && {home: FIRMS[NPCS[n.id].firm!].says}})
+const talkOf = (n: Npc): Talk => ({...TALK[NPCS[n.id].trade], ...NPCS[n.id].firm !== undefined && {home: FIRMS[NPCS[n.id].firm!][owns(n, 'computers') ? 'then' : 'says']}})
 const doesOf = (n: Npc) => FLOWS[craftOf(n)!]
 /** In the middle of a sentence */
 const small = (text: string) => text[0].toLowerCase() + text.slice(1)
@@ -925,7 +925,7 @@ async function init() {
         if (list.hidden) return
         const rows = [
             ...all.map(c => ({size: sizeOf(c), html: `<b>${safe(names(c.side))}</b><span>${AGES[c.age].name}</span>`, look: c.side ? 'other' : 'you'})),
-            ...foundFirms().map(n => ({size: sizeOfFirm(n), html: `<b>${NPCS[n.id].name}</b><span>${icon('desktop')}${amount(n.has, 'desktops')} of ${NPCS[n.id].wants}</span>`, look: ''})),
+            ...foundFirms().map(n => ({size: sizeOfFirm(game, n), html: `<b>${NPCS[n.id].name}</b><span>${icon('desktop')}${amount(n.has, 'desktops')} of ${wantsOf(game, n.id)}</span>`, look: ''})),
         ].sort((a, b) => b.size - a.size)
         const hiding = firms().length - foundFirms().length
         write(list, `<h2>The ${LIST.long} biggest companies</h2><ol>${rows.map(o => `<li class="${o.look}"><em>${placed_(o.size)}</em>${o.html}</li>`).join('')}</ol><p>${hiding ? `${hiding} more in the area that you have not found yet. ` : ''}All the cash that you earn counts, and each desktop online counts ${LIST.online}${game.age > 2 ? `, and each that searches with you ${LIST.users}` : ''}. ${game.level === 'alone' ? `Get to No. ${LIST.top}.` : `Who is No. ${LIST.top} first has won.`}</p>`)
@@ -933,7 +933,7 @@ async function init() {
     /** Those in the city that you were bigger than already, and whether you were on the list */
     let smaller: Set<number> | undefined, listed = false
     const overtakes = () => {
-        const size = sizeOf(game), now = foundFirms().filter(n => sizeOfFirm(n) < size && rankOf(size)), place_ = rankOf(size)
+        const size = sizeOf(game), now = foundFirms().filter(n => sizeOfFirm(game, n) < size && rankOf(size)), place_ = rankOf(size)
         if (smaller) {
             const next = now.find(n => !smaller!.has(n.id))
             if (place_ && !listed) say(`You are on the list of the ${LIST.long} biggest companies now: No. ${place_}!`)
@@ -1016,6 +1016,12 @@ async function init() {
             rise(game.sold!.at, `+${game.sold!.cash}`)
             $('have').classList.add('got')
             setTimeout(() => $('have').classList.remove('got'), 900)
+        } else if (e === 'grown') {
+            // who has room for more desktops since last night
+            const all = grownToday(game)
+            sound.play('hire')
+            for (const n of all) rise({x: HOMES[n.id].house.x + HOMES[n.id].house.w / 2, y: HOMES[n.id].house.y + HOMES[n.id].house.h}, '+1 computer')
+            say(`${inWords(all.map(n => NPCS[n.id].name))} ${all.length === 1 ? 'has' : 'have'} a new floor, and ${all.length === 1 ? 'wants' : 'each want'} one more computer.`)
         } else if (e === 'told' || e === 'sees') sound.play('click')
     }
     // ── one thing after the other ────────────────────────────────────────────────────────────────────────────────────
@@ -1170,9 +1176,6 @@ async function init() {
             const g = o.game as Game
             for (const c of [g, ...g.others]) {
                 c.seen = [...c.seen as unknown as string].map(k => k === '1')
-                // an empty spot is `undefined`, and that becomes null on the way
-                for (const spots of [...Object.values(c.places), ...c.stands.map(({shelf}) => shelf)]) spots.forEach((k, i) => spots[i] = k ?? undefined)
-                c.since = c.since.map(k => k ?? undefined)
                 // who works there is the same person as before, with the same things
                 for (const w of c.workers) if (g.npcs[w.id]) g.npcs[w.id].has = w.has
             }

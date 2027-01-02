@@ -5,14 +5,15 @@ import {
 } from 'threepipe'
 import {
     ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, hallGeometry, rackLightGeometry, rackPadGeometry, RACKED, RACKS, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
-    ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
+    ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, onRoofGeometry, styleOf, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, signRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
-    ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice,
+    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, signRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
+    ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice, builtOn, BuildingId, dayOf, floorsOf, isGrowing, YEARS,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
+import {highOf} from './looks.js'
 /** Land that you have not seen yet is blank paper, by day and at night */
 const PAPER = new Color('#eee5cf'), PAPER_NIGHT = new Color('#46505f')
 /** How much of the paper lies on what you have seen, but do not see now */
@@ -117,6 +118,7 @@ export class GameView {
     /** All that you have seen (m): the picture stays there, so that nobody gets lost on blank paper */
     private _box = {left: FIELD.x * mm, right: (FIELD.x + FIELD.w) * mm, top: FIELD.y * mm, bottom: (FIELD.y + FIELD.h) * mm}
     private _drawn = -9
+    private _today = -1
     /** Where something was built, so that the grass is taken away there */
     private _floors = ''
     private _lit = new Uint8Array(SEEN.cols * SEEN.rows)
@@ -128,6 +130,8 @@ export class GameView {
     private _coloured = -9
     private _ground: {material: any, color: Color}[] = []
     private _houses: {mesh: Mesh, people: number[]}[] = []
+    /** What changes with the years: the companies, and what is on the roofs */
+    private _grows: {mesh: Mesh, firm?: number, kind: BuildingId, nth: number, was: string}[] = []
     private _tints = new Map<string, any>()
     private _ghost = new Object3D()
     private _ghostMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false})
@@ -502,8 +506,14 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             if (!built.has(key)) {
                 const paint = built.size, tables = NPCS.filter((n, k) => n.house.col === col && n.house.row === row && HAS_TABLE[k] && !n.place).length
                 built.set(key, paint)
-                const mesh = this._mesh(building === 'firm' ? firmGeometry(NPCS[id].firm!) : buildingGeometry(building, paint, tables, NPCS[id].house.side))
+                const mesh = this._mesh(building === 'firm' ? this._shape('firm ' + NPCS[id].firm, () => firmGeometry(NPCS[id].firm!)) : buildingGeometry(building, paint, tables, NPCS[id].house.side))
                 this._at(mesh, house).position.set(...at)
+                if (building === 'firm') this._grows.push({mesh, firm: NPCS[id].firm, kind: building, nth: paint, was: ''})
+                else {
+                    const roof = this._mesh(this._shape(`roof ${building} 0`, () => onRoofGeometry(building, 0)))
+                    this._at(roof, house).position.set(...at)
+                    this._grows.push({mesh: roof, kind: building, nth: paint, was: ''})
+                }
                 this._houses.push({mesh, people: NPCS.flatMap((n, k) => n.house.col === col && n.house.row === row ? [k] : [])})
             }
             const known = this._windows[family]
@@ -756,7 +766,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
 
     /** Whose house or table is under a point of the page: a place in `npcs`, or -1. Of two houses the one in front */
     onHome(clientX: number, clientY: number): number {
-        const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, {block: 11, tower: 17, firm: 0.8 + 2.9 * FIRMS[NPCS[i].firm ?? 0].floors, house: 4, quarters: 4}[NPCS[i].building], clientX, clientY) || HAS_TABLE[i] && this._on(h.table, 1.4, clientX, clientY)}))
+        const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, highOf(i, dayOf(this._game!)), clientX, clientY) || HAS_TABLE[i] && this._on(h.table, 1.4, clientX, clientY)}))
         return all.filter(o => o.on && isFound(this._game!, HOMES[o.i].house)).sort((a, b) => b.front - a.front)[0]?.i ?? -1
     }
 
@@ -914,8 +924,32 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         })
     }
 
+    /** The area as it is on this day. A company that builds on gets the look of that year, and the roofs of the homes change one after the other */
+    private _years(g: Game) {
+        const day = dayOf(g), yearAt = (d: number) => YEARS.first + YEARS.each * Math.max(0, d)
+        if (day === this._today) return
+        this._today = day
+        for (const o of this._grows) {
+            const {firm, kind, nth} = o
+            let key = '', make: () => BufferGeometry
+            if (firm === undefined) {
+                const style = styleOf(yearAt(day - nth % 3))
+                key = `roof ${kind} ${style}`
+                make = () => onRoofGeometry(kind, style)
+            } else {
+                const floors = floorsOf(firm, day), style = styleOf(yearAt(builtOn(firm, day))), grows = isGrowing(firm, day)
+                key = `firm ${firm} ${floors} ${style} ${grows}`
+                make = () => firmGeometry(firm, floors, style, grows)
+            }
+            if (key === o.was) continue
+            o.was = key
+            o.mesh.geometry = this._shape(key, make) as any
+        }
+    }
+
     /** `part`: how much of the next tick has gone by. `dt`: seconds for all that moves by itself */
     draw(g: Game, part: number, dt: number) {
+        this._years(g)
         this._time += dt
         this._game = g
         this._uncover(g)
