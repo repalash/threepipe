@@ -48,11 +48,11 @@ export function mirrorAt(height, width) {
     }
 }
 /** The shadows a sun throws in the room: an orthographic camera `away` metres from the middle, of `x` by `y`. Draws them with what is not `open` */
-export function sunShadows(scene, u, {x, y, away, far, open}) {
+export function sunShadows(scene, u, {x, y, away, far, open, size = [2048, 1536]}) {
     const eye = new T.OrthographicCamera(-x, x, y, -y, 0.1, far),
-        map = new T.WebGLRenderTarget(2048, 1536),
+        map = new T.WebGLRenderTarget(...size),
         depth = new T.MeshBasicMaterial({side: T.DoubleSide, colorWrite: false})
-    map.depthTexture = new T.DepthTexture(2048, 1536, T.UnsignedIntType)
+    map.depthTexture = new T.DepthTexture(...size, T.UnsignedIntType)
     return gl => {
         eye.position.copy(u.L.value).multiplyScalar(away)
         eye.lookAt(0, 0, 0)

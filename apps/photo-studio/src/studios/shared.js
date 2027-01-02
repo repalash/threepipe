@@ -27,7 +27,7 @@ export function lampUniforms(gl, U, tint = [1, 1, 1]) {
  * `subject`: the group with the meshes of the product, for its shadows. `open`: what light goes through, without a shadow. `reflect`: draws the
  * mirrors of the room for a camera, or for a look all around. `own`: the meshes that the first lamp stands for, and the product does not see as part of the room.
  */
-export function shared(gl, scene, u, {tile, shadows, under, own: ownTarget}, {subject, open, reflect, own}) {
+export function shared(gl, scene, u, {tile, shadows, under, own: ownTarget}, {subject, open, reflect, own, far = 120}) {
     const depth = new T.MeshBasicMaterial({side: T.DoubleSide})
     // The product: where it is, and who draws the product itself into a picture of the room (places.js)
     const aim = {center: V(4.5, 0.91, 2.7), half: 0.24, draw: null}
@@ -132,7 +132,7 @@ export function shared(gl, scene, u, {tile, shadows, under, own: ownTarget}, {su
     /** What one sees from a point, all around: 512 × 256 pixels of light, the first row at the bottom */
     function surroundings(at) {
         const cube = new T.WebGLCubeRenderTarget(512, {type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}),
-            six = new T.CubeCamera(0.02, 120, cube)
+            six = new T.CubeCamera(0.02, far, cube)
         six.coordinateSystem = gl.coordinateSystem
         six.updateCoordinateSystem()
         const out = new T.WebGLRenderTarget(512, 256, {type: T.FloatType, depthBuffer: false}),

@@ -515,7 +515,12 @@ export async function createOptics(canvas) {
             e.params = params
             light.width = l.w * d
             light.height = l.h * d
-            light.intensity = 19 * 2 ** l.ev * (place && !i ? place.reached : 1)
+            light.intensity = 19 * 2 ** l.ev
+            if (place && !i) {
+                // the sun of the room: as much as gets through to the product, in the colour it has at this height
+                light.intensity *= place.reached
+                for (const [j, c] of ['r', 'g', 'b'].entries()) light.color[c] *= place.cast[j]
+            }
             const distance = Math.max(0.1 * d, pos.distanceTo(aim))
             const flux = Math.min(18, (light.intensity * light.width * light.height) / distance ** 2)
             u.activeFlux.value[i].set(light.color.r, light.color.g, light.color.b).multiplyScalar(flux)

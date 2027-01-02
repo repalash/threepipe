@@ -341,7 +341,7 @@ const scenarios = {
         const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
-        equal(await page.$$eval('#setTiles button', b => b.length), 21, 'four studios, ten sets and seven walk-in studios')
+        equal(await page.$$eval('#setTiles button', b => b.length), 22, 'four studios, ten sets and eight walk-in studios')
         // the note and the picture at once, the page not held up, and the view and the panel as they were
         const pick = async value => {
             await click(page, `[data-set="${value}"]`)
@@ -427,7 +427,42 @@ const scenarios = {
     },
     // every other walk-in studio: it opens, each is another picture, and its main lamp drives the room
     places: browser => visitPlaces(browser, [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa']]),
-    halls: browser => visitPlaces(browser, [['automotive', 'Automotive Studio'], ['apartment', 'Luxury Apartment'], ['warehouse', 'Creative Warehouse']]),
+    halls: browser => visitPlaces(browser, [['automotive', 'Automotive Studio'], ['apartment', 'Luxury Apartment'], ['warehouse', 'Creative Warehouse'], ['rooftop', 'Rooftop']]),
+    // on the rooftop the height of the sun is the time of day, and below the horizon it is night
+    async rooftop(browser) {
+        const ctx = await browser.newContext({viewport: {width: 900, height: 420}}), page = await open(ctx)
+        const settled = async () => { await page.waitForTimeout(1200); await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 90000}); await page.waitForTimeout(2500) }
+        await page.$eval('#pickStage', s => { s.value = 'place:rooftop'; s.dispatchEvent(new Event('change')) })
+        await settled()
+        const at = async elevation => {
+            await page.evaluate(v => {
+                const e = [...document.querySelectorAll('input[data-key=elevation]')].find(x => !x.closest('#contents'))
+                e.value = v
+                for (const type of ['input', 'change']) e.dispatchEvent(new Event(type, {bubbles: true}))
+            }, elevation)
+            await settled()
+            return page.evaluate(() => {
+                const c = document.createElement('canvas'), draw = c.getContext('2d'), sum = [0, 0, 0]
+                c.width = c.height = 64
+                draw.imageSmoothingQuality = 'high'
+                draw.drawImage(document.getElementById('beauty'), 0, 0, 64, 64)
+                draw.getImageData(0, 0, 64, 64).data.forEach((x, i) => { if (i % 4 < 3) sum[i % 4] += x / 4096 })
+                return sum
+            })
+        }
+        const noon = await at(55), evening = await at(8), night = await at(-8), seen = JSON.stringify([noon, evening, night].map(rgb => rgb.map(Math.round)))
+        assert(evening[0] / evening[2] > noon[0] / noon[2] * 1.1, 'the evening is warmer than noon: ' + seen)
+        assert(night[0] < evening[0] - 15 && night[0] < noon[0] - 15, 'the night is darker: ' + seen)
+        // opened again at night, the evening after it is the same evening
+        await page.waitForTimeout(6000)
+        await page.reload()
+        await ready(page)
+        await settled()
+        equal(await page.$$eval('input[data-key=elevation]', all => +all.find(x => !x.closest('#contents')).value), -8, 'the night after a reload')
+        const again = await at(8)
+        assert(again.every((x, i) => Math.abs(x - evening[i]) < 2), `the evening after a night: ${again.map(Math.round)}, and was ${evening.map(Math.round)}`)
+        return [page]
+    },
     // a film is part of the project; a preset opens from a link of the catalog
     async film(browser) {
         const ctx = await context(browser)

@@ -77,7 +77,7 @@ one signs out of the other (`follow()`). On another host (a preview, your own po
 
 ## Studios and sets
 
-The Studio panel has seven walk-in studios, four studios for the equipment (the subject's size picks one) and ten sets with a light of their own. The reference
+The Studio panel has eight walk-in studios, four studios for the equipment (the subject's size picks one) and ten sets with a light of their own. The reference
 sheets they were made from, the first mock-ups and the ideas not built yet are in the catalog, tag
 [`light-studio`](https://cloud.threepipe.org/catalog?kind=image&tag=light-studio&tag=concept-art), with a
 [design log](https://cloud.threepipe.org/catalog?a=threepipe/light-studio-design-log).
@@ -85,15 +85,16 @@ sheets they were made from, the first mock-ups and the ideas not built yet are i
 ### Walk-in studios
 
 The Daylight Loft, the White Cyclorama, the Black Stage, the Mediterranean Villa, the Automotive Studio, the
-Luxury Apartment and the Creative Warehouse. A walk-in studio (`src/places.js`, a lighting's `place`) is a whole room around the product: in the photo, the set view, films and traced
+Luxury Apartment, the Creative Warehouse and the Rooftop. A walk-in studio (`src/places.js`, a lighting's `place`) is a whole room around the product: in the photo, the set view, films and traced
 pictures. `src/studios/` has the renderer and the rooms of the [set kit](https://files.threepipe.org/p/photo-studio-lab/kit/index.html);
 their textures and light data are in a sealed folder on the files host. The product is drawn into the room's own picture, before its film.
-Lamp 1 is the sun, or the softbox above the product. The other lamps light the product and the room, with soft shadows by their
+Lamp 1 is the sun, or the softbox above the product. On the Rooftop its height is the time
+of day, and below the horizon it is night. The other lamps light the product and the room, with soft shadows by their
 size. The camera of the photo stays in the room, and equipment between it and the product is left out of the picture. A product stands on the plinth at its
 real size, a larger one on the floor, and one too large for the room is made smaller.
 
 A room has to be the same as in the kit: with the original film (`AS_MADE`), one sample and the same camera, no pixel differs. The last
-three have the simpler renderer (`src/studios/hall.js`), whose film comes after the picture, and one mesh per material in place of up to
+four have the simpler renderer (`src/studios/hall.js`), whose film comes after the picture, and one mesh per material in place of up to
 4000 pieces: there a pixel can differ by 1 of 255, and a few at edges by more.
 
 ## Presets in the catalog
