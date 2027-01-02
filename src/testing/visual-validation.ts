@@ -185,3 +185,87 @@ export function compareVisualViews(reference: Record<string, VisualFrame>, candi
     const views = names.map(name => ({name, ...compareVisualFrames(reference[name], candidate[name], options)}))
     return {passed: views.every(view => view.metrics.passed), views}
 }
+
+export interface VisualSequenceTolerances extends Pick<VisualTolerances, 'color' | 'maxChangedFraction'> {
+    /** Maximum RMS flicker of any step between two frames, 0–255. No limit by default. */
+    maxFlicker?: number
+    /** Magnification of the heatmap. It does not affect the measurements. */
+    gain?: number
+}
+
+/**
+ * Compare how two registered sequences change over time: flicker, shimmer, jitter and pops. Motion that both
+ * have cancels, and so does a difference that stays the same in every frame (use compareVisualFrames for that).
+ *
+ * Each step is the candidate's change from one frame to the next, less the reference's change. `flicker` is its
+ * RMS over RGB in 8-bit units. PSNR of the same finite differences is the tPSNR of Hasselgren et al. 2020,
+ * Neural Temporal Adaptive Sampling and Denoising: 20 * log10(255 / flicker).
+ *
+ * For a still view, the reference can be a single frame. It is compared with every frame of the candidate.
+ * The heatmap is opaque RGBA8, black to red, yellow and white: the RMS flicker of each pixel, times `gain`.
+ */
+export function compareVisualSequences(reference: VisualFrame[], candidate: VisualFrame[], options: VisualSequenceTolerances = {}) {
+    const still = reference.length === 1
+    if (candidate.length < 2 || !still && reference.length !== candidate.length) {
+        throw new Error('Expected visual sequences of the same length, at least two frames')
+    }
+    const color = tolerance(options.color ?? 0, 255)
+    const maxChanged = tolerance(options.maxChangedFraction ?? 0, 1)
+    const maxFlicker = tolerance(options.maxFlicker ?? 255, 255)
+    const gain = tolerance(options.gain ?? 8, Number.MAX_VALUE)
+    const {width, height} = candidate[0]
+    for (const [i, b] of candidate.entries()) {
+        const a = reference[still ? 0 : i]
+        checkFrame(a)
+        checkFrame(b)
+        if (a.width !== width || a.height !== height || b.width !== width || b.height !== height) throw new Error('Visual frame sizes differ')
+        if (!!a.camera !== !!b.camera) throw new Error('Unpaired visual channel: camera')
+        if (a.camera?.some((v, j) => Math.abs(v - b.camera![j]) > 1e-6)) throw new Error('Visual frame cameras differ')
+    }
+    const n = width * height, changed = new Uint8Array(n), energy = new Float64Array(n)
+    const steps = candidate.slice(1).map((b1, step) => {
+        const a0 = reference[still ? 0 : step].data, a1 = reference[still ? 0 : step + 1].data
+        const b0 = candidate[step].data, b = b1.data
+        let sum = 0, changedPixels = 0
+        for (let i = 0; i < n; i++) {
+            const k = 4 * i
+            let squares = 0, delta = 0
+            for (let j = k; j < k + 4; j++) {
+                // Over black, as RGB under a transparent pixel is not visible. Alpha itself counts for the tolerance only.
+                const rgb = j < k + 3
+                const d = rgb ? (b[j] * b[k + 3] - b0[j] * b0[k + 3] - a1[j] * a1[k + 3] + a0[j] * a0[k + 3]) / 255 : b[j] - b0[j] - a1[j] + a0[j]
+                if (rgb) squares += d * d
+                delta = Math.max(delta, Math.abs(d))
+            }
+            energy[i] += squares
+            sum += squares
+            if (delta <= color) continue
+            changed[i] = 1
+            changedPixels++
+        }
+        return {frame: step + 1, flicker: Math.sqrt(sum / (3 * n)), changedPixels, changedFraction: changedPixels / n}
+    })
+    const heatmap = new Uint8ClampedArray(4 * n)
+    let total = 0
+    for (let i = 0; i < n; i++) {
+        total += energy[i]
+        const v = Math.sqrt(energy[i] / (3 * steps.length)) * gain * 3
+        heatmap[4 * i] = v
+        heatmap[4 * i + 1] = v - 255
+        heatmap[4 * i + 2] = v - 510
+        heatmap[4 * i + 3] = 255
+    }
+    const metrics = {
+        // Every step has to pass: a pop in one frame is not averaged away by a long sequence.
+        passed: steps.every(s => s.changedFraction <= maxChanged && s.flicker <= maxFlicker),
+        /** RMS over all the steps */
+        flicker: Math.sqrt(total / (3 * n * steps.length)),
+        /** One for each pair of frames. `frame` is the index of the second. */
+        steps,
+        /** The step with the most flicker */
+        worst: steps.reduce((w, s) => s.flicker > w.flicker ? s : w),
+        /** The largest connected areas of pixels above the tolerance in any step */
+        regions: regions(changed, width),
+    }
+    return {width, height, metrics, heatmap}
+}

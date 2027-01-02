@@ -143,3 +143,42 @@ For colour alone, omit `gbuffer`. The comparison functions also accept `ImageDat
 `{width, height, data}` frames in Node.js. Align a photo with its render first. Supply a one-byte-per-pixel
 `mask` on both frames for opaque backgrounds, otherwise nonzero alpha defines foreground.
 Frame dimensions, optional channels and view names must match. Captures also check the view and projection matrices.
+
+### Flicker and pops
+
+Some defects only show over time. In the [visual sequences example](https://threepipe.org/examples/#visual-sequences/),
+select **Light flicker**: each frame passes when compared as a still, and the sequence fails.
+
+`compareVisualSequences` takes two lists of frames of the same scene, camera path and timing. From the candidate's change
+between two frames it subtracts the reference's change, so motion that both have cancels. So does a difference that
+stays the same in every frame: use `compareVisualFrames` for that.
+
+```ts
+import {captureVisualFrame, compareVisualSequences, VisualFrame} from 'threepipe'
+
+const captureSequence = async() => {
+    const frames: VisualFrame[] = []
+    for (let i = 0; i < 24; i++) {
+        setPose(i) // move the camera and the scene to frame i, not to the time of a clock
+        frames.push(await captureVisualFrame(viewer))
+    }
+    return frames
+}
+const reference = await captureSequence()
+// Change the scene or a plugin here.
+const candidate = await captureSequence()
+const {metrics, heatmap} = compareVisualSequences(reference, candidate, {color: 2, maxChangedFraction: 0.0005})
+console.log(metrics.passed, metrics.flicker, metrics.worst.frame, metrics.regions)
+```
+
+- `metrics.flicker` is the RMS of these differences over RGB, 0 to 255. `metrics.steps` has it for each pair of frames and
+  `metrics.worst` is the largest. In papers on denoisers it is the tPSNR, `20 * Math.log10(255 / metrics.flicker)`.
+- `color` and `maxChangedFraction` work as above, for each step, and `maxFlicker` limits the flicker of each step. Every
+  step has to pass, so a long sequence does not hide a pop in one frame. That pop is two steps, there and back.
+- `heatmap` shows the flicker of each pixel over the whole sequence, from black to red, yellow and white. `gain` (8)
+  magnifies it. For one moment, pass two frames: `compareVisualSequences(reference.slice(8, 10), candidate.slice(8, 10))`.
+- To choose between two settings that are both noisy, compare each with a converged or supersampled reference, not with
+  the other: the noise of both would add up. For a still view, one converged frame is enough: `[still]`.
+
+Frames stay in memory, about 8 MB each at 1920 × 1080, so use a small canvas or a short sequence. Saved frames need a
+lossless format such as PNG: the artifacts of JPG and video change from frame to frame and count as flicker.
