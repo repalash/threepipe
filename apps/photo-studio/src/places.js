@@ -179,6 +179,7 @@ export async function openPlace(id, gl, samples = 4) {
                 shadow = true
                 scale = unit / d
                 origin.fromArray(small ? spot.stand : spot.floor)
+                if (plinth[0].visible !== small) sun = '' // the shadows and the light of the room are others without it
                 for (const o of plinth) o.visible = small
                 this.setProduct(root)
                 studio.aimProduct(origin.clone().add(v(0, unit / 2, 0)), unit, origin.y)
