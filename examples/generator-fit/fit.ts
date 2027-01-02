@@ -25,7 +25,7 @@ function decimalPlaces(value: number) {
 }
 
 // Anchor the step grid at the declared minimum. Never clamp to an off-grid upper bound.
-function snap(value: number, {min, max, step}: ReturnType<typeof controls>[number]) {
+export function snap(value: number, {min, max, step}: ReturnType<typeof controls>[number]) {
     if (!step) return value
     const last = Math.floor((max - min) / step + 1e-9)
     const index = Math.min(last, Math.max(0, Math.round((value - min) / step)))

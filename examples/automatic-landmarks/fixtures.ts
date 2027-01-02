@@ -22,7 +22,7 @@ function pose(c: PerspectiveCamera): Pose {
     const e = new Euler().setFromQuaternion(c.quaternion, 'YXZ')
     return {position: c.position.toArray(), rotation: [e.x, e.y, e.z], fov: c.fov}
 }
-function target(house: boolean) {
+export function target(house: boolean) {
     const c = new PerspectiveCamera(30, 4 / 3)
     if (house) c.position.set(-21, 13, 31)
     else c.position.set(31, 24, 40)
@@ -31,7 +31,7 @@ function target(house: boolean) {
 }
 
 // This perturbation is only for constructing the benchmark input.
-function start(truth: Pose, scan: boolean, scale: number) {
+export function start(truth: Pose, scan: boolean, scale: number) {
     const c = new PerspectiveCamera(truth.fov, 4 / 3)
     c.position.fromArray(truth.position)
     c.quaternion.copy(rotation(truth))

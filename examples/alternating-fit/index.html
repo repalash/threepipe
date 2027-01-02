@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alternating camera and model fit</title>
+<script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+<script type="module" src="./script.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101619;color:#f0f5f5;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1160px;margin:auto;padding:24px}h1,h2{margin:0;font-weight:550;letter-spacing:-.035em}h1{font-size:clamp(26px,4vw,39px)}h2{font-size:22px}p{margin:6px 0 16px}
+header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row,footer{justify-content:space-between}
+button,select{font:inherit;cursor:pointer;color:inherit;background:#243238;border:1px solid #46565c;border-radius:9px;padding:9px 13px}
+button:disabled,select:disabled{opacity:.6;cursor:default}#run{background:#c5fa92;color:#132310;border-color:transparent;font-weight:600}
+#save{margin-left:auto}p,small,summary,footer{color:#b1c6cd}label,summary{cursor:pointer}input{accent-color:#c5fa92}
+#stage{position:fixed;top:0;left:-700px;width:640px;height:480px}#mcanvas{width:100%;height:100%}
+#status{margin:18px 0;padding:12px 16px;border-left:3px solid #86c8dc;background:#192328}
+#status[data-tone=warn]{color:#ffdb92;border-color:#ffd078}#status[data-tone=pass]{color:#c5fa92;border-color:currentColor}
+#note{font-weight:400}section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+article{background:#1e282c;border-radius:10px;overflow:hidden}canvas{display:block;width:100%}article .row{font-size:14px;padding:10px 14px}
+.scroll{overflow-x:auto}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:10px 7px;border-bottom:1px solid #324045}th{font-weight:500;color:#a9c4cd}td:first-child,th:first-child{text-align:left}tr:last-child td{color:#c5fa92}
+a{color:#c5fa92}footer,details{font-size:14px;margin-top:15px}summary{margin-bottom:8px}
+@media(max-width:720px){main{padding:14px}nav{gap:8px}section{gap:6px}article .row{font-size:12px;padding:7px}button,select{font-size:14px;padding:8px}#save{margin-left:0}td,th{padding:8px 5px;font-size:13px}h2{font-size:19px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+<header><h1>Camera &amp; model fit</h1><small>640 × 480 · Fixed lens</small></header>
+<p>Adjust the camera, then the generator dimensions. Compare the edge score with the camera error after each round.</p>
+<nav>
+<select id="preset" aria-label="Experiment" disabled></select>
+<button id="run" disabled>Run three rounds</button>
+<label><input id="depth" type="checkbox" disabled> Use cached depth</label>
+<button id="save" disabled>Save JSON</button>
+</nav>
+<div role="status" id="status">Preparing the viewer…</div>
+<div id="report" hidden>
+<section>
+<article><div class="row"><b id="modelTitle">Model</b><label><input type="checkbox" id="start" disabled> Start</label></div><canvas id="model" width="640" height="480"></canvas></article>
+<article><div class="row"><b>Reference</b><label><input id="overlay" checked type="checkbox" disabled> Edges</label></div><canvas id="reference" width="640" height="480"></canvas></article>
+</section>
+<div class="row"><h2>Round history</h2><small id="timing"></small></div>
+<div class="scroll"><table><thead id="columns"></thead><tbody id="values"></tbody></table></div>
+<p id="note"></p>
+</div>
+<details open><summary>How to read this experiment</summary>
+<p>The edge score measures support in the picture. Higher is better. Drift is mean displacement on a fixed grid of model points relative to the benchmark camera. The reference poses for real photos are approximate. The gallery and table include a separate corner RMS in pixels, measured on annotations excluded from fitting.</p>
+<p>Only the simulated survey supplies independent 3D controls in metres. Framing alone cannot establish distances. The starting view and final candidate are diagnostic previews, even when the fit is refused. No changes are saved to the object. The JSON separates the accepted result from the diagnostic candidates.</p>
+<p>The hall with a far start defaults to cached relative depth. The two unseen subjects have no depth predictions. Models and photos load on demand.</p>
+</details>
+<footer><span>Drone Building Scans · Matthew Guertin, CC BY 4.0 · Gallery · Flibust1er, CC0 · LACK · Juhan Sonin, CC BY 2.0</span>
+<a href="https://files.threepipe.org/a/e12707b18c3bc708/credits.txt">Sources and changes</a></footer>
+</main>
+</body></html>
