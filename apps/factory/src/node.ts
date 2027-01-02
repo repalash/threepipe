@@ -123,7 +123,7 @@ function waits(n: Node) {
 }
 
 export function one(n: Node) {
-    const own = parts(n), uses = usesOf(n), used = usedIn(n).filter(x => x.id !== n.in), home = path(n), act = canWork()
+    const own = parts(n), uses = usesOf(n), used = usedIn(n).filter(x => x.id !== n.in), home = path(n), mayWork = canWork()
     const by = Map.groupBy(uses, u => ['scene', 'stage'].includes(u.kind) ? 'scenes' : u.kind === 'surface' ? 'made of' : ['look', 'effect'].includes(u.kind) ? 'look' : ['rule', 'system'].includes(u.kind) ? 'rules' : u.kind === 'sound' ? 'sound' : 'things')
     const goal = goalOf(n), now = nowOf(n), inside = below(n).size, s = state(n)
     const row = (rel: string, list: Node[]) => list.length ? `<div class="row">${rel ? `<span class="rel">${rel}</span>` : ''}${list.map(chip).join('')}</div>` : ''
@@ -133,13 +133,13 @@ export function one(n: Node) {
 <div class="side in">${home.length || used.length ? '<h2>Points here</h2>' : ''}${row('part of', home.slice(-1))}${row('used in', used)}</div>
 <article class="card ${s}"><div class="what"><span class="dot"></span>${E(kindOf(n))}${s === 'holds' ? `, ${done(n)} are made` : `, ${STATE[s].toLowerCase()}${n.moved ? `, by ${E(who(n.moved.by))}` : ''}`}${n.claim ? `. ${E(who(n.claim.by))} works on it` : ''}</div><h2>${E(n.name)}</h2><p>${E(n.says)}</p>
 ${goal || now ? `<div class="pair">${goal ? `<figure>${crop(goal)}<figcaption><b>Goal</b>${goal.name && goal.name !== n.name ? `, from ${E(goal.name)}` : ''}${n.goal.by ? `. Chosen by ${E(who(n.goal.by))}` : ''}</figcaption></figure>` : ''}${now ? `<figure>${crop(now)}<figcaption><b>Now</b></figcaption></figure>` : ''}</div>` : ''}
-${act && s !== 'holds' ? `<div class="states" role="group" aria-label="Where it stands">${(['scratch', 'not-ready', 'final'] as const).map(x => `<button class="${x}" data-do="state" data-state="${x}" aria-pressed="${s === x}"><span class="dot"></span>${STATE[x]}</button>`).join('')}</div>` : ''}
-<textarea class="wish" rows="1" aria-label="What should be better" placeholder="What should be better? (optional)"></textarea><div class="act"><button class="do" data-copy="${E(command(n))}">Improve this</button>${inside ? `<button data-copy="${E(command(n, true))}">Improve all ${inside} in it</button>` : ''}${!goal && SEEN.includes(n.kind) && s !== 'holds' ? `<button data-copy="${E(paint(n))}">Ask for a goal picture</button>` : ''}${act ? '<button data-do="picture">Add a picture</button><button data-do="note">Write a note</button>' : ''}</div><p class="done" role="status"></p></article>
+${mayWork && s !== 'holds' ? `<div class="states" role="group" aria-label="Where it stands">${(['scratch', 'not-ready', 'final'] as const).map(x => `<button class="${x}" data-do="state" data-state="${x}" aria-pressed="${s === x}"><span class="dot"></span>${STATE[x]}</button>`).join('')}</div>` : ''}
+<textarea class="wish" rows="1" aria-label="What should be better" placeholder="What should be better? (optional)"></textarea><div class="act"><button class="do" data-copy="${E(command(n))}">Improve this</button>${inside ? `<button data-copy="${E(command(n, true))}">Improve all ${inside} in it</button>` : ''}${!goal && SEEN.includes(n.kind) && s !== 'holds' ? `<button data-copy="${E(paint(n))}">Ask for a goal picture</button>` : ''}${mayWork ? '<button data-do="picture">Add a picture</button><button data-do="note">Write a note</button>' : ''}</div><p class="done" role="status"></p></article>
 <div class="side out">${own.length || uses.length ? '<h2>Leads to</h2>' : ''}${row('has', own)}${[...by].map(([k, l]) => row(k, l)).join('')}</div></div>
 ${named(n, [...own, ...uses])}
-${n.ask ? `<section class="panel ask"><h2>Needs an answer</h2><p style="margin:0;color:inherit">${E(n.ask)}</p>${act ? '<div class="act"><button data-do="answer">Answer</button></div>' : ''}</section>` : ''}
-${n.notes?.length ? `<section class="panel"><h2>Notes</h2><p>The next agent reads them.</p><ul class="feed">${n.notes.toReversed().map((l: any) => `<li><time>${when(l.date)}</time><span>${E(l.says)}<br><span class="muted">${E(who(l.by))}</span></span>${act ? `<button class="small" data-do="unnote" data-i="${n.notes.indexOf(l)}">Done</button>` : '<span></span>'}</li>`).join('')}</ul></section>` : ''}
-${n.decided?.length ? `<section class="panel"><h2>Decided</h2>${marks}<ul class="bare">${n.decided.filter((l: Line) => (l.as ?? 'decided') === 'decided').map((l: Line) => said(n, l, act)).join('')}</ul>${(['later', 'dropped'] as const).map(k => { const l = n.decided.filter((x: Line) => x.as === k); return l.length ? `<h3 class="sub">${AS[k]}</h3><ul class="bare">${l.map((x: Line) => said(n, x, act)).join('')}</ul>` : '' }).join('')}</section>` : ''}
+${n.ask ? `<section class="panel ask"><h2>Needs an answer</h2><p style="margin:0;color:inherit">${E(n.ask)}</p>${mayWork ? '<div class="act"><button data-do="answer">Answer</button></div>' : ''}</section>` : ''}
+${n.notes?.length ? `<section class="panel"><h2>Notes</h2><p>The next agent reads them.</p><ul class="feed">${n.notes.toReversed().map((l: any) => `<li><time>${when(l.date)}</time><span>${E(l.says)}<br><span class="muted">${E(who(l.by))}</span></span>${mayWork ? `<button class="small" data-do="unnote" data-i="${n.notes.indexOf(l)}">Done</button>` : '<span></span>'}</li>`).join('')}</ul></section>` : ''}
+${n.decided?.length ? `<section class="panel"><h2>Decided</h2>${marks}<ul class="bare">${n.decided.filter((l: Line) => (l.as ?? 'decided') === 'decided').map((l: Line) => said(n, l, mayWork)).join('')}</ul>${(['later', 'dropped'] as const).map(k => { const l = n.decided.filter((x: Line) => x.as === k); return l.length ? `<h3 class="sub">${AS[k]}</h3><ul class="bare">${l.map((x: Line) => said(n, x, mayWork)).join('')}</ul>` : '' }).join('')}</section>` : ''}
 <section class="panel"><div class="facts">
 ${n.want?.length ? `<div><h3>Final when</h3>${shown(n.want)}</div>` : ''}
 ${SEEN.includes(n.kind) && !goal && s !== 'holds' ? '<div><h3>Goal picture</h3><p>None yet. An agent needs one to know how good it has to be.</p></div>' : ''}
@@ -174,28 +174,28 @@ function file(): Promise<File | undefined> {
     return new Promise(resolve => { f.onchange = () => resolve(f.files?.[0]); f.oncancel = () => resolve(undefined); f.click() })
 }
 /** A line of `decided` in another form */
-const reline = (n: Node, i: number, l: Partial<Line>) => save(n, {decided: n.decided.map((x: Line, k: number) => { if (k !== i) return x; const {by: _, date: __, ...rest} = x; return {...rest, ...l} })})
+const reline = (n: Node, i: number, l: Partial<Line>) => save(n, {decided: n.decided.map((x: Line, k: number) => { if (k !== i) return x; return {...x, by: undefined, date: undefined, ...l} })})
 
 /** A button with data-do. `n`: the node it is about. */
 export async function act(b: HTMLElement, n: Node) {
     const d = b.dataset
     switch (d.do) {
-        case 'state': return happen(n, {type: 'state', state: d.state})
-        case 'use': return happen(n, {type: 'use', v: +d.v!})
-        case 'restore': return happen(n, {type: 'restore', rev: +d.rev!})
-        case 'note': { const says = await askFor({title: `A note on ${n.name}`, says: 'The next agent reads it before it starts.', button: 'Write it'}); if (says) await happen(n, {type: 'note', says}); return }
-        case 'unnote': return save(n, {notes: n.notes.filter((_: unknown, i: number) => i !== +d.i!)})
-        case 'yes': return reline(n, +d.i!, {who: 'person', name: me!.user})
-        case 'reword': { const says = await askFor({title: 'What is right?', value: n.decided[+d.i!].says, button: 'Save it'}); if (says) await reline(n, +d.i!, {says, who: 'person', name: me!.user}); return }
-        case 'answer': { const says = await askFor({title: n.ask, says: 'Your answer becomes a decision on this node.', button: 'Answer'}); if (says) await save(n, {ask: null, decided: [...n.decided ?? [], {says, who: 'person', name: me!.user, why: n.ask}]}); return }
-        case 'goal': return save(n, {goal: {picture: {url: d.url, ...await size(d.url!), name: n.name}}})
-        case 'picture': {
-            const f = await file()
-            if (!f) return
-            toast('Sending the picture…')
-            const local = URL.createObjectURL(f), wh = await size(local).finally(() => URL.revokeObjectURL(local)), {url} = await api<{url: string}>(`/factory/${project.slug}/files`, 'POST', f)
-            await save(N.get(n.id)!, {refs: [...N.get(n.id)!.refs ?? [], {url, ...wh, says: f.name.replace(/\.\w+$/, '')}]})
-            toast('It is with the references. “Make it the goal” is below it.')
-        }
+    case 'state': return happen(n, {type: 'state', state: d.state})
+    case 'use': return happen(n, {type: 'use', v: +d.v!})
+    case 'restore': return happen(n, {type: 'restore', rev: +d.rev!})
+    case 'note': { const says = await askFor({title: `A note on ${n.name}`, says: 'The next agent reads it before it starts.', button: 'Write it'}); if (says) await happen(n, {type: 'note', says}); return }
+    case 'unnote': return save(n, {notes: n.notes.filter((_: unknown, i: number) => i !== +d.i!)})
+    case 'yes': return reline(n, +d.i!, {who: 'person', name: me!.user})
+    case 'reword': { const says = await askFor({title: 'What is right?', value: n.decided[+d.i!].says, button: 'Save it'}); if (says) await reline(n, +d.i!, {says, who: 'person', name: me!.user}); return }
+    case 'answer': { const says = await askFor({title: n.ask, says: 'Your answer becomes a decision on this node.', button: 'Answer'}); if (says) await save(n, {ask: null, decided: [...n.decided ?? [], {says, who: 'person', name: me!.user, why: n.ask}]}); return }
+    case 'goal': return save(n, {goal: {picture: {url: d.url, ...await size(d.url!), name: n.name}}})
+    case 'picture': {
+        const f = await file()
+        if (!f) return
+        toast('Sending the picture…')
+        const local = URL.createObjectURL(f), wh = await size(local).finally(() => URL.revokeObjectURL(local)), {url} = await api<{url: string}>(`/factory/${project.slug}/files`, 'POST', f)
+        await save(N.get(n.id)!, {refs: [...N.get(n.id)!.refs ?? [], {url, ...wh, says: f.name.replace(/\.\w+$/, '')}]})
+        toast('It is with the references. “Make it the goal” is below it.')
+    }
     }
 }

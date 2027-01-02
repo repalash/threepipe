@@ -321,8 +321,9 @@ graph of nodes, and a node is one thing that can be made better by itself: a sce
 - **A change is saved only over the `rev` it was made from.** The unique `(project_id, node, rev)` of `graph_events` refuses the second of
   two at once, and its whole batch with it.
 - **A new kind of project, node or field needs no migration:** it goes into `data`, and a field the Worker does not know is kept.
-- **Workflows** are the nodes of the project `workflows`: how each kind of node is made, and what was learned. Anyone who works in a
-  project adds a lesson from it (`lesson`); the steps are for the members of `workflows`.
+- **Workflows** are the nodes of the project `workflows`: how each kind of node is made, and what was learned. Its members
+  write in it, also lessons from the nodes of other projects (`lesson`): agents follow what stands there. Only staff can make a project of
+  that name.
 - **Pictures** sent from the page are in `p/factory-<id>/` of the files host, at random names: the only thing that keeps those of a private
   project private.
 
