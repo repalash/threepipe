@@ -10,6 +10,7 @@ import {
     DoubleSide,
     GBufferRenderPass,
     ICamera,
+    IMaterial,
     IObject3D,
     IRenderManager,
     IScene,
@@ -50,6 +51,10 @@ export type VelocityBufferPluginPass = GBufferRenderPass<'velocityBuffer', Veloc
  * Velocity Buffer Plugin
  *
  * Adds a pre-render pass to render the normal buffer to a render target that can be used for postprocessing.
+ *
+ * The instances of an `InstancedMesh` are matched with the frame before by their index. A mesh whose instances never move, but
+ * whose list changes (plants culled to the view, streamed chunks), sets `userData.staticInstances = true`: its instances have the
+ * motion of the mesh only, whatever their order, and no history is kept for them.
  * @category Plugins
  */
 @uiFolderContainer('Velocity Buffer Plugin (for TAA)')
@@ -252,6 +257,10 @@ export class SSVelocityMaterial extends ShaderMaterial {
         // instanced meshes: the previous frame's instance matrices, 4 texels (columns) per instance, 1024 per row
         instanceMatrixPrevious: {value: null},
         hasInstanceMatrixPrevious: {value: false},
+        // the colour map's alpha, for the cut-outs of a material with alphaTest (mapCutTest 0: none)
+        mapCut: {value: null},
+        mapCutTest: {value: 0},
+        mapCutTransform: {value: new Matrix3()},
     }
 
     /**
@@ -262,15 +271,21 @@ export class SSVelocityMaterial extends ShaderMaterial {
     private _previousWorldMatrices: Record<string, {previous: Matrix4, current: Matrix4, frame: number}> = {}
     /**
      * Previous instance matrices per instanced mesh: two float textures, the one written last frame is read by this
-     * frame's draw while this frame's matrices go into the other (once per render, for all of the mesh's groups).
+     * frame's draw while this frame's matrices go into the other (once per render, for all of the mesh's groups, and only
+     * when `instanceMatrix.version` changed: the matrices of instances at rest are uploaded once).
      * Without them every instance got the mesh's motion only (camera motion for a static mesh), so TAA and the
      * SSGI/SSR history smeared moving instances.
      */
-    private _previousInstanceMatrices: Record<string, {textures: [DataTexture, DataTexture], data: [Float32Array, Float32Array], read: 0 | 1, valid: boolean, capacity: number, frame: number, readNow: DataTexture | null}> = {}
+    private _previousInstanceMatrices: Record<string, {textures: [DataTexture, DataTexture], data: [Float32Array, Float32Array], read: 0 | 1, valid: boolean, version: number, capacity: number, frame: number, readNow: DataTexture | null}> = {}
     /** The dispose listener added to each instanced mesh with a history (removed in {@link dispose}). */
     private _meshListeners = new Map<string, {object: IObject3D, listener: () => void}>()
 
     private _instancePrevious(object: InstancedMesh, frame: number) {
+        if (object.userData.staticInstances) {
+            this.extraUniformsToUpload.instanceMatrixPrevious.value = null
+            this.extraUniformsToUpload.hasInstanceMatrixPrevious.value = false
+            return
+        }
         const capacity = object.instanceMatrix.count
         let e = this._previousInstanceMatrices[object.uuid]
         if (!e || e.capacity !== capacity) {
@@ -298,21 +313,48 @@ export class SSVelocityMaterial extends ShaderMaterial {
                 t.name = 'instanceMatrixPrevious'
                 return t
             }
-            e = this._previousInstanceMatrices[object.uuid] = {textures: [make(0), make(1)], data: [data[0], data[1]], read: 0, valid: false, capacity, frame: -1, readNow: null}
+            e = this._previousInstanceMatrices[object.uuid] = {textures: [make(0), make(1)], data: [data[0], data[1]], read: 0, valid: false, version: -1, capacity, frame: -1, readNow: null}
         }
         if (e.frame !== frame) {
             e.frame = frame
             e.readNow = e.valid ? e.textures[e.read] : null
-            // this frame's matrices, for the next frame
-            const w = 1 - e.read as 0 | 1
-            e.data[w].set(object.instanceMatrix.array)
-            e.textures[w].needsUpdate = true
-            e.read = 1 - e.read as 0 | 1
-            e.valid = true
+            // this frame's matrices, for the next frame (the texture to read has them already when none changed)
+            if (!e.valid || e.version !== object.instanceMatrix.version) {
+                const w = 1 - e.read as 0 | 1
+                e.data[w].set(object.instanceMatrix.array)
+                e.textures[w].needsUpdate = true
+                e.read = w
+                e.version = object.instanceMatrix.version
+                e.valid = true
+            }
         }
         const u = this.extraUniformsToUpload
         u.instanceMatrixPrevious.value = e.readNow
         u.hasInstanceMatrixPrevious.value = !!e.readNow
+    }
+
+    /**
+     * The cut-outs by the alpha of the colour map (leaves, fences: glTF `MASK`), as in the render and the GBuffer. Without
+     * them the transparent part of such a mesh wrote its motion over what is seen through it. Uniforms of each object, not
+     * defines: a scene changes between cut and plain materials at every other draw.
+     */
+    private _setMapCut(mat?: IMaterial | null) {
+        const u = this.extraUniformsToUpload
+        const map = mat?.alphaTest ? (mat as any).map as Texture | null | undefined : null
+        u.mapCut.value = map ?? null
+        u.mapCutTest.value = map ? mat!.alphaTest! / Math.max(mat!.opacity ?? 1, 1e-4) : 0
+        if (!map) return
+        if (map.matrixAutoUpdate) map.updateMatrix()
+        u.mapCutTransform.value.copy(map.matrix)
+        // the UV set of the texture: the first one is always there, a mesh with another needs its attribute
+        const uv = map.channel > 0 ? 'uv' + map.channel : undefined
+        if (this.defines.MAP_CUT_UV === uv) return
+        for (const k of ['USE_UV1', 'USE_UV2', 'USE_UV3', 'MAP_CUT_UV']) delete this.defines[k]
+        if (uv) {
+            this.defines.MAP_CUT_UV = uv
+            this.defines['USE_' + uv.toUpperCase()] = 1
+        }
+        this.needsUpdate = true
     }
 
     dispose() {
@@ -350,7 +392,10 @@ export class SSVelocityMaterial extends ShaderMaterial {
         if (Array.isArray(mat)) { // todo: add support for multi materials.
             mat = mat[0]
         }
+        this._setMapCut(mat)
         this.uniforms.alphaMap.value = mat?.alphaMap ?? null
+        // three.js uploads the uniforms of a material once for all the objects drawn in a row with it
+        if (this.uniforms.alphaMap.value) this.uniformsNeedUpdate = true
         this.uniforms.alphaTest.value = !mat || !mat.alphaTest || mat.alphaTest < 0.0000001 ? 0.001 : mat.alphaTest
 
         let x = this.uniforms.alphaMap.value ? 1 : undefined

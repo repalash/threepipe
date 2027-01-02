@@ -1,0 +1,279 @@
+{
+ "about": "Concept art of the Peaks game's realistic stages (forest, coast): the references its renders are compared with. Each image is an a/ file. Written by hand.",
+ "tag": "peaks",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-coast-beach-splash",
+   "label": "Peaks concept: coast beach splash",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "coast",
+    "beach",
+    "close-up"
+   ],
+   "metadata": {
+    "description": "A close view: the truck leaves the surf for wet sand, with splashes, its reflection, a mussel shell and seaweed",
+    "project": "peaks",
+    "width": 1672,
+    "height": 941,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/d9ee8e7a/peaks-concept-coast-beach-splash-d9ee8e7a671d.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-coast-dune-jump",
+   "label": "Peaks concept: coast dune jump",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "coast",
+    "sand",
+    "jump"
+   ],
+   "metadata": {
+    "description": "The truck jumps between sand dunes with beach grass, over the sea and cliffs",
+    "project": "peaks",
+    "width": 1672,
+    "height": 941,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/7dd6225e/peaks-concept-coast-dune-jump-7dd6225e0737.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-forest-fairy-door-finish",
+   "label": "Peaks concept: forest finish at the fairy door",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "forest",
+    "sunset",
+    "finish-line"
+   ],
+   "metadata": {
+    "description": "The finish of the forest stage: a muddy dip with a puddle, log steps, a red door and a lit window in the roots of an old tree",
+    "project": "peaks",
+    "width": 1846,
+    "height": 852,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/893f116c/peaks-concept-forest-fairy-door-finish-893f116c7243.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-forest-log-bridge",
+   "label": "Peaks concept: forest log bridge",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "forest",
+    "stream",
+    "bridge"
+   ],
+   "metadata": {
+    "description": "The truck crosses a bent log over a stream with a small waterfall",
+    "project": "peaks",
+    "width": 1672,
+    "height": 941,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/b25b6be9/peaks-concept-forest-log-bridge-b25b6be93dcb.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-forest-mud-and-roots",
+   "label": "Peaks concept: forest mud and roots",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "forest",
+    "mud",
+    "close-up"
+   ],
+   "metadata": {
+    "description": "A close view: the truck climbs wet roots out of the mud, with sun shafts and leaves in the foreground",
+    "project": "peaks",
+    "width": 1672,
+    "height": 941,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/377fd97c/peaks-concept-forest-mud-and-roots-377fd97c8988.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-forest-root-hills",
+   "label": "Peaks concept: forest root hills",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "forest",
+    "hills",
+    "misty"
+   ],
+   "metadata": {
+    "description": "Rolling dirt hills over mossy roots, with bonnet mushrooms and a red flag, in morning mist",
+    "project": "peaks",
+    "width": 1847,
+    "height": 852,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/0340b292/peaks-concept-forest-root-hills-0340b2926132.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-concept-forest-stream-jump",
+   "label": "Peaks concept: forest stream jump",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "concept-art",
+    "game-view",
+    "game",
+    "forest",
+    "stream",
+    "jump"
+   ],
+   "metadata": {
+    "description": "The truck jumps a stream from a splintered log ramp, with a wooden arrow sign on the far bank",
+    "project": "peaks",
+    "width": 1846,
+    "height": 852,
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "note": "the owner's mockup of the game; MIT as his other Peaks work. The tool it was made with is not recorded"
+    }
+   },
+   "url": "https://files.threepipe.org/a/140da058/peaks-concept-forest-stream-jump-140da058086c.webp",
+   "link": true
+  }
+ ]
+}
