@@ -28,7 +28,8 @@
             "@threepipe/rapier": ["../plugins/rapier/src"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/src/plugin"],
             "@threepipe/cannon": ["../plugins/cannon/src"],
-            "threepipe": ["../src/"]
+            "threepipe": ["../src/"],
+            "uiconfig.js/agent": ["../node_modules/uiconfig.js-agent/dist/agent/index.d.ts"]
         },
         "esModuleInterop": true,
         "target": "ES2020",

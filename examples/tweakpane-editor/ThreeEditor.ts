@@ -30,6 +30,7 @@ import {
     GLTFMeshOptDecodePlugin,
     getUrlQueryParam,
     HalfFloatType,
+    HemisphereLight,
     HDRiGroundPlugin,
     InteractionPromptPlugin,
     IViewerPlugin,
@@ -72,7 +73,7 @@ import {
     VirtualCamerasPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {EditorCameraPlugin, InspectorPlugin, LayersPanelPlugin, NotesPlugin, SelectionOutlinePlugin, StickyNotesUiPlugin, TweakpaneEditorPlugin} from '@threepipe/plugin-tweakpane-editor'
+import {EditorCameraPlugin, EditorPageLayout, InspectorPlugin, LayersPanelPlugin, NotesPlugin, SelectionOutlinePlugin, StickyNotesUiPlugin, TweakpaneEditorPlugin} from '@threepipe/plugin-tweakpane-editor'
 import {BlendLoadPlugin} from '@threepipe/plugin-blend-importer'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
 import {FontLibrary, GeometryGeneratorExtrasPlugin} from '@threepipe/plugin-geometry-generator'
@@ -345,4 +346,80 @@ function loadedFileName(data: any): string {
     } catch (e) {
         return base
     }
+}
+
+export interface StartThreeEditorOptions {
+    canvas: HTMLCanvasElement
+    /** The model to load, else the page's `?m=` or `?model=` (with `?ext=` or `?model-extension=`) */
+    model?: string
+    /** Runs after the editor is made and before init(): add plugins (to {@link ThreeEditor.editorPlugins}) and modes */
+    beforeInit?: (viewer: ThreeEditor) => void
+}
+
+/**
+ * The editor of the tweakpane-editor example, set up from the page's query: the viewer's options, the plugins and the
+ * modes ({@link ThreeEditor}), the page layout, a light, the environment map and the model. Other examples start the
+ * same editor with it (agent-socket-plugin).
+ */
+export async function startThreeEditor({canvas, model, beforeInit}: StartThreeEditorOptions): Promise<ThreeEditor> {
+
+    const viewer = new ThreeEditor({
+        canvas,
+        renderScale: 'auto',
+        msaa: checkQuery('msaa', true),
+        rgbm: checkQuery('rgbm', true),
+        debug: checkQuery('debug', false),
+        assetManager: {
+            storage: checkQuery('cache', true),
+        },
+        // set it to true if you only have opaque objects in the scene to get better performance.
+        zPrepass: checkQuery('depthPrepass', checkQuery('zPrepass', false)),
+        modelRootScale: parseFloat(getUrlQueryParam('modelRootScale', '1')!),
+        dropzone: {
+            autoImport: true,
+            autoAdd: true,
+            addOptions: {
+                autoScale: checkQuery('autoScale', true),
+                autoCenter: checkQuery('autoCenter', true),
+                autoScaleRadius: parseFloat(getUrlQueryParam('autoScaleRadius', '2')!),
+                clearSceneObjects: checkQuery('clearSceneObjectsOnDrop', false), // clear the scene before adding new objects on drop.
+                license: getUrlQueryParam('licenseText') ?? undefined, // Any license to set on imported objects
+            },
+        },
+    })
+    beforeInit?.(viewer)
+    await viewer.init()
+
+    // ?layout=titlebar | statusbar | floating | classic: the page layout (TweakpaneEditorPlugin.layout), for this visit
+    // only (a layout set from code is not kept). Without it, the layout picked last in the layout menu or the UI, else
+    // the title bar.
+    const layout = getUrlQueryParam('layout') as EditorPageLayout | null
+    const editor = viewer.getPlugin(TweakpaneEditorPlugin)
+    if (layout && editor) editor.layout = layout
+
+    // for fat lines
+    // GLTFLoader2.UseMeshLines = true
+    // LineGeometryGenerator.UseMeshLines = true
+
+    const hemiLight = viewer.scene.addObject(new HemisphereLight(0xffffff, 0x444444, 5), {addToRoot: true})
+    hemiLight.name = 'Hemisphere Light'
+
+    await viewer.setEnvironmentMap(getUrlQueryParam('env') ?? 'https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+
+    const transfr = viewer.getPlugin(TransfrSharePlugin)
+    transfr && (transfr.queryParam = 'm')
+
+    model = model || getUrlQueryParam('m') || getUrlQueryParam('model') || undefined
+    if (model) {
+        const ext = getUrlQueryParam('ext') || getUrlQueryParam('model-extension') || undefined
+        const loader = viewer.getPlugin(DropzonePlugin) ?? viewer
+        const obj = await loader.load(model, {fileExtension: ext})
+        console.log(obj)
+    }
+
+    return viewer
+}
+
+function checkQuery(key: string, def = true) {
+    return !['false', 'no', 'f', '0'].includes(getUrlQueryParam(key, def ? 'yes' : 'no')!.toLowerCase())
 }
