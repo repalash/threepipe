@@ -73,6 +73,8 @@
     "test:cloud": "npm run test -w plugins/cloud && npm run typecheck --prefix services/cloud && npm run test:unit --prefix services/cloud && npm run test --prefix services/cloud",
     "cloud:upload": "node scripts/cloud-upload.mjs",
     "assets": "node scripts/sample-assets/assets.mjs",
+    "assets:inventory": "node scripts/asset-inventory.mjs",
+    "assets:families": "node scripts/asset-families.mjs",
     "cloud:upload-preview": "node scripts/cloud-upload.mjs --preview",
     "test": "npm run test:unit && npm run test:e2e",
     "docs": "npx typedoc --skipErrorChecking --hostedBaseUrl https://threepipe.org/docs/ && npm run website:build",

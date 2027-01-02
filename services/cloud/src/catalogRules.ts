@@ -73,8 +73,9 @@ export const AUTHOR_KINDS = ['person', 'organisation', 'ai'] as const
 /**
  * Facets: tags `prefix:value`. The fixed vocabulary of scripts/sample-assets/facets.mjs (style, setting, era, size,
  * material, palette, category), and the open ones (OPEN_FACETS, from there too), whose value is any slug: `rig:` (the skeleton a model has and a
- * clip plays on, e.g. rig:rocketbox-female) and `kit:` (the kit a model is a piece of, from one maker's set of pieces
- * that fit together, e.g. kit:kenney-city-kit-roads).
+ * clip plays on, e.g. rig:rocketbox-female), `kit:` (the kit a model is a piece of, from one maker's set of pieces
+ * that fit together, e.g. kit:kenney-city-kit-roads) and `family:` (the thing one of our own models is a version of, an id of
+ * the asset inventory, e.g. family:garage-door).
  */
 export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
     ...FACETS as Record<string, readonly string[]>,

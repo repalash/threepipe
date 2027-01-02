@@ -212,7 +212,7 @@ const scaledMaterials = new WeakMap<Material, Map<string, Material>>()
  * every `scale` metres, turned by `rotate`, its colour multiplied by `tint`. The loaded material is left as it is.
  */
 function scaledMaterial(tp: Threepipe, base: Material, m: GrammarCatalogMaterialData, id: string): Material {
-    const key = JSON.stringify([m.scale ?? 1, m.rotate ?? 0, m.tint ?? '', m.weather ?? {}])
+    const key = JSON.stringify([m.scale ?? 1, m.rotate ?? 0, m.tint ?? '', m.weather ?? {}, m.role ?? ''])
     let byKey = scaledMaterials.get(base)
     if (!byKey) scaledMaterials.set(base, byKey = new Map())
     let mat = byKey.get(key)
@@ -229,6 +229,7 @@ function scaledMaterial(tp: Threepipe, base: Material, m: GrammarCatalogMaterial
     }
     if (m.tint) (mat as any).color?.multiply(new tp.Color().setStyle(m.tint, tp.SRGBColorSpace))
     mat.name = id
+    if (m.role) mat.userData.role = m.role
     weather(tp, mat, m.weather)
     // shared by every build of every grammar on this viewer: when a rebuild removes the old object, the viewer
     // disposes what it no longer sees in use, which took these and their textures off the GPU and re-uploaded them on

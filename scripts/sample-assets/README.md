@@ -30,7 +30,9 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   `metadata.broken`, `metadata.wip` or `metadata.hidden` with the reason (a list entry's `broken`, `wip`, `hidden`).
   A source's tags never do: ambientCG's `broken` tag means broken tiles.
 - Tags are trimmed and lower-case. Facets are prefixed tags from the fixed vocabulary in `facets.mjs` (`style:gothic`,
-  `size:large`, ...; a new value goes there first), and the open facet `rig:` (any slug: `rig:rocketbox-female`).
+  `size:large`, ...; a new value goes there first), and the open facets (any slug): `rig:` (`rig:rocketbox-female`), `kit:`, and for
+  our own models `family:`, the thing it is a version of (`family:garage-door`, an id of the asset inventory:
+  `scripts/asset-families.md`).
 - Links between assets (`threepipe_asset_links`), relations from one list (`CATALOG_RELATIONS`, as the Worker's): `uses`
   (a page or a world uses a model), `preview_on` (an animation's preview plays on that model; its other models are those
   with the same `rig:` tag), `variant_of` (the same asset in another form or copy), `generated_by`, `derived_from`,

@@ -477,8 +477,9 @@ describe('the asset: the registry and the text, checked', () => {
     test('registry errors name the field', () => {
         expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces, post, final)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#12345"}}}'))).toBe('registry.materials.Brick.color: "#12345" is not a \'#rrggbb\' colour')
-        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity, weather)')
+        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity, role, weather)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "roughness": 2}}}'))).toBe('registry.materials.Brick.roughness: 2 is not a number from 0 to 1')
+        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "role": "A wall"}}}'))).toBe('registry.materials.Brick.role: "A wall" is not a role (a word in small letters, like wall)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": "red"}}'))).toBe('registry.materials.Brick: is not an object')
         expect(err(() => parseGrammarRegistry('{"meshes": {"Pane": "stretched"}}'))).toBe('registry.meshes.Pane: "stretched" is not \'stretch\' or \'round\'')
         expect(err(() => parseGrammarRegistry('{"roundSegments": 2.5}'))).toBe('registry.roundSegments: 2.5 is not a whole number ≥ 0')
@@ -558,7 +559,11 @@ A --> Split(Y) {
 
     test('the registry\'s materials are PhysicalMaterials made once per id; its meshes stretch or round', () => {
         const {registry, material} = grammarRegistry<any, any>(parseGrammarRegistry({
-            materials: {Glass: {color: '#336699', roughness: 0.1, metalness: 0.8, opacity: 0.4}},
+            materials: {
+                Glass: {color: '#336699', roughness: 0.1, metalness: 0.8, opacity: 0.4, role: 'glass'}, Frame: {color: '#336699'},
+                // (not loaded here: its plain colour stands in, with the role)
+                Wall: {catalog: 'a/b', url: 'https://files.threepipe.org/a/b.pmat', role: 'wall'},
+            },
             meshes: {Pane: 'stretch', Column: 'round'}, roundSegments: 9, defaultMaterial: {color: '#ffffff', roughness: 0.5},
         }), tp)
         const glass = material('Glass')
@@ -566,6 +571,7 @@ A --> Split(Y) {
         expect(material('Brick')).toBeUndefined()
         expect(glass).toMatchObject({roughness: 0.1, metalness: 0.8, opacity: 0.4, transparent: true, name: 'Glass'})
         expect(glass.color.getHexString(tp.SRGBColorSpace)).toBe('336699')
+        expect(['Glass', 'Frame', 'Wall'].map(id => material(id).userData.role)).toEqual(['glass', undefined, 'wall'])
         expect(registry.shouldStretchUvs('Pane', undefined)).toBe(true)
         expect(registry.roundSegmentsFor('Column', undefined)).toBe(9)
         expect(registry.defaultMaterial.roughness).toBe(0.5)

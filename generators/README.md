@@ -90,7 +90,7 @@ examples (MIT, TheJanusStream), with their colours.
 - **Grammars** are in `grammars/`: `<name>.cga`, the text (one statement per line, or over several: a line that starts
   with white space, `|`, `}` or `)`, or inside a `/* … */` comment, continues one; comments are `//` and `/* … */`,
   over lines too), and `<name>.json`, its registry: `{materials: {<id>: {color:
-  '#rrggbb', roughness, metalness, opacity}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial,
+  '#rrggbb', roughness, metalness, opacity, role}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial,
   pieces: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}` (a material id is a `Mat("…")` of the text, a mesh id
   an `I("…")`; a 'stretch' mesh gets UVs once per face, a 'round' one an elliptical prism; a piece draws the mesh id
   as a model file of the catalog, an https URL on files.threepipe.org). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
