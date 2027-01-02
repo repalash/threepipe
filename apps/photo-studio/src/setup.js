@@ -1,3 +1,4 @@
+import {placeIDs} from './places.js'
 import {ids} from './sources.js'
 import {swatches} from './materials.js'
 import {byGoal} from './goals.js'
@@ -10,7 +11,7 @@ export const cleanName = (s, fallback = 'Untitled') =>
         .trim()
         .slice(0, 60) || fallback
 // The room around the subject: built in, or an environment of the catalog by its key
-export const ROOM = /^(studio|daylight|sunset|catalog:[a-z0-9-]+\/[\w.-]+)$/
+export const ROOM = /^(studio|daylight|sunset|place:[a-z]+|catalog:[a-z0-9-]+\/[\w.-]+)$/
 // Rebuild a plain typed subset of a local recipe. Never inject arbitrary file
 // properties into the scene or interpret asset URLs from the lighting file.
 const check = condition => {
@@ -76,6 +77,7 @@ export function readLighting(l) {
     check(typeof surface === 'string' && (['auto', 'plain'].includes(surface) || Object.hasOwn(swatches, surface)))
     return {
         scenery: l.scenery !== false,
+        ...(l.place != null ? {place: (check(placeIDs.includes(l.place)), l.place)} : {}),
         surface,
         textureAmount: finite(l.textureAmount ?? (l.surface ? 1 : 0), 0, 1),
         textureScale: finite(l.textureScale ?? 1, 0.25, 4),

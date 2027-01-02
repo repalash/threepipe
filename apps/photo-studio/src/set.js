@@ -1,4 +1,5 @@
 import {stageLibrary, locationID} from './locations.js'
+import {openPlace} from './places.js'
 import {resolve, fixture} from './sources.js'
 import {navigation} from './navigation.js'
 import {finish, swatches} from './materials.js'
@@ -41,6 +42,21 @@ export function buildSet(onEdit, select, roomData) {
     env.dispose()
     pm.dispose()
     const locations = stageLibrary(world)
+    // The walk-in studios (places.js), once more for this canvas. Opened when this view first shows one
+    const opened = {},
+        plainRoom = world.environment
+    let place = null
+    const openRoom = id =>
+        (opened[id] ??= openPlace(id, gl).then(
+            it => {
+                opened[id] = it
+                window.dispatchEvent(new Event('outside-ready'))
+            },
+            e => {
+                console.error(e)
+                delete opened[id] // asked for again with the next change
+            }
+        ))
     const pupil = new T.PerspectiveCamera()
     function opticalPose(pos, aim, l) {
         pupil.position.copy(pos)
@@ -356,6 +372,9 @@ export function buildSet(onEdit, select, roomData) {
         // Magnify the working area in the schematic for tiny subjects. Ratios and
         // normalized drag coordinates stay identical to the optical scene.
         furnished = locationID(state)
+        place = opened[state.place]?.paint ? opened[state.place] : null
+        if (state.place && !place) openRoom(state.place)
+        if (place) furnished = 'place'
         const layout = furnished
             ? 'Tabletop'
             : state.stage === 'auto'
@@ -384,7 +403,13 @@ export function buildSet(onEdit, select, roomData) {
         hardware.position.y = -0.005
         box.visible = macro
         backdropBar.visible = table
-        const k = table || macro ? Math.max(1, 0.165 / d) : Math.max(1, 1.3 / d)
+        const k = place ? 1 : table || macro ? Math.max(1, 0.165 / d) : Math.max(1, 1.3 / d)
+        world.environment = plainRoom
+        if (place) {
+            const {moved} = place.sync(world, group, d, state.lamps, state.solo, pose, ctr, group !== model)
+            if (moved || !place.env) lightRoom()
+            world.environment = place.env.texture
+        }
         d *= k
         ctr = ctr.clone().multiplyScalar(k)
         s = {...state, camPos: state.camPos.clone().multiplyScalar(k), target: state.target.clone().multiplyScalar(k)}
@@ -444,7 +469,9 @@ export function buildSet(onEdit, select, roomData) {
         }
         subject.rotation.copy(group.rotation)
         const tableScale = d,
-            floorY = furnished
+            floorY = place
+                ? place.floorY
+                : furnished
                 ? -2.65 * d
                 : loft.visible
                   ? -1.26 * d
@@ -661,8 +688,8 @@ export function buildSet(onEdit, select, roomData) {
         room.visible = !furnished
         floor.visible = !furnished
         locations.sync(s, d, ctr, pose)
-        if (cameraWire) cameraWire.visible = !!furnished
-        if (furnished) {
+        if (cameraWire) cameraWire.visible = !!furnished && !place
+        if (furnished && !place) {
             const cam = s.camPos.clone().divideScalar(d)
             const wireKey = [...cam.toArray(), d].join(',')
             if (cameraWire?.name !== wireKey) {
@@ -697,14 +724,26 @@ export function buildSet(onEdit, select, roomData) {
             else key.position.set(-6, 9, 2.1).multiplyScalar(d)
             Object.assign(key.shadow.camera, {left: -11 * d, right: 11 * d, top: 11 * d, bottom: -11 * d, far: 29 * d})
             key.shadow.camera.updateProjectionMatrix()
-            world.environmentIntensity = 0.37
-            key.intensity = 1.18
-            rim.intensity = 0.82
+            world.environmentIntensity = place ? 1 : 0.37
+            key.intensity = place ? 0 : 1.18
+            rim.intensity = place ? 0 : 0.82
             for (const [i, light] of bank.entries())
                 light.intensity *= i === 0 ? (furnished === 'foliage' ? 0.012 : furnished === 'blinds' ? 0.082 : 0.39) : 0.18
         }
         s.extent = furnished ? 6.9 * d : Math.max(0.165, extent)
         dirty = true
+    }
+    /** The light of the walk-in studio, for the equipment and the product in it */
+    function lightRoom() {
+        const {width, height, data} = place.surroundings(),
+            map = new T.DataTexture(data, width, height, T.RGBAFormat, T.FloatType),
+            maker = new T.PMREMGenerator(gl)
+        map.mapping = T.EquirectangularReflectionMapping
+        map.needsUpdate = true
+        place.env?.dispose()
+        place.env = maker.fromEquirectangular(map)
+        map.dispose()
+        maker.dispose()
     }
     /** How far to walk around the set, at first, until no light stands between the eye and the product */
     let around = null
@@ -756,7 +795,9 @@ export function buildSet(onEdit, select, roomData) {
         const overview =
             furnished === 'skylight'
                 ? [-0.29, -0.04, 15.65, 40, 1.38]
-                : furnished
+                : place
+                  ? [0.42, 0.13, 3.3 / (place.scale * d), 50, 0.9]
+                  : furnished
                   ? [-0.332, 0.118, 15.55, 41, 1.39]
                   : s.lamps[0]?.source && !wide && !macro
                     ? [0.54, 0.27, 8, 43, 0.33]
@@ -797,7 +838,7 @@ export function buildSet(onEdit, select, roomData) {
                 ((range * d) / zoom) * (furnished ? 1.19 / Math.min(1, ratio) : Math.max(1, (wide ? 1.38 : macro ? 0.94 : 1.19) / ratio))
             look.y = cy * d
             if (macro && !close) look.addScaledVector(v(Math.cos(a), 0, -Math.sin(a)), 0.69 * d)
-            if (furnished && !close && !inspecting) look.x -= 0.48 * d
+            if (furnished && !place && !close && !inspecting) look.x -= 0.48 * d
             if (wide && !close && !small && mode === 'set') look.addScaledVector(v(Math.cos(a), 0, -Math.sin(a)), -0.14 * d)
             if (close) {
                 look.copy(target.group.position)
@@ -824,6 +865,7 @@ export function buildSet(onEdit, select, roomData) {
             unitsPerPixel = (2 * dist * Math.tan(fov * rad * 0.5)) / h
             look.add(offset)
             eye.position.copy(dir).multiplyScalar(dist).add(look)
+            if (place) place.keepInside(eye.position)
             eye.lookAt(look)
             eye.fov = fov
             eye.aspect = ratio
@@ -860,7 +902,8 @@ export function buildSet(onEdit, select, roomData) {
             labels.push({x, y})
         }
         lcd.needsUpdate = true
-        gl.render(world, eye)
+        if (place && !top) place.paint(world, eye)
+        else gl.render(world, eye)
     }
     function hit(e) {
         if (e.target.dataset.fixture !== undefined) return +e.target.dataset.fixture
@@ -1012,5 +1055,5 @@ export function buildSet(onEdit, select, roomData) {
     }
     /** Compiles what `update` put in the set, without holding up the page. */
     const warm = () => compileBoth(gl, world, walk, locations.plane)
-    return {update, draw, nav, warm}
+    return {update, draw, nav, warm, openRoom}
 }

@@ -313,7 +313,7 @@ const scenarios = {
         const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
-        equal(await page.$$eval('#setTiles button', b => b.length), 14, 'four studios and ten sets')
+        equal(await page.$$eval('#setTiles button', b => b.length), 15, 'four studios, ten sets and a walk-in studio')
         // the note and the picture at once, the page not held up, and the view and the panel as they were
         const pick = async value => {
             await click(page, `[data-set="${value}"]`)
@@ -343,6 +343,52 @@ const scenarios = {
         await click(page, '#sourceMotion')
         await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
         equal(await page.$$eval('#motionEditor button', b => b.some(x => x.textContent === 'Hold source still')), true, 'the light moves in the film')
+        return [page]
+    },
+    // a walk-in studio: the whole room is in the photo, its sun is the first lamp, and it stays in the project
+    async loft(browser) {
+        const ctx = await browser.newContext({viewport: {width: 900, height: 420}}), page = await open(ctx)
+        // the mean colour of the photo in four rows of four
+        const look = () => page.evaluate(() => {
+            const c = document.createElement('canvas')
+            c.width = c.height = 4
+            const draw = c.getContext('2d')
+            draw.imageSmoothingQuality = 'high'
+            draw.drawImage(document.getElementById('beauty'), 0, 0, 4, 4)
+            return [...draw.getImageData(0, 0, 4, 4).data].filter((_, i) => i % 4 < 3)
+        })
+        const apart = (a, b) => a.reduce((sum, x, i) => sum + Math.abs(x - b[i]), 0) / a.length
+        const settled = async () => { await page.waitForTimeout(1200); await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 60000}); await page.waitForTimeout(1500) }
+        const pick = async value => { await page.$eval('#pickStage', (s, v) => { s.value = v; s.dispatchEvent(new Event('change')) }, value); await settled() }
+        const before = await look()
+        await pick('place:loft')
+        equal(await page.$eval('#room', e => e.textContent), 'Daylight Loft', 'its name')
+        const loft = await look()
+        assert(apart(before, loft) > 8, 'the photo shows the room')
+        await setPower(page, 1)
+        await settled()
+        const evening = await look()
+        assert(apart(loft, evening) > 4, 'the first lamp is the sun of the room')
+        // the draft on this device has the new sun
+        await page.waitForFunction(() => new Promise(resolve => {
+            const open = indexedDB.open('photo-studio')
+            open.onerror = () => resolve(false)
+            open.onsuccess = () => {
+                const all = open.result.transaction('drafts').objectStore('drafts').getAll()
+                all.onsuccess = () => { open.result.close(); resolve(all.result.some(d => d.project.current?.lighting?.lamps?.[0]?.ev === 1)) }
+            }
+        }), null, {timeout: 30000, polling: 500})
+        await page.reload()
+        await ready(page)
+        await settled()
+        equal([await page.$eval('#pickStage', e => e.value), await power(page)], ['place:loft', '1.0'], 'after a reload')
+        assert(apart(evening, await look()) < 3, 'the same photo after a reload')
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 60000})
+        await click(page, '#motionEditor [title="Return to Photo"]')
+        await page.waitForSelector('#motionEditor[open]', {state: 'detached', timeout: 20000})
+        await pick('Tabletop')
+        equal(await page.$eval('#pickStage', e => e.value), 'Tabletop', 'back in a studio for the own lights')
         return [page]
     },
     // a film is part of the project; a preset opens from a link of the catalog

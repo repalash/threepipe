@@ -117,7 +117,14 @@ function viewThrough(renderer, {material, matrixWorld}, eyeAt) {
     })
     return {plane: new T.PlaneGeometry(1, 1), mat, parts: [picture, quad.material, quad]}
 }
-function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
+/** What the product stands on in a walk-in studio. It shows as it is in the photo, like a backdrop (`matte`). */
+function standIn(place, d) {
+    const [w, h] = place.stand.map(size => size / d)
+    const stand = new T.Mesh(new T.BoxGeometry(w, h, w).translate(0, -h / 2, 0), new T.MeshStandardMaterial({color: 0xa79e92, roughness: 1}))
+    stand.material.matte = true
+    return stand
+}
+function sceneFor({scene, root, camera, d, rig, rawRoom, renderer, place}) {
     const shot = new T.Scene(),
         eye = camera.clone(),
         raw = rawRoom()
@@ -132,7 +139,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
     shot.environmentIntensity = scene.environmentIntensity
     const floor = sweep(eye, rig)
     const set = scene.children.find(o => o.visible && o.userData.location === rig.lamps[0]?.source && o.userData.location)
-    if (!set) shot.add(floor)
+    if (!set && !place) shot.add(floor)
     const cache = new Map(),
         made = []
     function physical(src) {
@@ -202,7 +209,12 @@ function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
         ]
         shot.add(emitter)
     }
+    const stand = place && standIn(place, d)
     const objects = shot.children.filter(o => o.isMesh && o !== floor).map(m => [m, m.matrix.clone()])
+    if (stand) {
+        shot.add(stand)
+        made.push(stand.geometry, stand.material)
+    }
     // Keep the stationary scenery separate from rotating subject meshes: the set, and the lamps and windows that show in the photo without one
     for (const scenery of [set, scene.children.find(o => o.visible && o.name === 'Practical fixtures')]) {
         if (!scenery) continue
@@ -290,6 +302,8 @@ function displayPass() {
        vec3 c=max(vec3(0.),texelFetch(image,clamp(uv,ivec2(0),textureSize(image,0)-1),0).rgb);
        #ifdef TONE_MAPPING
        c=toneMapping(c);
+       #else
+       c=mix(min(c,vec3(500.)),vec3(0.),vec3(isnan(c))); // as light: one endless pixel would be a block in the glow
        #endif
        return sqrt(c);
     }
@@ -319,15 +333,35 @@ function displayPass() {
     }`,
     })
     const quad = new T.FullScreenQuad(shader)
+    let light
     return {
-        show(renderer, target, spp, level) {
+        /** `place`: a walk-in studio, which has a film of its own. It gets the picture as light. */
+        show(renderer, target, spp, level, place) {
             shader.uniforms.image.value = target.texture
             shader.uniforms.denoise.value = level
             shader.uniforms.noise.value = Math.min(0.32, 1.05 / Math.sqrt(spp))
+            if (place) {
+                const {width, height} = target
+                if (light?.width !== width || light.height !== height) {
+                    light?.dispose()
+                    light = new T.WebGLRenderTarget(width, height, {
+                        type: T.HalfFloatType,
+                        depthBuffer: false,
+                        generateMipmaps: true,
+                        minFilter: T.LinearMipmapLinearFilter,
+                    })
+                }
+                renderer.setRenderTarget(light)
+                quad.render(renderer)
+                renderer.setRenderTarget(null)
+                place.develop(light.texture, renderer.toneMappingExposure)
+                return
+            }
             renderer.setRenderTarget(null)
             quad.render(renderer)
         },
         dispose() {
+            light?.dispose()
             quad.dispose()
             shader.dispose()
         },
@@ -351,13 +385,17 @@ export async function trace(input, width, height, samples, bounces, stale, progr
         })
     let pt, plate
     const takePlate = () => {
-        const {scene, camera, root} = input
+        const {scene, camera, root, d} = input
         root.visible = false
-        renderer.setRenderTarget(plate)
-        renderer.render(scene, camera)
+        if (input.place) input.place.expose(scene, camera, plate)
+        else {
+            renderer.setRenderTarget(plate)
+            renderer.render(scene, camera)
+        }
         renderer.setRenderTarget(null)
         root.visible = true
-        pt.setPlate(plate.texture, data.eye, data.set)
+        if (input.place) input.place.expose(scene, camera) // the film (develop) asks how deep the product is
+        pt.setPlate(plate.texture, data.eye, data.set, input.place ? input.place.far / d : 0)
     }
     try {
         renderer.setSize(width, height, false)
@@ -393,7 +431,7 @@ export async function trace(input, width, height, samples, bounces, stale, progr
                 if (Math.floor(pt.samples) > count) {
                     count = Math.floor(pt.samples)
                     const show = count === samples || (frames === 1 && (count < 5 || count % 4 === 0))
-                    if (show) display.show(renderer, pt.target, count, denoise)
+                    if (show) display.show(renderer, pt.target, count, denoise, input.place)
                     progress(count, frame, show)
                 }
                 if (count < samples) {

@@ -1,8 +1,8 @@
 // The phone dock moves the editor's actual controls. Their values and listeners
 // survive a rotation, and the desktop layout gets the same nodes back.
-import {DOCS, SETS} from './assets.js'
+import {DOCS} from './assets.js'
 import {$, phone} from './page.js'
-import {sets} from './sources.js'
+import {setPicture, sets} from './sources.js'
 
 export function mobileStudio({library, showDevice, camera, photoNav, mini, renderTiles, MAX}) {
     const body = document.body
@@ -48,7 +48,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
             [['auto', 'Auto', ''], ...sets]
                 .map(
                     ([value, name, picture]) =>
-                        `<button data-space="${value}">${picture ? `<img alt="" loading="lazy" src="${SETS}${picture}.webp">` : icon('scan')}<span>${name}</span></button>`
+                        `<button data-space="${value}">${picture ? `<img alt="" loading="lazy" src="${setPicture(picture)}">` : icon('scan')}<span>${name}</span></button>`
                 )
                 .join('')
         ) +

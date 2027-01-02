@@ -1,5 +1,5 @@
 import {useInventory} from './inventory.js'
-import {ids, sets, sources} from './sources.js'
+import {ids, setPicture, sets, sources} from './sources.js'
 import {workspace} from './workspace.js'
 import {mobileStudio} from './mobile.js'
 import {navigation} from './navigation.js'
@@ -12,7 +12,8 @@ import {createOptics, MAX} from './optics.js'
 import {makeRing} from './solitaire.js'
 import {makeFlacon} from './flacon.js'
 import {buildSet} from './set.js'
-import {addRig, BUILT_IN, listed, removeRig, rigInfo, rigs, recipe, recommended, SOURCES_AT} from './recipes.js'
+import {placeIDs, placePicture, places} from './places.js'
+import {addRig, listed, PLACES_AT, removeRig, rigInfo, rigs, recipe, recommended, SOURCES_AT} from './recipes.js'
 import {mainFile} from './files.js'
 import {disposeModel, readModel} from './model-file.js'
 import {colorOfKelvin, drawBeam, fixtures, modifiers, setModifier} from './equipment.js'
@@ -33,7 +34,7 @@ const canvas = $('beauty')
  */
 async function start({resume, choice}) {
     icons()
-    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, hasRoom, rawRoom, roomData, warm} =
+    const {renderer, camera, scene, root, setup, paint, prepare, exportMap, loadRoom, hasRoom, rawRoom, placeNow, roomData, warm} =
         await createOptics(canvas)
     const mini = buildSet(editDevice, select, roomData)
     const catalog = await fetch(asset + 'models/catalog.json')
@@ -271,7 +272,7 @@ async function start({resume, choice}) {
         const move = group.rotation.y !== rotation
         group.rotation.y = rotation
         setup(state, d, center, changed || move, moving)
-        renderer.render(scene, camera)
+        paint()
         if (live) {
             if ($('orbit').clientWidth > 0 && (!moving || performance.now() - rigAt > 32)) {
                 rigAt = performance.now()
@@ -339,7 +340,19 @@ async function start({resume, choice}) {
     }
     $('liveTrace').onclick = () => toggleTrace(!live)
     function settled() {
-        if (live && document.body.dataset.mode !== 'set') refineView()
+        if (document.body.dataset.mode === 'set') return
+        if (live) refineView()
+        else if (rig.place) smoothView()
+    }
+    /** A walk-in studio at rest: the same photo from many passes, as in a file. Its shading has a grain in a single one. */
+    function smoothView() {
+        const ticket = epoch
+        const stale = () => epoch !== ticket || recording || loading || preparing || dirty || spin || $('dialog').open
+        idle = setTimeout(() => {
+            if (stale()) return
+            const [width, height] = [canvas.width, canvas.height]
+            smoothPhoto(renderer, camera, width, height, paint, {stale, count: 12}).catch(console.error)
+        }, 260)
     }
     function refineView() {
         const ticket = epoch
@@ -355,7 +368,7 @@ async function start({resume, choice}) {
                 if (stale()) return
                 const k = Math.min(1, 760 / Math.max(w, h))
                 $('liveTrace').querySelector('span').textContent = 'Tracing…'
-                await trace({scene, camera, renderer, root, rawRoom, d, rig}, Math.round(w * k), Math.round(h * k), 48, 5, stale, n => {
+                await trace({scene, camera, renderer, root, rawRoom, d, rig, place: placeNow()}, Math.round(w * k), Math.round(h * k), 48, 5, stale, n => {
                     $('liveTrace').querySelector('span').textContent = n + ' spp'
                 })
             } catch (e) {
@@ -407,7 +420,7 @@ async function start({resume, choice}) {
     // The first time a set shows, its materials compile, which takes seconds: in the background, with a note, and the last photo stays
     const warmed = new Set()
     let preparing = false
-    const setKey = () => (hasSet() ? 'set:' + rig.lamps[0].source : studioNow())
+    const setKey = () => (hasSet() ? setNow() : studioNow())
     async function prepareSet() {
         if (preparing) return
         preparing = true
@@ -418,6 +431,7 @@ async function start({resume, choice}) {
                 $('load').querySelector('strong').textContent = 'Preparing ' + $('room').textContent + '…'
                 $('load').hidden = false
                 await painted()
+                if (rig.place) await Promise.all([loadRoom(rig.room), $('orbit').clientWidth > 0 && mini.openRoom(rig.place)])
                 placeCamera(cam, ratio)
                 setup(rig, d, center, true, false)
                 updateSet()
@@ -1064,12 +1078,13 @@ async function start({resume, choice}) {
         prepare(group)
         dirty = true
     }
-    const hasSet = () => !!rig?.lamps[0]?.source && rig.scenery !== false
+    /** The photo has a set around the product: one with its own light, or a walk-in studio */
+    const hasSet = () => !!rig?.place || (!!rig?.lamps[0]?.source && rig.scenery !== false)
     const studioNow = () => (stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage)
-    /** What the picker has: `auto`, a studio, or `set:<source>` */
-    const setNow = () => (hasSet() ? 'set:' + rig.lamps[0].source : stage)
+    /** What the picker has: `auto`, a studio, `set:<source>` or `place:<id>` */
+    const setNow = () => (rig?.place ? 'place:' + rig.place : hasSet() ? 'set:' + rig.lamps[0].source : stage)
     const pictureTile = (data, name, picture, title = name) =>
-        `<button ${data} title="${title}"><div class="pic" style="background:url(${SETS}${picture}.webp) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${name}</span></button>`
+        `<button ${data} title="${title}"><div class="pic" style="background:url(${setPicture(picture)}) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${name}</span></button>`
     const setTiles = wanted =>
         sets
             .filter(([value]) => wanted(value))
@@ -1087,6 +1102,11 @@ async function start({resume, choice}) {
             preset(SOURCES_AT + ids.indexOf(value.slice(4)))
             return showSet()
         }
+        if (value.startsWith('place:')) {
+            preset(PLACES_AT + placeIDs.indexOf(value.slice(6)))
+            return showSet()
+        }
+        if (rig.place) Object.assign(rig, {place: undefined, room: 'studio'})
         stage = value
         if (rig.lamps[0]?.source) {
             rig.scenery = false
@@ -1118,7 +1138,7 @@ async function start({resume, choice}) {
     }
     function updateRoom() {
         const active = studioNow()
-        $('room').textContent = hasSet() ? rig.lamps[0].name + ' set' : sets.find(([value]) => value === active)[3]
+        $('room').textContent = hasSet() ? (rig.place ? places[rig.place].name : rig.lamps[0].name + ' set') : sets.find(([value]) => value === active)[3]
         $('sizeNow').querySelector('span').textContent = units(1)
         $('sizeNow').title = 'Set longest dimension · ' + units(1)
         $('room').title = 'Choose studio layout'
@@ -1990,6 +2010,7 @@ async function start({resume, choice}) {
         const tabs = ['Rigs', 'Lights', 'Rooms', 'Sources']
         const categories = [
             ['All lighting', ''],
+            ['Walk-in studios', placeIDs.map((_, j) => j + PLACES_AT).join(',')],
             ['Motivated lighting', ids.map((_, j) => j + SOURCES_AT).join(',')],
             [
                 'New in Studio',
@@ -2100,7 +2121,7 @@ async function start({resume, choice}) {
                 '<div class="sourceTools"><select id="sourceAction" aria-label="Apply source"><option value="rig">Replace rig</option><option value="add">Add one source</option></select></div>'
             )
             html('browse', ids.map(id => pictureTile(`data-source="${id}"`, sources[id][0], 'sources/' + id)).join(''))
-            all('[data-source]').forEach(b => b.classList.toggle('on', hasSet() && b.dataset.source === rig.lamps[0].source))
+            all('[data-source]').forEach(b => b.classList.toggle('on', hasSet() && !rig.place && b.dataset.source === rig.lamps[0].source))
             all('[data-source]').forEach(
                 (b, j) =>
                     (b.onclick = () => {
@@ -2304,10 +2325,12 @@ async function start({resume, choice}) {
         } else {
             html(
                 'contents',
-                '<div id="setTiles" class="tiles"><div class="kicker">Sets with their own light</div><p class="hint">They light the photo.</p>' +
+                '<div id="setTiles" class="tiles"><div class="kicker">Walk-in studios</div><p class="hint">The whole room is in the photo. The first lamp is its sun.</p>' +
+                    setTiles(value => value.startsWith('place:')) +
+                    '<div class="kicker">Sets with their own light</div><p class="hint">They light the photo.</p>' +
                     setTiles(value => value.startsWith('set:')) +
                     '<div class="kicker">Studios for your lights</div><p class="hint">The room around the equipment. The photo stays as it is.</p>' +
-                    setTiles(value => !value.startsWith('set:')) +
+                    setTiles(value => !/^(set|place):/.test(value)) +
                     '</div><label class="check"><input id="roomAuto" type="checkbox">Studio by the size of the subject</label>' +
                     materialPanel() +
                     '<strong>Backdrop tint</strong>' +
@@ -2387,7 +2410,7 @@ async function start({resume, choice}) {
     function looks() {
         const top = recommended
         const order = new Set([
-            ...(current >= SOURCES_AT && current < BUILT_IN ? ids.map((_, j) => SOURCES_AT + j) : []),
+            ...(current >= SOURCES_AT && current < PLACES_AT ? ids.map((_, j) => SOURCES_AT + j) : []),
             ...(top[models[subject]?.id] || []),
             ...rigs.keys(),
         ])
@@ -2437,6 +2460,10 @@ async function start({resume, choice}) {
                     continue
                 }
                 const light = recipe(i)
+                if (light.place) {
+                    pic.style.background = `url(${placePicture(light.place)}) center/cover no-repeat`
+                    continue
+                }
                 if (light.lamps[0].source) {
                     // a set is heavy to draw for its tile: its picture
                     pic.style.background = `url(${SETS}sources/${light.lamps[0].source}.webp) right center/200% auto no-repeat`
@@ -2664,7 +2691,7 @@ async function start({resume, choice}) {
         current = rigId
         rig = recipe(rigId)
     }
-    if (rigId >= SOURCES_AT && rigId < BUILT_IN) {
+    if (rigId >= SOURCES_AT && rigId < PLACES_AT) {
         lightTab = 3
         category = ''
     }
@@ -3042,6 +3069,7 @@ async function start({resume, choice}) {
                 scene,
                 camera,
                 setup,
+                paint,
                 prepare,
                 loadRoom,
                 d,
@@ -3103,6 +3131,7 @@ async function start({resume, choice}) {
                 camera,
                 root,
                 rawRoom,
+                placeNow,
                 exportMap,
                 canvas,
                 draw,

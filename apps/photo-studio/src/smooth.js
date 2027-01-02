@@ -70,6 +70,7 @@ export async function smoothPhoto(renderer, camera, width, height, paint, {step,
         for (let i = 0; i < count && !stale?.(); i++) {
             camera.setViewOffset(width, height, halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5, width, height)
             paint()
+            camera.clearViewOffset() // between the passes, others draw with this camera too
             renderer.copyFramebufferToTexture(shot)
             renderer.setRenderTarget(sum)
             renderer.autoClear = !i
@@ -82,6 +83,7 @@ export async function smoothPhoto(renderer, camera, width, height, paint, {step,
             step?.((i + 1) / count)
             if (!document.hidden) await new Promise(resolve => requestAnimationFrame(resolve))
         }
+        if (stale?.()) return count // what is on the canvas by now is newer
         show.material.uniforms.count.value = count
         show.render(renderer)
         return count

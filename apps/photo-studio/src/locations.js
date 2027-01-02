@@ -47,6 +47,7 @@ function exterior() {
     return vista
 }
 export function locationID(settings) {
+    if (settings.place) return null
     const id = settings.lamps[0]?.source
     return settings.scenery !== false && palette[id] ? id : null
 }

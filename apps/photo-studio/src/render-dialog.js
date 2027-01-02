@@ -134,8 +134,8 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
             photo.placeCamera(c, x / y)
         }
         pose(0)
-        const {scene, camera, renderer, root, rawRoom, d} = photo
-        return {scene, camera, renderer, root, rawRoom, d, rig, pose, denoise: +$('denoise').value}
+        const {scene, camera, renderer, root, rawRoom, placeNow, d} = photo
+        return {scene, camera, renderer, root, rawRoom, d, rig, place: placeNow(), pose, denoise: +$('denoise').value}
     }
     async function traceStill(x, y, samples) {
         const ticket = ++traceTicket
