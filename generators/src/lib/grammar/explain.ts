@@ -60,6 +60,7 @@ interface Op {name: string, args: string, block?: string}
 function opsOf(text: string): Op[] {
     const out: Op[] = []
     for (let i = 0; i < text.length;) {
+        if (text[i] === '[') { const e = close(text, i); out.push({name: '[', args: '', block: text.slice(i + 1, e - 1).trim()}); i = e; continue }
         const m = /^[\s,]*([A-Za-z_]\w*)\s*/.exec(text.slice(i))
         if (!m) { i++; continue }
         i += m[0].length
@@ -95,15 +96,25 @@ export function explainRules(text: string, rules: readonly RuleUse[], shape: (me
         if (!ops.length || ops[0].name === 'NIL') return 'a gap'
         return ops.some(o => o.name === 'I' || o.block !== undefined || KNOWN.has(o.name)) ? steps(ops).join(', ') : ops.map(o => plainName(o.name)).join(' and ')
     }
+    /** What a group makes, without how it is put there */
+    const grouped = (s: string): string => {
+        const ops = opsOf(s).filter(o => !FITS.has(o.name))
+        return ops.some(o => o.block !== undefined || KNOWN.has(o.name)) ? steps(ops).join(', ') : ops.map(o => plainName(o.name)).join(' and ')
+    }
     /** `a: A | b: B` as pairs */
     const pairs = (block: string) => cut(block, '|').map(p => { const [k, ...v] = cut(p, ':'); return v.length ? [k, v.join(':')] : ['', k] })
     const sides = (block: string) => pairs(block).map(([k, v]) => `${plainName(k || 'All').toLowerCase()}: ${called(v)}`).join(', ')
     const KNOWN = new Set(['Split', 'Repeat', 'Comp', 'Roof', 'Scatter', 'Offset', 'Attach', 'Pick', 'Extrude', 'Mat', 'I', 'Size', 'Translate', 'Rotate', 'Taper', 'Label', 'Align', 'Center'])
+    const FITS = new Set(['Size', 'Translate', 'Rotate', 'Align', 'Center'])
     const steps = (ops: Op[], self = ''): string[] => {
         const out: string[] = []
         let fitted = false, material = ''
+        // (the groups: several parts from one box, each put where it goes)
+        const placed = ops.filter(o => o.name === '[').map(o => grouped(o.block!))
         for (const {name, args, block = ''} of ops) {
-            if (name === 'Split') {
+            if (name === '[') {
+                if (placed.length) out.push(`make from the same box: ${placed.splice(0).join(', ')}`)
+            } else if (name === 'Split') {
                 out.push(`split ${AXIS[args.split(',')[0].trim()] ?? 'it'}: ` + pairs(block).map(([k, v]) => { const c = called(v), s = size(k); return c === 'a gap' ? c : s === 'the rest' ? `the rest ${c}` : s ? `${s} ${c}` : c }).join(', '))
             } else if (name === 'Repeat') {
                 const [axis, every] = cut(args, ','), s = size(every ?? '')
@@ -122,7 +133,7 @@ export function explainRules(text: string, rules: readonly RuleUse[], shape: (me
             else if (name === 'I') {
                 const id = args.replace(/"/g, ''), as = shape(id), it = plainName(id).toLowerCase(), stuff = plainName(material || ' ').toLowerCase()
                 out.push(`draw ${it === self || it === stuff ? 'it' : it}${as ? ` as ${as}` : ''}${material ? ` in ${stuff}` : ''}`)
-            } else if (name === 'Size' || name === 'Translate' || name === 'Rotate' || name === 'Align' || name === 'Center') {
+            } else if (FITS.has(name)) {
                 if (!fitted) out.push('fit it in place')
                 fitted = true
             } else if (name === 'Label' || name === 'NIL') continue

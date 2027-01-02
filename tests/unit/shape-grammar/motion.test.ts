@@ -15,7 +15,7 @@ function tree(name: string, params: Record<string, number>): Derivation {
     i.seed = g.seed!
     i.traces = []
     for (const [k, v] of Object.entries(params)) i.setAttr(k, v)
-    return derivation(i.derive(grammar.scopeNew([-w / 2, 0, -d / 2], [0, 0, 0, 1], [w, 0, d]), 'Lot') as any, i.traces as any)
+    return derivation(i.derive(grammar.scopeNew([-w / 2, 0, -d / 2], [0, 0, 0, 1], [w, 0, d]), g.root!) as any, i.traces as any)
 }
 const STORIES: [string, Step[], Derivation, number][] = [
     ...Object.entries(RUINS).map(([plan, steps]): [string, Step[], Derivation, number] => [`ruins ${plan}`, steps, tree('ruins', {Plan: +plan, Decay: 0}), 1]),

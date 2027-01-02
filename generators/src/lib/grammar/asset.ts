@@ -2,17 +2,18 @@
 // what a derivation and buildObject need.
 //
 // The text is the dialect of grammar.ts, one statement per line or over several: a statement starts on a line that
-// begins with a name or `attr`, `const`, `style`; a line that begins with white space, `|`, `}` or `)` (after any
+// begins with a name or `attr`, `const`, `style`; a line that begins with white space, `|`, `}`, `)`, `[` or `]` (after any
 // comment), or inside a block comment, continues it. Comments are `//` and `/* … */` (over lines too). A few `// @…` comment lines describe the grammar for its generator module:
 //
 //     // @label Detailed villa          the module's label
 //     // @doc A modern villa: …         its description
 //     // @credit TheJanusStream, …      who made the grammar (and its licence)
-//     // @lot 20 x 16                   the lot's default width and depth (metres)
+//     // @size 20 x 16                  the default width and depth it starts from (metres; `@lot` is the same)
+//     // @size 4.5 x 1.8 x 1.5          … and height: it starts from a box, not from flat ground
 //     // @seed 99                       the default seed
-//     // @root Lot                      the rule the lot starts from (default Lot)
+//     // @root Car                      the rule it starts from (default: Start, or Lot)
 //     // @param Floors 1..12 step 1 "Floors"   an attr's range, step and label in the panel
-//     // @param width 20..40 step 0.5           the lot's (`width`, `depth`)
+//     // @param width 20..40 step 0.5           the start's (`width`, `depth`, and `height` where its size has one)
 //
 // The registry: `{materials?: {<id>: {color: '#rrggbb', roughness?, metalness?, opacity?}}, meshes?: {<id>: 'stretch' |
 // 'round'}, roundSegments?, defaultMaterial?: {color, …}, pieces?: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}`.
@@ -140,8 +141,12 @@ export interface GrammarText {
      */
     stylePresets: Record<string, Record<string, number>>
     params: Record<string, GrammarParamSpec>
+    /** the width and depth it starts from (`@size`, or `@lot`) */
     lot?: [number, number]
+    /** the height it starts from, where its size has one; without, it starts from flat ground */
+    height?: number
     seed?: number
+    /** the rule it starts from: `@root`'s, else the rule `Lot` or `Start` there is (undefined: neither) */
     root?: string
     label?: string
     doc?: string
@@ -150,7 +155,7 @@ export interface GrammarText {
     tags?: string[]
 }
 
-const DIRECTIVES = ['label', 'doc', 'credit', 'tags', 'lot', 'seed', 'root', 'param']
+const DIRECTIVES = ['label', 'doc', 'credit', 'tags', 'size', 'lot', 'seed', 'root', 'param']
 
 /**
  * A text with its comments as spaces (newlines kept, `"…"` strings as they are, as the parser lexes them:
@@ -220,7 +225,7 @@ function mistake(src: string): string | undefined {
     if (!name || /^(attr|const|style)$/.test(name)) return
     if (!src.includes('-->')) return /->|=>|→/.test(src) ? `a rule's arrow has two dashes: ${name} --> …` : `a rule is written ${name} --> its steps`
     const count = (c: string) => src.split(c).length - 1
-    for (const [a, b] of ['{}', '()']) if (count(a) !== count(b)) return `${name}: ${count(a) > count(b) ? `a ${a} is not closed with ${b}` : `a ${b} too many`}`
+    for (const [a, b] of ['{}', '()', '[]']) if (count(a) !== count(b)) return `${name}: ${count(a) > count(b) ? `a ${a} is not closed with ${b}` : `a ${b} too many`}`
     // steps where only names of rules can be
     for (const [, body] of src.matchAll(/\{([^{}]*)\}/g)) for (const slot of body.split('|')) {
         const what = slot.replace(/^[^:]*:/, '').trim(), step = /^([A-Z]\w*)\s*\(/.exec(what)?.[1], after = what.replace(/^\w+\s*(\([^]*\))?/, '').trim()
@@ -232,6 +237,17 @@ function mistake(src: string): string | undefined {
         const near = STEPS.find(k => apart(k.toLowerCase(), word.toLowerCase()) <= 2)
         return `${name}: ${word} is no step${near ? ` (${near}?)` : ''}, so it is taken for another rule, and nothing can come after that`
     }
+    // two names of rules in a row
+    for (const [, a, b] of bare(src).matchAll(/\b([A-Z]\w*)\s+(?=([A-Z]\w*))/g)) if (!STEPS.includes(a) && !STEPS.includes(b)) {
+        return `${name}: nothing can come after the name of a rule (${a}). For both from the same box: [ ${a} ] [ ${b} ]`
+    }
+}
+
+/** A rule's body without its strings and what is in brackets */
+function bare(src: string): string {
+    let s = src.slice(src.indexOf('-->') + 3).replace(/"[^"]*"/g, ''), before
+    do { before = s; s = s.replace(/\([^()]*\)|\{[^{}]*\}/g, '') } while (s !== before)
+    return s
 }
 
 /** The statements of a CGA text and its `// @…` lines; a statement that does not parse is an error with its line */
@@ -240,13 +256,13 @@ export function parseGrammarText(text: string): GrammarText {
     const {code, inComment, directives} = blankComments(text)
     for (const d of directives) parseDirective(out, d.key, d.value, d.line)
     // the statements: from a line that starts one to the next. A line continues the statement before when it starts
-    // with white space, inside a block comment, or (after comments) with `|`, `}` or `)`. Comments are blanks here.
+    // with white space, inside a block comment, or (after comments) with `|`, `}`, `)`, `[` or `]`. Comments are blanks here.
     const starts: {line: number, src: string[]}[] = []
     const raws = text.split(/\r?\n/)
     code.forEach((line, i) => {
         const lead = line.trimStart()
         if (lead === '') return
-        if (starts.length && (inComment[i] || /^\s/.test(raws[i]) || /^[|})]/.test(lead))) starts[starts.length - 1].src.push(line)
+        if (starts.length && (inComment[i] || /^\s/.test(raws[i]) || /^[|})[\]]/.test(lead))) starts[starts.length - 1].src.push(line)
         else starts.push({line: i + 1, src: [line]})
     })
     const flats = new Map<string, Map<string, number>>(), styleLines = new Map<string, number>()
@@ -283,12 +299,14 @@ export function parseGrammarText(text: string): GrammarText {
         }
         out.stylePresets[name] = preset
     }
-    // a @param is of an attr, or of the lot (`width`, `depth`); its default (the attr's value, the @lot's) in its range
+    const rules = new Set(out.statements.flatMap(s => 'Rule' in s ? [s.Rule.name] : []))
+    out.root ??= ['Lot', 'Start'].find(r => rules.has(r))
+    // a @param is of an attr, or of the start's size; its default (the attr's value, the @size's) in its range
     for (const [name, spec] of Object.entries(out.params)) {
-        const lotSide = name === 'width' ? 0 : name === 'depth' ? 1 : undefined
+        const side = name === 'width' ? (out.lot ?? [16, 16])[0] : name === 'depth' ? (out.lot ?? [16, 16])[1] : name === 'height' ? out.height : undefined
         const attr = out.attrs.find(a => a.name === name)
-        if (lotSide === undefined && !attr) throw new GrammarAssetError(`grammar: @param ${name}`, `there is no attr ${name}`)
-        const value: number = lotSide !== undefined ? (out.lot ?? [16, 16])[lotSide] : attr!.value
+        if (side === undefined && !attr) throw new GrammarAssetError(`grammar: @param ${name}`, `there is no attr ${name}`)
+        const value: number = side ?? attr!.value
         if (value < spec.min || value > spec.max) {
             throw new GrammarAssetError(`grammar: @param ${name}`, `the default ${value} is outside ${spec.min}..${spec.max}`)
         }
@@ -313,12 +331,13 @@ function parseDirective(out: GrammarText, key: string, value: string, line: numb
         const v = number(value)
         if (!Number.isInteger(v) || v < 0) throw new GrammarAssetError(field, `${value} is not a whole number ≥ 0`)
         out.seed = v
-    } else if (key === 'lot') {
-        const m = /^(\S+)\s*x\s*(\S+)$/.exec(value)
-        if (!m) throw new GrammarAssetError(field, `${JSON.stringify(value)} is not "<width> x <depth>"`)
-        const w = number(m[1]), d = number(m[2])
-        if (w <= 0 || d <= 0) throw new GrammarAssetError(field, 'the lot\'s width and depth are > 0')
-        out.lot = [w, d]
+    } else if (key === 'lot' || key === 'size') {
+        const m = /^(\S+)\s*x\s*(\S+?)(?:\s*x\s*(\S+))?$/.exec(value)
+        if (!m) throw new GrammarAssetError(field, `${JSON.stringify(value)} is not "<width> x <depth>" or "<width> x <depth> x <height>"`)
+        const [w, d, h] = m.slice(1).map(s => s === undefined ? undefined : number(s))
+        if (w! <= 0 || d! <= 0 || h !== undefined && h <= 0) throw new GrammarAssetError(field, 'the width, depth and height are > 0')
+        out.lot = [w!, d!]
+        out.height = h
     } else {
         // @param Name min..max [step s] ["Label"]
         const m = /^([A-Za-z_][A-Za-z0-9_]*)\s+(\S+?)\.\.(\S+)(?:\s+step\s+(\S+))?(?:\s+"([^"]*)")?$/.exec(value)

@@ -82,7 +82,11 @@ describe('grammar golden (symbios-shape 0.5.0)', () => {
     })
 
     test('parseOps: the same ops or the same error', () => {
-        expect(mismatches(cases, c => c.input, c => c.ops, s => run(() => parseOps(s))).slice(0, 10)).toEqual([])
+        // (`[ … ]` is threepipe's own syntax, place.test.ts: the one text that opens with a [ is still an error, in other words)
+        const ours = cases.filter(c => /^\s*\[/.test(c.input))
+        expect(ours.map(c => c.input.trim().slice(0, 6))).toEqual(['[{:>3}'])
+        expect(() => parseOps(ours[0].input)).toThrow('Parse error')
+        expect(mismatches(cases.filter(c => !ours.includes(c)), c => c.input, c => c.ops, s => run(() => parseOps(s))).slice(0, 10)).toEqual([])
     })
 
     test('parseRule: the same rule or the same error', () => {

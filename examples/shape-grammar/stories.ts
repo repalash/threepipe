@@ -32,7 +32,7 @@ export interface Step {
 
 /** what grows or is put there last */
 export const LATE = ['Tree', 'Shrub', 'Jar', 'Tuft']
-const PLOT: Step = {say: 'Start with an empty plot.', rule: 'Lot', line: ['Lot']}
+const PLOT: Step = {say: 'Start with an empty plot.', rule: 'Lot', line: ['Lot']}, PAD: Step = {...PLOT, rule: 'Start', line: ['Start']}
 const AREAS = (what: string): Step => ({say: `Mark it out: a strip for trees at the back, an edge all round, and the middle for ${what}.`, rule: 'Lot', line: ['Grove', 'Ruin']})
 const YEARS = (rule: string): Step => ({say: 'Let a few hundred years pass. The dice decide what breaks.', rule, years: true})
 const CARVE: Step = {say: '', rule: '', carve: true}, GROW: Step = {say: 'Trees come up, and somebody leaves a jar or two.', rule: 'Grove', grow: true}
@@ -91,7 +91,7 @@ export const COTTAGE: Step[] = [PLOT,
     CARVE, {say: 'And the garden grows.', rule: 'Tufts', grow: true},
 ]
 
-export const ROCKET: Step[] = [PLOT,
+export const ROCKET: Step[] = [PAD,
     {say: 'Lay the pad: thick slabs, side by side.', rule: 'PadRow', set: [{rule: 'Ground'}], order: 'round'},
     {say: 'Four arms, to hold it until it goes.', rule: 'ClampAt', set: [{mesh: ['Disc'], rule: 'Scorch'}, {rule: 'ClampRing'}], order: 'round'},
     {say: 'Four engines in a square, and the ring that holds them.', rule: 'EngineRow', set: [{rule: 'Engines'}, {rule: 'Body', mesh: ['Tube'], not: ['Lower', 'Between', 'Upper', 'Cabin', 'Trim', 'Nose']}]},

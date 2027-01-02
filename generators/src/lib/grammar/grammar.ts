@@ -34,6 +34,8 @@ import {Pcg64} from './rng.js'
 const MAX_SPLIT_SLOTS = 256
 const MAX_COMP_CASES = 32
 const MAX_OPS = 1024
+/** How deep `[ … ]` groups may be in one another */
+const MAX_PLACE_DEPTH = 16
 const MAX_IDENTIFIER_LEN = 64
 /**
  * The most stochastic variants in one rule body (`A | B | C…`). Without it, a body could force unbounded allocations
@@ -1082,19 +1084,49 @@ function fail(e: NomErr): never {
     throw parseError(nomErrToString(e))
 }
 
+/** Whether a `[ … ]` group that ends with `op` can make something (or leave a snap plane): else it is a mistake */
+function endsPlace(op: ShapeOp | undefined): boolean {
+    if (op === undefined || typeof op === 'string') return false
+    return isTerminatingOp(op) || 'Place' in op || 'RegSnap' in op
+        || 'IfClear' in op || 'IfOccluded' in op || 'IfInside' in op || 'IfTouches' in op
+}
+
 /**
  * Parses a sequence of CGA operations separated by white space or newlines, e.g.
  * `parseOps('Extrude(10) Split(Y) { ~1: Floor | 2: Roof }')` gives two ops. Throws a `ShapeError`.
+ *
+ * `[ … ]` is a group (threepipe's, as CityEngine's push and pop): its ops run on a copy of the box, and what comes after
+ * it gets the box as it was. `[ Size(1, 2, 1) Leg ] [ Translate(0, 2, 0) Seat ]` makes both from the same box.
  */
 export function parseOps(input: string): ShapeOp[] {
+    return parseOpList(input, 0).ops
+}
+
+/** The ops up to the end of the input, or in a group (`depth` > 0) up to its `]` */
+function parseOpList(input: string, depth: number): {ops: ShapeOp[], rest: string} {
     let remaining = input
     const ops: ShapeOp[] = []
     for (;;) {
         const s = spaceOrComment(remaining)
         if (!s.ok) fail(s)
         remaining = s.rest
-        if (remaining.length === 0) break
+        if (remaining.length === 0) {
+            if (depth) throw parseError('a [ is not closed with ]')
+            break
+        }
+        if (remaining[0] === ']') {
+            if (!depth) throw parseError('a ] without its [')
+            if (!endsPlace(ops[ops.length - 1])) throw parseError('a [ … ] makes nothing: end it with the name of a rule or I("…")')
+            return {ops, rest: remaining.slice(1)}
+        }
         if (ops.length >= MAX_OPS) throw new ShapeError('CapacityOverflow')
+        if (remaining[0] === '[') {
+            if (depth >= MAX_PLACE_DEPTH) throw new ShapeError('CapacityOverflow')
+            const group = parseOpList(remaining.slice(1), depth + 1)
+            ops.push({Place: group.ops})
+            remaining = group.rest
+            continue
+        }
         const r = parseOp(remaining)
         if (!r.ok) fail(r)
         const terminates = isTerminatingOp(r.value)
@@ -1104,11 +1136,12 @@ export function parseOps(input: string): ShapeOp[] {
             // Anything after a terminal or branching op could never run: reject the rule instead of dropping it
             const after = spaceOrComment(remaining)
             if (!after.ok) fail(after)
+            if (depth && after.rest[0] === ']') continue
             if (after.rest.length !== 0) throw parseError('unreachable operations after terminal or branching op')
-            break
+            if (!depth) break
         }
     }
-    return ops
+    return {ops, rest: remaining}
 }
 
 // ── Stochastic rule helpers ──────────────────────────────────────────────────

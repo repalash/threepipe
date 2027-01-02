@@ -254,10 +254,12 @@ export class Interpreter {
     /**
      * Runs the ops of one rule invocation. Transformations change the scope in place; the first branching op
      * (Split, Comp, Repeat…) or terminal op (I, a rule reference) ends the body by queueing work items. A body
-     * that runs out of ops discards its shape (CGA's empty successor).
+     * that runs out of ops discards its shape (CGA's empty successor). A `Place` group runs on the shape as it is
+     * there, as a body of its own (`Center` is in the box the group got), and the body goes on with it unchanged;
+     * `forks` counts the body's children over its groups, so each gets a seed of its own.
      */
     private _applyOps(item: WorkItem, ops: ShapeOp[], params: [string, number][], seed: bigint,
-        globals: Map<string, number>, rng: Pcg64, queue: WorkQueue, model: ShapeModel): void {
+        globals: Map<string, number>, rng: Pcg64, queue: WorkQueue, model: ShapeModel, forks = {n: 0n, groups: false}): void {
         let scope = item.scope
         // The rule-entry scope, for `Center`
         const entryScope = item.scope
@@ -268,8 +270,7 @@ export class Interpreter {
         const {depth, split_i: splitI, split_n: splitN, rng_state: rngState} = item
         const ev = (e: Expr) => evalIn(e, scope, splitI, splitN, depth, params, globals, rng)
         // Sequential child seed states: one branching op runs per body, so ordinals are stable push-order indices
-        let childOrdinal = 0n
-        const fork = () => forkState(rngState, childOrdinal++)
+        const fork = () => forkState(rngState, forks.n++)
         const evArgs = (call: RuleCall) => (call.args ?? []).map(ev)
         const takeProfile = () => {
             const p = faceProfile
@@ -284,6 +285,12 @@ export class Interpreter {
         for (const op of ops) {
             if (op === 'Mirror') {
                 if (faceProfile) faceProfile = mirrorProfile(faceProfile)
+                continue
+            }
+            // ── A group: on a copy of the shape
+            if ('Place' in op) {
+                forks.groups = true
+                this._applyOps({...item, scope, taper, face_profile_override: faceProfile, material, label}, op.Place, params, seed, globals, rng, queue, model, forks)
                 continue
             }
             // ── Transformations
@@ -574,13 +581,15 @@ export class Interpreter {
                 const resolved: ResolvedRoofCase[] = []
                 for (const c of cases) resolved.push({selector: c.selector, name: c.rule.name, args: evArgs(c.rule)})
                 const target = {queue, model, maxTerminals: this.max_terminals}
+                // (a roof numbers its faces itself: in a body with groups it does so under a seed of its own)
+                const roofState = forks.groups ? fork() : rngState
                 // a footprint: roof-footprint.ts (a rectangle's but Flat as the box's, from its box)
                 if (scope.footprint && (config.roof_type === 'Flat' || !footprintIsRectangle(scope.footprint))) {
-                    applyFootprintRoof(config, resolved, scope, depth, material, target, splitI, splitN, rngState, label)
+                    applyFootprintRoof(config, resolved, scope, depth, material, target, splitI, splitN, roofState, label)
                     return
                 }
                 const box = scope.footprint ? scopeNew(scope.position, scope.rotation, scope.size) : scope
-                applyRoof(config, resolved, box, depth, material, target, splitI, splitN, rngState, spec.ridge_axis, label)
+                applyRoof(config, resolved, box, depth, material, target, splitI, splitN, roofState, spec.ridge_axis, label)
                 return
             } else if ('Attach' in op) {
                 // ── Branching: Attach: a flat scope at the same corner, its Y along the world axis

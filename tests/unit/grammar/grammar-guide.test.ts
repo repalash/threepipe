@@ -9,14 +9,16 @@ const make = (text: string, w: number, d: number, attrs: Record<string, number> 
     const g = parseGrammarText(text), i = grammarInterpreter(g)
     for (const [k, v] of Object.entries(attrs)) i.setAttr(k, v)
     const out: Record<string, number> = {}
-    for (const t of i.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [w, 0, d]), g.root ?? 'Lot').terminals) out[t.mesh_id] = (out[t.mesh_id] ?? 0) + 1
+    for (const t of i.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [w, g.height ?? 0, d]), g.root!).terminals) out[t.mesh_id] = (out[t.mesh_id] ?? 0) + 1
     return out
 }
 
-test('the stool, the back, the sliders, the variants, the ruined row, the ring', () => {
-    expect(blocks).toHaveLength(6)
-    const [stool, back, sliders, variants, row, ring] = blocks
+test('the stool, the chair, the back, the sliders, the car, the variants, the ruined row, the ring', () => {
+    expect(blocks).toHaveLength(8)
+    const [stool, chair, back, sliders, car, variants, row, ring] = blocks
     expect(make(stool, 0.4, 0.4)).toEqual({Leg: 4, Seat: 1})
+    expect(make(chair, 0.4, 0.4)).toEqual({Leg: 4, Seat: 1, Back: 1})
+    expect(make(car, 4.4, 1.8)).toEqual({Body: 1, Cabin: 1})
     expect(make(back, 0.4, 0.4)).toEqual({Slat: 5, Rail: 1})
     expect(make(back, 0.8, 0.4).Slat).toBe(10)
     expect(make(sliders, 0.4, 0.4, {Seat: 0.7})).toEqual({Leg: 4, SeatBoard: 1})
@@ -30,7 +32,7 @@ test('the stool, the back, the sliders, the variants, the ruined row, the ring',
 })
 
 test('the ring closes', () => {
-    const g = parseGrammarText(blocks[5]), l = grammarInterpreter(g).derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [6, 0, 6]), 'Lot').terminals.map(t => t.scope.position)
+    const g = parseGrammarText(blocks[7]), l = grammarInterpreter(g).derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [6, 0, 6]), g.root!).terminals.map(t => t.scope.position)
     for (const [i, p] of l.entries()) { const q = l[(i + 1) % l.length]; expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeCloseTo(1.07, 1) }
 })
 

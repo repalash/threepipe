@@ -23,12 +23,12 @@ step. Click any piece there to see the rules it came from.
 A stool is a seat on legs. Say that:
 
 ```cga
-Lot   --> Extrude(0.45) Split(Y) { ~1: Legs | 0.03: Seat }
+Start --> Extrude(0.45) Split(Y) { ~1: Legs | 0.03: Seat }
 Legs  --> Split(X) { 0.04: Row | ~1: NIL | 0.04: Row }
 Row   --> Split(Z) { 0.04: Leg | ~1: NIL | 0.04: Leg }
 ```
 
-- `Lot` is where it starts: a flat plot, as wide and deep as you ask for. `Extrude(0.45)` makes it a box 45 cm high.
+- `Start` is where it starts: flat ground, as wide and deep as you ask for. `Extrude(0.45)` makes it a box 45 cm high.
 - `Split(Y)` cuts the box from bottom to top. `0.03: Seat` is a part of 3 cm; `~1: Legs` gets the rest. Two parts with
   `~1` share the rest equally, `~2` gets twice as much as `~1`.
 - `X` goes from side to side, `Z` from back to front.
@@ -37,12 +37,30 @@ Row   --> Split(Z) { 0.04: Leg | ~1: NIL | 0.04: Leg }
 
 All sizes are metres.
 
+## Several parts from one box
+
+Not everything is a box cut up. The legs, the seat and the back of a chair are each put somewhere, and each needs the whole
+plot to know where. Square brackets give a part the box and take it back, so the next one gets it too:
+
+```cga
+// @size 0.4 x 0.4
+Start --> [ Size(scope.x, 0.42, scope.z) Legs ]
+          [ Translate(0, 0.42, 0) Size(scope.x, 0.03, scope.z) Seat ]
+          [ Translate(0, 0.45, 0) Size(scope.x, 0.4, 0.03) Back ]
+Legs  --> Split(X) { 0.04: Row | ~1: NIL | 0.04: Row }
+Row   --> Split(Z) { 0.04: Leg | ~1: NIL | 0.04: Leg }
+```
+
+- `Translate` moves the box (to the right, up, to the front), `Size` says how large it is.
+- What happens in the brackets stays there. A group ends with what it makes: the name of a rule, or `I("…")`.
+- `Center(X)` in a group puts the box in the middle of the one the group got.
+
 ## As many as fit
 
 `Repeat` cuts a box into parts of about one size, as many as fit. This is a back with slats:
 
 ```cga
-Lot   --> Extrude(0.4) Size(scope.x, scope.y, 0.03) Split(Y) { ~1: Slats | 0.07: Rail }
+Start --> Extrude(0.4) Size(scope.x, scope.y, 0.03) Split(Y) { ~1: Slats | 0.07: Rail }
 Slats --> Repeat(X, 0.08) { Cell }
 Cell  --> Split(X) { ~1: NIL | 0.03: Slat | ~1: NIL }
 ```
@@ -54,11 +72,11 @@ Make the plot wider and there are more slats. `scope.x`, `scope.y` and `scope.z`
 An `attr` is a number one can change from outside. A `// @param` line gives it a range, and the app a slider:
 
 ```cga
-// @lot 0.4 x 0.4
+// @size 0.4 x 0.4
 // @param Seat 0.3..0.8 step 0.01 "Seat height"
 attr Seat = 0.45
 
-Lot   --> Extrude(Seat) Split(Y) { ~1: Legs | 0.03: SeatBoard }
+Start --> Extrude(Seat) Split(Y) { ~1: Legs | 0.03: SeatBoard }
 Legs  --> Split(X) { 0.04: Row | ~1: NIL | 0.04: Row }
 Row   --> Split(Z) { 0.04: Leg | ~1: NIL | 0.04: Leg }
 
@@ -66,7 +84,16 @@ style BarStool { Seat = 0.75 }
 ```
 
 A `style` is a set of numbers with a name; it shows up as a preset. Other lines about the grammar itself: `// @label`,
-`// @doc`, `// @tags`, `// @credit`, `// @seed` and `// @root` (the rule to start from, if it is not `Lot`).
+`// @doc`, `// @tags`, `// @credit`, `// @seed` and `// @root` (the rule to start from, if it is not `Start`).
+
+`@size` is what it starts from, its width and its depth. With a height too it starts from a box, which needs no `Extrude`:
+
+```cga
+// @size 4.4 x 1.8 x 1.4
+Start --> Split(Y) { ~1: Body | ~1: Cabin }
+```
+
+In the grammars of buildings the first rule is often called `Lot`, and the size `@lot`. Both mean the same.
 
 ## Conditions and chance
 
@@ -75,7 +102,7 @@ A rule can have several variants. With conditions, the first one that is true is
 ```cga
 attr Back = 0.4
 
-Lot   --> when(Back < 0.05): NIL
+Start --> when(Back < 0.05): NIL
         | else: Extrude(Back) Posts
 Posts --> Repeat(X, 0.1) { Post }
 Post  --> 70% I("Straight") | 30% I("Curved")
@@ -89,7 +116,7 @@ A part knows its own place in its row: `split.i` counts from 0, and `split.n` is
 ```cga
 attr Decay = 0.5
 
-Lot    --> Extrude(3) Repeat(X, 1) { Column }
+Start  --> Extrude(3) Repeat(X, 1) { Column }
 Column --> when(split.i < split.n * Decay): Split(Y) { 1: Stone | ~1: NIL }
          | else: Stone
 ```
@@ -100,7 +127,7 @@ A rule may call itself, with a number that gets smaller. So one part is laid, th
 rule goes on. This is a ring of twelve stones:
 
 ```cga
-Lot      --> Translate(scope.x / 2, 0, scope.z / 2 - 2) Size(20, 0.5, 0.5) Ring(12)
+Start    --> Translate(scope.x / 2, 0, scope.z / 2 - 2) Size(20, 0.5, 0.5) Ring(12)
 Ring(k)  --> when(k < 0.5): NIL
            | else: Split(X) { 1.07: Stone | ~1: Turn(k - 1) }
 Turn(k)  --> Rotate(1, 0, -0.268, 0) Ring(k)
@@ -173,6 +200,7 @@ your own page.
 - **A rule's arguments are worked out before it gets its box.** In `Repeat(Y, 1) { Row(split.i) }` every row gets the number
   of the rule that repeats, not its own. Read `split.i` inside `Row`.
 - **A rule ends with the step that makes boxes.** After `Split`, `Repeat`, `I("…")` or the name of a rule nothing can follow.
+  For two parts from the same box, put each in square brackets: `[ Leg ] [ Seat ]`.
 - **Parts that must fit have to fit.** Fixed sizes that add up to more than the box are an error; leave one part `~1`.
 - An error names its line, or the rule and the size of the box it was given.
 

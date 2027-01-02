@@ -32,7 +32,7 @@ export interface GrammarPart {
 
 /** Rules that divide space and are nothing themselves (their names cleaned: `ruleName`) */
 const LAYOUT = new RegExp('^(' + [
-    'Lot', 'Lot (plan|body|flat|ground area)', '(.* )?(plan|site|area|zone|margin|inset|cell|col|cols|column of|row|rows|mid|middle|half|halves|near|far|side|sides|left|right|front|back|slot|gap|flat|face|faces|above|below|inner|outer|upper|lower|part|parts|x|z|y)',
+    'Start', 'Lot', 'Lot (plan|body|flat|ground area)', '(.* )?(plan|site|area|zone|margin|inset|cell|col|cols|column of|row|rows|mid|middle|half|halves|near|far|side|sides|left|right|front|back|slot|gap|flat|face|faces|above|below|inner|outer|upper|lower|part|parts|x|z|y)',
     'Grounds?', 'Works', 'Tiers?', 'Storeys?', 'Storey walls', 'Bays?', 'Core', 'Inside', 'Building', 'House', 'Main', 'Body', 'Middle', 'Site ?[xz]?', 'Lay ?out', 'Rest', 'Level ?\\d*', 'Fill', 'Pick', 'Maybe .*',
     'Tier (low|high|mid|top)', 'Slot [a-z]\\d?', 'Plan .*', 'Place', '(front|back|side) layout', '(front|back|side|mid) (plot|band|strip|edge)', 'Edge', 'Centred', 'Plan', 'Jettied', 'Step \\d ?top', 'Hall pad', '(front|back|left|right|side) top', 'Lot ground area',
 ].join('|') + ')$', 'i')

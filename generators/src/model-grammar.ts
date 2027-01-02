@@ -44,9 +44,9 @@ export function attrParam(name: string, value: number, spec?: GrammarText['param
     return {...p, min: lo, max: hi, step: stepFor(value)}
 }
 
-/** A lot side's parameter: the range of its `// @param width|depth` line, else from a quarter to four times its default */
+/** The parameter of a side it starts from: the range of its `// @param width|depth|height` line, else from a quarter to four times its default */
 function lotParam(label: string, value: number, spec?: GrammarText['params'][string]): GeneratorParam {
-    const p: GeneratorParam = {type: 'number', default: value, label: spec?.label ?? label, doc: `The lot's ${label.toLowerCase()} (m)`, group: 'shape'}
+    const p: GeneratorParam = {type: 'number', default: value, label: spec?.label ?? label, doc: `The ${label.toLowerCase()} it starts from (m)`, group: 'shape'}
     if (spec) return {...p, min: spec.min, max: spec.max, step: spec.step ?? (value < 5 ? 0.1 : 0.5)}
     return {...p, min: value / 4, max: value * 4, step: value < 5 ? 0.1 : 0.5}
 }
@@ -93,16 +93,18 @@ export interface GrammarModuleInfo {
     extras?: Record<string, any>
 }
 
-/** The parameters of a grammar: its attrs and the lot (`width`, `depth`) */
+/** The parameters of a grammar: its attrs and the size it starts from (`width`, `depth`, and `height` where it has one) */
 export function grammarParams(grammar: GrammarText): Record<string, GeneratorParam> {
     const params: Record<string, GeneratorParam> = {}
     for (const {name, value} of grammar.attrs) {
         if (RESERVED.includes(name)) throw new Error(`grammar: the attr ${name} has the name of a parameter of the module (${RESERVED.join(', ')})`)
+        if (name === 'height' && grammar.height !== undefined) throw new Error('grammar: the attr height has the name of the height it starts from (its @size has one)')
         params[name] = attrParam(name, value, grammar.params[name])
     }
     const [w, d] = grammar.lot ?? [16, 16]
     params.width = lotParam('Width', w, grammar.params.width)
     params.depth = lotParam('Depth', d, grammar.params.depth)
+    if (grammar.height !== undefined) params.height = lotParam('Height', grammar.height, grammar.params.height)
     params.footprint = footprintParam
     params.show = showParam
     params.part = partParam
@@ -310,11 +312,13 @@ function buildSketch(tp: Threepipe, grammar: GrammarText, params: Record<string,
 
 /** The model of these parameters on its lot, or the `part` of it that is asked for: the same in every view */
 function derive(grammar: GrammarText, params: Record<string, any>, seed: number, root: string, withAttrs: boolean) {
+    // (a module's `height` is the start's only where its size has one: else it is an attr of that name, if any)
+    const height = withAttrs && grammar.height === undefined ? 0 : params.height ?? 0
     const interp = grammarInterpreter(grammar)
     if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
     const footprint = parseFootprintParam(params.footprint)
-    const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
+    const lot = footprint ? scopeFromFootprint(footprint, height) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, height, params.depth])
     if (params.part) interp.traces = []
     const whole = derived(interp, lot, root)
     // one part of it: its terminals only, and what it is made of
@@ -425,7 +429,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
 /**
  * The generator module of one grammar: `export const {generator, generate} = grammarModule(text, registry, info)`.
  * The text and registry are parsed and checked here (a bad one fails the import); the parameters are the grammar's
- * attrs (ranges from its `// @param` lines), the lot (`// @lot`), the seed (`// @seed`); its presets its styles (each
+ * attrs (ranges from its `// @param` lines), the size it starts from (`// @size`), the seed (`// @seed`); its presets its styles (each
  * the values of every attr: the declared defaults with the style's overrides, through its `extends`).
  */
 export function grammarModule(text: string, registryJson: string | object, info: GrammarModuleInfo): {
@@ -453,6 +457,9 @@ export function grammarModule(text: string, registryJson: string | object, info:
     }
 }
 
+/** A side of any thing, a cup or a castle: the plugin clamps to it, so not a range around the default */
+const ANY_SIZE = {min: 0.05, max: 64, step: 0.05}
+
 export const generator: GeneratorInfo = {
     name: 'model-grammar',
     label: 'Grammar',
@@ -462,9 +469,10 @@ export const generator: GeneratorInfo = {
     params: {
         grammar: {type: 'string', default: SIMPLE, label: 'Grammar', doc: 'The CGA text: rules, attrs, consts, styles', group: 'shape'},
         registry: {type: 'string', default: '{}', label: 'Registry', doc: 'JSON: {materials: {<id>: {color, roughness, metalness, opacity} | {catalog, url, scale, rotate, tint, color}}, meshes: {<id>: \'stretch\' | \'round\'}, roundSegments, defaultMaterial, pieces: {<id>: {url, fit, rotate, size, offset, key} | {gen, depth, variants, …its params}}}', group: 'look'},
-        root: {type: 'string', default: 'Lot', label: 'Root rule', doc: 'The rule the lot starts from', group: 'shape'},
-        width: lotParam('Width', 16),
-        depth: lotParam('Depth', 16),
+        root: {type: 'string', default: '', label: 'Root rule', doc: 'The rule it starts from; empty: Start, or Lot', group: 'shape'},
+        width: lotParam('Width', 16, ANY_SIZE),
+        depth: lotParam('Depth', 16, ANY_SIZE),
+        height: {type: 'number', default: 0, min: 0, max: 64, step: 0.1, label: 'Height', doc: 'The height it starts from (m): 0 is flat ground', group: 'shape'},
         footprint: footprintParam,
         show: showParam,
         part: partParam,
@@ -480,6 +488,6 @@ export async function generate({params, seed, viewer, provided}: GenerateContext
     const grammar = parsed?.text === text ? parsed.grammar : parseGrammarText(text)
     parsed = {text, grammar}
     // the grammar's own attrs take their declared values (the generic module has no parameters for them)
-    const made = await build(provided.threepipe as Threepipe, viewer, grammar, params.registry, params, seed, params.root, 'model-grammar', false)
+    const made = await build(provided.threepipe as Threepipe, viewer, grammar, params.registry, params, seed, params.root || grammar.root || 'Lot', 'model-grammar', false)
     return params.part ? withRules(made, text, parseGrammarRegistry(params.registry)) : made
 }

@@ -448,6 +448,8 @@ export interface FitCandidate {
  *   volume, from the shape's random stream.
  * - `{Polygon: points}`: a polygonal face profile for the next terminal, points in normalized [0, 1]² coordinates.
  * - `{Attach: {world_axis, cases}}`: projects a scope out of a sloped face, its Y along `world_axis`.
+ * - `{Place: ops}` (threepipe's, as CityEngine's `[ … ]`; not upstream's): runs the ops on a copy of the scope, and the
+ *   body goes on with the scope as it was: several parts from one box.
  */
 export type ShapeOp =
     | {Extrude: Expr}
@@ -481,6 +483,7 @@ export type ShapeOp =
     | {Scatter: {volume: boolean, count: Expr, rule: RuleCall}}
     | {Polygon: DVec2[]}
     | {Attach: {world_axis: Vec3, cases: AttachCase[]}}
+    | {Place: ShapeOp[]}
 
 /** The variant name of an op (`"Extrude"`, `"Mirror"`, …). */
 export function shapeOpKind(op: ShapeOp): string {

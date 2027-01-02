@@ -26,7 +26,7 @@ test.each(['ruins', 'cottage', 'rocket'])('%s: two dozen others, each within the
         const i = grammar.grammarInterpreter(g)
         i.seed = o.seed
         for (const a of g.attrs) i.setAttr(a.name, o.params[a.name])
-        expect(i.derive(grammar.scopeNew([0, 0, 0], [0, 0, 0, 1], [o.params.width, 0, o.params.depth]), 'Lot').terminals.length).toBeGreaterThan(20)
+        expect(i.derive(grammar.scopeNew([0, 0, 0], [0, 0, 0, 1], [o.params.width, 0, o.params.depth]), g.root!).terminals.length).toBeGreaterThan(20)
     }
 })
 
@@ -65,10 +65,10 @@ test('a ray meets a turned box where it stands, and a piece knows its rules up t
     expect(hit(new Vector3(3, 0, 0), new Vector3(0, 0, -1), o)).toBe(Infinity)
     const g = grammar.parseGrammarText(text('rocket')), i = grammar.grammarInterpreter(g)
     i.traces = []
-    const tree = derivation(i.derive(grammar.scopeNew([0, 0, 0], [0, 0, 0, 1], [g.lot![0], 0, g.lot![1]]), 'Lot') as any, i.traces as any)
+    const tree = derivation(i.derive(grammar.scopeNew([0, 0, 0], [0, 0, 0, 1], [g.lot![0], 0, g.lot![1]]), g.root!) as any, i.traces as any)
     for (const n of tree.leaves) {
         const way = lineage(n)
-        expect(way.at(-1)!.rule).toBe('Lot')
+        expect(way.at(-1)!.rule).toBe('Start')
         for (const {rule, branch} of way) expect(grammar.explainRules(text('rocket'), [{rule, branch}])[0]?.says.length, rule).toBeGreaterThan(0)
     }
 })

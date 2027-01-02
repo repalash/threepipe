@@ -6,7 +6,7 @@
  * are checked, their errors naming the field.
  */
 import {afterAll, beforeAll, describe, expect, test, vi} from 'vitest'
-import {EventDispatcher, LoadingManager} from 'three'
+import {Box3, EventDispatcher, LoadingManager, Vector3} from 'three'
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -168,12 +168,12 @@ describe('the grammar modules', () => {
         // the same model as the grammar derived directly
         const interp = grammarInterpreter(grammar)
         interp.seed = info.seed
-        const model = interp.derive({position: [0, 0, 0], rotation: [0, 0, 0, 1], size: [grammar.lot![0], 0, grammar.lot![1]]}, 'Lot')
+        const model = interp.derive({position: [0, 0, 0], rotation: [0, 0, 0, 1], size: [grammar.lot![0], 0, grammar.lot![1]]}, grammar.root!)
         // (but those a post stage replaces: the details stage's paths, laid as pavers)
         const stages = grammarStages(parseGrammarRegistry(readGrammar(name).registry))
         const dropped = model.terminals.filter(t => stages.some(s => s.stage.drops?.(t, s.options))).length
         expect(terminalsOf(object)).toBe(model.terminals.length - dropped)
-        expect(plugin.resultOf(object)?.extras).toMatchObject({grammar: 'model-grammar-' + name, terminals: model.terminals.length, root: 'Lot'})
+        expect(plugin.resultOf(object)?.extras).toMatchObject({grammar: 'model-grammar-' + name, terminals: model.terminals.length, root: grammar.root})
         expect(plugin.resultOf(object)?.extras.dropped).toBe(dropped || undefined)
         // the lot centred on the origin; the building on it (roofs and walls stand out of it a little)
         const [w, d] = grammar.lot!
@@ -258,7 +258,7 @@ function modelOf(grammar: GrammarText, attrs: Record<string, number>, seed: numb
     const interp = grammarInterpreter(grammar)
     for (const a of grammar.attrs) interp.setAttr(a.name, attrs[a.name] ?? a.value)
     interp.seed = seed
-    return interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), 'Lot')
+    return interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), grammar.root!)
 }
 const count = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id === id).length
 const SEEDS = [0, 1, 2, 3, 4]
@@ -324,7 +324,7 @@ describe('things that are no buildings', () => {
     })
 
     test('a chair: its seat is as high as asked for, no back makes it a stool, arms come in pairs, a long one has more legs and slats', () => {
-        const at = (attrs: Record<string, number>, w = 0.48) => { const i = grammarInterpreter(chair); for (const a of chair.attrs) i.setAttr(a.name, attrs[a.name] ?? a.value); return i.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [w, 0, 0.5]), 'Lot') }
+        const at = (attrs: Record<string, number>, w = 0.48) => { const i = grammarInterpreter(chair); for (const a of chair.attrs) i.setAttr(a.name, attrs[a.name] ?? a.value); return i.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [w, 0, 0.5]), chair.root!) }
         for (const Seat of [0.3, 0.45, 0.8]) expect(top(at({Seat, Back: 0}))).toBeCloseTo(Seat, 6)
         expect(count(at({Back: 0}), 'Leg')).toBe(4)
         expect(count(at({Arms: 1}), 'Seat')).toBe(3)
@@ -437,10 +437,16 @@ describe('our grammars', () => {
 })
 
 describe('the generic module (model-grammar)', () => {
+    test('a small thing is as small as asked for (the plugin clamps to a parameter\'s range)', async() => {
+        const plugin = setup(), module = await load(plugin, trusted + 'model-grammar.mjs')
+        await plugin.regenerate(module, {params: {grammar: 'Start --> Extrude(0.45) I("Stool")', width: 0.4, depth: 0.3}})
+        expect(new Box3().setFromObject(module).getSize(new Vector3()).toArray().map(v => +v.toFixed(3))).toEqual([0.4, 0.45, 0.3])
+    })
+
     test('builds a text and a registry; by default symbios-shape\'s simple building', async() => {
         const plugin = setup()
         const module = await plugin.module(trusted + 'model-grammar.mjs')
-        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint', 'show', 'part'])
+        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'height', 'footprint', 'show', 'part'])
         const simple = await load(plugin, trusted + 'model-grammar.mjs')
         // 2 columns and a shop front, 6 windows on each of 2 floors, a roof
         expect(terminalsOf(simple)).toBe(16)
@@ -490,10 +496,10 @@ describe('the asset: the registry and the text, checked', () => {
 
     test('text errors name the line', () => {
         expect(err(() => parseGrammarText('Lot --> Extrude(3) A\n\n// a comment\nA --> Split(Q) { 1: B }'))).toMatch(/^grammar:4: /)
-        expect(err(() => parseGrammarText('// @floors 3\nLot --> I("A")'))).toBe('grammar:1 @floors: unknown (one of @label, @doc, @credit, @tags, @lot, @seed, @root, @param)')
+        expect(err(() => parseGrammarText('// @floors 3\nLot --> I("A")'))).toBe('grammar:1 @floors: unknown (one of @label, @doc, @credit, @tags, @size, @lot, @seed, @root, @param)')
         expect(err(() => parseGrammarText('// @param Floors 1..4\nLot --> I("A")'))).toBe('grammar: @param Floors: there is no attr Floors')
         expect(err(() => parseGrammarText('// @param Floors 4..1\nattr Floors = 2'))).toBe('grammar:1 @param: min 4 > max 1')
-        expect(err(() => parseGrammarText('// @lot 10 by 4\nLot --> I("A")'))).toBe('grammar:1 @lot: "10 by 4" is not "<width> x <depth>"')
+        expect(err(() => parseGrammarText('// @lot 10 by 4\nLot --> I("A")'))).toBe('grammar:1 @lot: "10 by 4" is not "<width> x <depth>" or "<width> x <depth> x <height>"')
         expect(err(() => parseGrammarText('// @seed -1'))).toBe('grammar:1 @seed: -1 is not a whole number ≥ 0')
         expect(err(() => parseGrammarText('const H = 3\nattr F = 2\nstyle Tall { H = 9 }'))).toBe('grammar:3: style Tall sets H, which is not an attr')
         expect(err(() => parseGrammarText('attr F = 2\nstyle Tall extends Big { F = 9 }'))).toBe('grammar:2: style Tall extends unknown style Big')

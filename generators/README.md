@@ -94,7 +94,7 @@ examples (MIT, TheJanusStream), with their colours.
   pieces: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}` (a material id is a `Mat("…")` of the text, a mesh id
   an `I("…")`; a 'stretch' mesh gets UVs once per face, a 'round' one an elliptical prism; a piece draws the mesh id
   as a model file of the catalog, an https URL on files.threepipe.org). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
-  `// @lot 20 x 16` (the lot's default size, else 16 x 16), `// @seed 99`, `// @root Lot`, and `// @param Floors
+  `// @size 20 x 16` (the width and depth it starts from, else 16 x 16; with a third number, a height, it starts from a box; `@lot` is the same), `// @seed 99`, `// @root Car` (else the rule `Start`, or `Lot`), and `// @param Floors
   2..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
   from 1 for a whole number). `// @param width 20..80` and `// @param depth 16..64` are the lot sliders' ranges (else
   a quarter to four times the lot): set them where the grammar's fixed sizes need a smallest lot. A default outside
