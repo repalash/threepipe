@@ -1,4 +1,4 @@
-import {addRig, BUILT_IN, recipe, rigs} from '../recipes.js'
+import {addRig, BUILT_IN, SOURCES_AT, recipe, rigs} from '../recipes.js'
 import {parseSetup, readLighting} from '../setup.js'
 
 // Positions are fractions of the subject's longest dimension. Keyframe
@@ -39,6 +39,7 @@ export const templates = [
     ['gallery', 'Saved shots'],
     ['loop', 'Seamless spin'],
     ['current', 'Current photo'],
+    ['source', 'Animate light'],
 ]
 export const formats = ['16:9', '9:16', '1:1', '4:5', '3:2']
 export const speed = ['Smooth', 'Linear', 'Fast start', 'Slow start']
@@ -59,6 +60,9 @@ export function locate(p, time) {
     }
 }
 export const nameOf = id => library.find(v => v[0] === id)?.[1] || 'Shot'
+/** The name of a shot: its move, and that its light changes. */
+export const titleOf = c =>
+    c.from != null && c.from !== c.to ? 'Moving light' + (c.move === 'still' ? '' : ' · ' + nameOf(c.move)) : nameOf(c.move)
 export function clip(take, move = 'push', seconds = 3, rig = -1) {
     return {
         take: structuredClone(take),
@@ -89,7 +93,7 @@ export function build(api, kind) {
         version: 1,
         subject: id,
         model: title,
-        format: short ? '9:16' : kind === 'current' && formats.includes(takes[0].c.aspect) ? takes[0].c.aspect : '16:9',
+        format: short ? '9:16' : formats.includes(takes[0].c.aspect) ? takes[0].c.aspect : '16:9',
         clips: [],
     }
     const add = (m, t, n = 0, r = -1) => {
@@ -97,7 +101,14 @@ export function build(api, kind) {
         p.clips.push(c)
         return c
     }
-    if (kind === 'current') add('still', 3)
+    if (kind === 'source') {
+        const c = add('still', 4),
+            i = api.lightIndex >= 0 ? api.lightIndex : takes[0].lighting.lamps.findIndex(l => l.source)
+        if (i < 0) c.rig = SOURCES_AT + 3
+        c.channel = Math.max(0, i)
+        c.from = 0.13
+        c.to = 0.91
+    } else if (kind === 'current') add('still', 3)
     else if (kind === 'gallery') takes.slice(1, 17).forEach((_, i) => add(['push', 'arc', 'sweep', 'pull'][i % 4], 3, i + 1))
     else if (kind === 'loop') add('turn', 6)
     else if (watch) {
@@ -148,7 +159,7 @@ export function build(api, kind) {
             ['sweep', 0],
         ]
         plan.forEach(([m, n, r], i) => {
-            const c = add(i === 0 && short ? 'push' : m, short ? [1, 1.5, 1.5, 2][i] : [2.5, 2.5, 3, 4][i], n, r)
+            const c = add(i === 0 && short ? 'push' : m, short ? [1, 1.5, 1.5, 2][i] : [2.5, 2.5, 3, 4][i], n, api.ownLight ? -1 : r)
             if (i === 3) {
                 c.title = title.slice(0, 36)
                 c.line = ''
@@ -352,6 +363,11 @@ export function evaluate(c, u, ar, api) {
     const viewH = (cam.dist * 32) / (cam.zoom * cam.lens * Math.min(1, ar))
     cam.x += val('x') * viewH * ar
     cam.y += val('y') * viewH
+    const lamp = light.lamps[c.channel ?? 0]
+    if (lamp?.source && Number.isFinite(c.from) && Number.isFinite(c.to)) {
+        lamp.amount = mix(c.from, c.to, f)
+        if (lamp.source === 'candles') lamp.ev += 0.17 * Math.sin(u * 55) + 0.08 * Math.sin(u * 109)
+    }
     light.exposure += c.exposure
     light.lamps[0].angle += c.light * (f - 0.5)
     return {cam, light, rot, lift, variant}
@@ -406,6 +422,7 @@ export function readProject(data, api) {
         index(take.variant, last)
         return {
             take,
+            ...(c.from == null ? {} : {channel: index(c.channel ?? 0, 7), from: number(c.from, 0, 1), to: number(c.to, 0, 1)}),
             move: c.move,
             seconds: number(c.seconds, 0.5, 12),
             rig: typeof c.rig === 'string' ? rigOf(c) : index(c.rig, rigs.length - 1, -1),

@@ -5,6 +5,13 @@ import type {GLTFExporter2Options} from './GLTFExporter2'
 import {getEmptyMeta, isNonRelativeUrl, ThreeSerialization} from '../../utils'
 import {IMaterial} from '../../core'
 
+declare module 'three/examples/jsm/exporters/GLTFExporter.js' {
+    interface GLTFWriter {
+        /** Writes one object as a glTF node, with its children; `null` leaves it out. Missing from three-types-modded 0.168.10005. */
+        processNode(object: Object3D): number | null
+    }
+}
+
 export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
     /**
@@ -120,13 +127,27 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         object.userData = userData
     }
 
+    /** The objects given to {@link write}; one of them is written even when it is marked `excludeFromExport`. */
+    protected _exportRoots = new Set<Object3D>()
+
     processObjects(objects: Object3D[]) {
+        this._exportRoots = new Set(objects)
         if (objects.length === 1 && objects[0]?.userData.rootSceneModelRoot) {
             // objects[0].isScene = true
             this.processScene(objects[0])
             // delete objects[0].isScene
         } else
             super.processObjects(objects)
+    }
+
+    /**
+     * Leaves out objects marked `userData.excludeFromExport`, with their children, unless the object itself is what is
+     * exported. Hiding them was not enough: with `onlyVisible: false` (threepipe's default) GLTFWriter writes hidden
+     * nodes too, so other viewers showed them and the file carried them.
+     */
+    processNode(object: Object3D): number | null {
+        if (object.userData?.excludeFromExport && !this._exportRoots.has(object)) return null
+        return super.processNode(object)
     }
 
     protected _defaultMaterial = new MeshStandardMaterial()

@@ -134,7 +134,7 @@ function addFill(shader) {
             vec2 h = vec2(x,p.z) / max(radii, vec2(1.));
             vec2 h2 = h*h;
             float edge = 10. * (1. - dot(h2, vec2(1.)) + .64*min(1.,h2.x*h2.y));
-            float base = p.y - (14.5 + .145*x + .0024*x*x);
+            float base = p.y - (sourceUV[0].x>.5?6.5+.047*x+.0011*x*x:14.5+.145*x+.0024*x*x);
             float top = 92.5 + .6*exp(-max(0.,edge)*2.) - p.y;
             return min(edge, min(base, top));
         }
@@ -149,7 +149,7 @@ function addFill(shader) {
                 wall += max(0., 1. - abs(d)*1.7);
                 last = d;
             }
-            vec3 density = vec3(.0016,.015,.057);
+            vec3 density = vec3(.0021,.022,.101);
             return exp(-density*(4.25*path) - vec3(.022,.044,.065)*min(wall,5.));
         }
     ` +
@@ -206,6 +206,36 @@ function addFill(shader) {
         flaskLight=mix(flaskLight,vec3(.12,.042,.003),.8*rimMask*(1.-smoothstep(.01,.085,border)));
         flaskLight+=vec3(1.,.68,.31)*rimMask*exp(-border*border*2900.)*1.35;
         float fres=pow(1.-abs(dot(incoming,normalize(flaskN))),3.);
+        if(sourceUV[0].x>.5){
+           vec3 lightReturn=vec3(0.);
+           for(int j=0;j<8;++j){
+             vec3 incident=activeFlux[j];
+             if(dot(incident,incident)<.00001)continue;
+             float reach=beamAt(j,shadowWorld);
+             lightReturn+=incident*(.28+.72*reach);
+           }
+           
+           float collector=pow(1.-abs(dot(incoming,normalize(flaskN))),1.3);
+           float baseFocus=exp(-pow(abs(flaskP.y-12.)*.049,2.));
+           vec3 warm=vec3(1.,.56,.084);
+           vec3 transmitted=lightReturn/(vec3(11.)+lightReturn);
+           // Rear surface and foot return, scaled by illumination through the vessel.
+           float topFall=.31+.69*(1.-smoothstep(18.,107.,flaskP.y));
+           float shoulderBand=pow(1.-abs(dot(incoming,normalize(flaskN))),.83);
+           // The curved rear wall collects light in the foot and the deep flutes.
+           float foot=smoothstep(0.,9.,flaskP.y);
+           float side=clamp(abs(dot(leave,incoming)),0.,1.);
+           float edgeReturn=pow(max(0.,1.-abs(dot(N,through))),1.45);
+           float focus=pow(abs(dot(normalize(flaskN),vec3(.78,.09,.616))),9.);
+           float lowKey=smoothstep(5.,8.,sourceUV[0].x);
+           transmitted*=.21+topFall*topFall*.83+shoulderBand*.32;
+           vec3 inner=transmitted*warm*(1.18-.61*collector+baseFocus*.21);
+           flaskLight=flaskLight*(.19+.31*side)*(.9-.41*lowKey)+inner*(.98-.39*lowKey);
+           flaskLight+=transmitted*vec3(1.,.46,.035)*(focus*1.9+edgeReturn*.8);
+           flaskLight*=mix(vec3(.22,.082,.028),vec3(1.),foot)*mix(vec3(1.,.52,.19),vec3(1.),smoothstep(.21,.96,side));
+           energy=mix(.13,1.,energy);
+           totalSpecular*=.83+.17*foot;
+        }
         totalDiffuse = mix((flaskLight*energy+vec3(.066,.041,.012)*envMapIntensity)*(1.-.83*fres)*flaskAbsorption(), vec3(.011,.006,.003), asterInk);
         totalSpecular *= 1. - .86*asterInk;
     `

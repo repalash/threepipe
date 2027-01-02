@@ -43,4 +43,7 @@ material.setDirty()
 // Disable
 material.userData._fragmentClippingExt!.clipEnabled = false
 material.setDirty()
+
+// Enable again, with the same mode and params
+FragmentClippingExtensionPlugin.AddFragmentClipping(material)
 ```

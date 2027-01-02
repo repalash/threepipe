@@ -78,5 +78,33 @@ export const goals = [
         elevation: 10,
         lens: 75,
     },
+    {
+        id: 'film',
+        name: 'Product film',
+        info: 'Shots, moves and titles',
+        image: 'meridian.webp',
+        sample: 'watch',
+        film: true,
+    },
+    {
+        id: 'portrait',
+        name: 'Portrait',
+        info: 'Shaped light · Portrait',
+        image: 'portrait.webp',
+        sample: 'portrait',
+        stage: 'Studio',
+        style: 37,
+        aspect: '4:5',
+        angle: 21,
+        elevation: 2,
+        lens: 100,
+    },
 ]
+/** The size in pixels of a photo or a film of this format: what the platforms take, and exact multiples of it. */
+const SIZES = {'1:1': [2048, 2048], '4:5': [1440, 1800], '9:16': [1440, 2560], '16:9': [2560, 1440], '3:2': [2400, 1600]}
+export function sizeOf(aspect, film = false) {
+    const [x, y] = SIZES[aspect] ?? SIZES['1:1'],
+        k = film ? 1080 / Math.min(x, y) : 1
+    return [Math.round(x * k), Math.round(y * k)]
+}
 export const byGoal = id => goals.find(g => g.id === id)

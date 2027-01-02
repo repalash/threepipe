@@ -2,7 +2,7 @@ import * as T from 'threepipe'
 
 // An analytic angular mask, evaluated in the optical frame of the fixture.
 // Angles are the full beam width. Offsets are fractions of the beam radius.
-export const profiles = ['Open', 'Spot', 'Window', 'Blinds', 'Slit', 'Split', 'Grid']
+export const profiles = ['Open', 'Spot', 'Window', 'Blinds', 'Slit', 'Split', 'Grid', 'Slats', 'Leaves', 'Door']
 export function defaults(l) {
     l.pattern ??= l.kind === 'spot' ? 1 : 0
     l.cone ??= l.kind === 'spot' ? 35 : 68
@@ -20,6 +20,26 @@ export function opticsFrame(light, lamp) {
 // CPU counterpart for the linear environment probe and the inspector preview.
 export function mask(x, y, p) {
     if (p.x === 0) return 1
+    if (p.x >= 7) {
+        const f = Math.max(0.004, p.z),
+            edge = t => {
+                const a = Math.min(1, Math.max(0, 0.5 - (0.5 * t) / f))
+                return a * a * (3 - 2 * a)
+            }
+        const a = p.w
+        const box = edge(Math.max(Math.abs(x), Math.abs(y)) - 1)
+        if (p.x === 7) return box * edge(Math.abs(y * 3.35 - Math.round(y * 3.35)) / 3.35 - a * 0.14925)
+        if (p.x === 9) return box * edge(Math.abs(x + 0.27 * (1 - a)) - 0.76 * a)
+        let gate = 1
+        for (let i = 0; i < 27; i++) {
+            const dx = x - 0.73 * Math.sin(i * 7.43) - 0.65 * (a - 0.5),
+                dy = y - 0.68 * Math.cos(i * 3.42)
+            const c = Math.cos(i * 7),
+                h = Math.sin(i * 7)
+            gate *= 1 - edge(Math.hypot(dx * c + dy * h, (-dx * h + dy * c) * 2.2) - 0.129)
+        }
+        return box * gate
+    }
     x -= p.w
     const u = Math.abs(x),
         v = Math.abs(y),
@@ -50,6 +70,20 @@ float cutEdge(float t,float f){return 1.-smoothstep(-f,f,t);}
 float beamMask(vec3 pt,vec4 param){
     if(param.x<.5)return 1.;
     if(pt.z>=0.)return 0.;
+    if(param.x>6.5){
+       vec2 p=pt.xy/(-pt.z*param.y);
+       float f=max(.004,param.z),a=param.w;
+       float gate=cutEdge(max(abs(p.x),abs(p.y))-1.,f);
+       if(param.x<7.5)return gate*cutEdge(abs(fract(p.y*3.35+.5)-.5)/3.35-.14925*a,f);
+       if(param.x>8.5)return gate*cutEdge(abs(p.x+.27*(1.-a))-.76*a,f);
+       for(int j=0;j<27;j++){
+           float i=float(j);
+           vec2 q=p-vec2(.73*sin(i*7.43)+.65*(a-.5),.68*cos(i*3.42));
+           vec2 dir=vec2(cos(i*7.),sin(i*7.));
+           gate*=1.-cutEdge(length(vec2(dot(q,dir),dot(q,vec2(-dir.y,dir.x))*2.2))-.129,f);
+       }
+       return gate;
+    }
     vec2 xy=pt.xy/(-pt.z*param.y)-vec2(param.w,0.);
     vec2 q=abs(xy);
     float f=max(.004,param.z);

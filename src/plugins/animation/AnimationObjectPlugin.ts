@@ -496,6 +496,7 @@ export class AnimationObjectPlugin extends AViewerPluginSync<AnimationObjectPlug
     }
 
     onRemove(viewer: ThreeViewer) {
+        viewer.timeline.removeEventListener('update', this._viewerTimelineUpdate)
         this._cleanUpUiConfig(viewer.scene)
 
         viewer.object3dManager.removeEventListener('objectAdd', this._objectAdd)

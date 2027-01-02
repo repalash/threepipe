@@ -21,7 +21,7 @@
     box-shadow: inset 0 0 0 4px #ff8837;
 }
 .goalPage {
-    width: min(1100px, 92%, 132dvh);
+    width: min(1280px, 92%, 158dvh);
     margin: auto;
     padding-bottom: 20px;
 }
@@ -89,7 +89,7 @@
 }
 #goalGrid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: clamp(12px, 2dvh, 23px);
 }
 #goalGrid button {
@@ -282,7 +282,7 @@
 }
 @media (orientation: landscape) and (max-height: 520px) {
     #goalGrid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .goalIntro {
         padding: 12px 0;
@@ -323,4 +323,32 @@
     .goalPage {
         padding-bottom: 10px;
     }
+}
+/* a phone: Continue has a row of its own */
+@media (max-width: 740px) {
+    .goalTop {
+        height: auto;
+        min-height: 60px;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 0;
+    }
+    .goalTop strong {
+        white-space: nowrap;
+    }
+    .goalTop #resumeWork {
+        order: 1;
+        width: 100%;
+        justify-content: center;
+    }
+    .goalTop #resumeWork span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+/* the watch of the film, closer than on its other card */
+[data-goal='film'] img {
+    object-position: 50% 62%;
+    scale: 1.7;
 }

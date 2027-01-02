@@ -126,7 +126,7 @@ export function workspace({library, renderTiles, mark}) {
         set($('lock'), $('lock').classList.contains('on'))
         for (const b of $('modes').children) set(b, b.dataset.mode === body.dataset.mode)
         for (const b of $('rail').querySelectorAll('[data-panel]')) set(b, b.classList.contains('on'))
-        const num = $('fixtures').childElementCount
+        const num = $('fixtures').querySelectorAll('[data-select]').length
         if ($('deviceCount').textContent !== String(num)) $('deviceCount').textContent = num
     }
     function reveal() {
@@ -154,7 +154,8 @@ export function workspace({library, renderTiles, mark}) {
         move($('highlight'), nav)
         move($('compose'), nav)
         move($('shotCount'), $('takesBar'), one('#takesBar .spacer'))
-        for (const id of ['restore', 'compare', 'spin', 'new']) move($(id), $('takesBar'))
+        for (const id of ['updateShot', 'restore', 'lightShots', 'renameShot', 'dropShot', 'compare', 'spin', 'new'])
+            move($(id), $('takesBar'))
         window.lucide.createIcons()
         updateCover()
         refresh()

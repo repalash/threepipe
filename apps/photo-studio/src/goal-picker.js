@@ -23,6 +23,7 @@ export function goalPicker({selected, subject, resume} = {}) {
         '</h1>' +
         '<p id="goalNote" aria-live="polite"></p></div><div id="goalGrid">' +
         goals
+            .filter(g => initial || !g.film)
             .map(
                 g =>
                     '<button data-goal="' +
@@ -34,6 +35,7 @@ export function goalPicker({selected, subject, resume} = {}) {
                     'pictures/' +
                     g.image +
                     '" alt="">' +
+                    (g.film ? '<small><i data-lucide="clapperboard"></i> Film</small>' : '') +
                     (g.id === 'spin'
                         ? '<video muted playsinline preload="none" loop src="' +
                           ASSETS +

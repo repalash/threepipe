@@ -16,7 +16,7 @@ export function bakeGetters(
         ss.add(source)
 
         if (Array.isArray(source)) {
-            return source.map(toPlainObject)
+            return source.map(v => toPlainObject(v, level + 1))
         }
 
         const result: Record<string, any> = {}

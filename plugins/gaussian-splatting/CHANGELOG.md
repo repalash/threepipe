@@ -6,9 +6,9 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- NA
+- The plugin removes its event listeners and its styles when it is removed from the viewer, and no longer keeps the viewer
 
 ## [0.2.6] - 2026-10-23
 

@@ -1,7 +1,8 @@
 // The phone dock moves the editor's actual controls. Their values and listeners
 // survive a rotation, and the desktop layout gets the same nodes back.
-import {ASSETS, DOCS} from './assets.js'
+import {DOCS, SETS} from './assets.js'
 import {$, phone} from './page.js'
+import {sets} from './sources.js'
 
 export function mobileStudio({library, showDevice, camera, photoNav, mini, renderTiles, MAX}) {
     const body = document.body
@@ -44,22 +45,10 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         card(
             'set',
             btn('surfaces', 'palette', 'Surfaces and studio settings', 'Surfaces') + '<span class="spacer"></span>',
-            [
-                ['auto', 'Auto', ''],
-                ['Tabletop', 'Atelier', 'atelier'],
-                ['Light box', 'Lightbox', 'jewelry'],
-                ['Studio', 'Loft', 'loft'],
-                ['Soundstage', 'Stage', 'bay'],
-            ]
+            [['auto', 'Auto', ''], ...sets]
                 .map(
-                    ([id, name, pic]) =>
-                        '<button data-space="' +
-                        id +
-                        '">' +
-                        (pic ? '<img alt="" loading="lazy" src="' + ASSETS + 'studios/' + pic + '-v61.jpg">' : icon('scan')) +
-                        '<span>' +
-                        name +
-                        '</span></button>'
+                    ([value, name, picture]) =>
+                        `<button data-space="${value}">${picture ? `<img alt="" loading="lazy" src="${SETS}${picture}.webp">` : icon('scan')}<span>${name}</span></button>`
                 )
                 .join('')
         ) +
@@ -72,7 +61,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         '</div><div id="actions"></div>'
     const actions = [
         ['find', 'search', 'Search studio'],
-        ['import', 'folder-open', 'Import model'],
+        ['import', 'upload', 'Import model'],
         ['repeatPNG', 'download', 'Repeat PNG'],
         ['new', 'image-plus', 'Save shot'],
         ['compare', 'columns-2', 'Compare'],
@@ -80,7 +69,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         ['highlight', 'scan', 'Place highlight'],
         ['labels', 'tags', 'Set labels'],
         ['detail', 'scan-search', 'Inspect gear'],
-        ['saveProject', 'cloud-upload', 'Save project'],
+        ['saveProject', 'save', 'Save project'],
         ['projects', 'folder', 'Projects'],
         ['help', 'circle-help', 'Help'],
         ['feedback', 'message-square', 'Feedback'],
@@ -122,7 +111,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
             }
         for (const id of ['lock', 'compose', 'aspect']) move(id, row('camera'))
         move('pickStage', row('set'))
-        for (const id of ['new', 'spin', 'restore']) move(id, row('shots'))
+        for (const id of ['new', 'updateShot', 'restore', 'lightShots', 'renameShot', 'dropShot', 'spin']) move(id, row('shots'))
         move('shots', strip('shots'))
         move('undo', tools, $('touchPan'))
         move('redo', tools, $('touchPan'))
