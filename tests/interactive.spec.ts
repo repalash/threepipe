@@ -924,6 +924,36 @@ test('visual-validation', async({page}) => {
     expect(capture).toEqual([320, 'The active pipeline must render into the G-buffer'])
 })
 
+test('visual-sequences', async({page}) => {
+    const status = page.locator('#status')
+    const report = async() => {
+        const [download] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+        return JSON.parse(await readFile(await download.path(), 'utf8'))
+    }
+    await expect(status).toHaveText(/^Failed/)
+    const depth = await report()
+    expect(depth).toMatchObject({mode: 'depth', passed: false})
+    expect(depth.flicker).toBeGreaterThan(1)
+
+    // Below the limit in every still, above it in the change between two frames.
+    await btnClick(page, 'Light flicker')
+    await expect(status).toHaveText(/^Failed/)
+    expect(await report()).toMatchObject({mode: 'light', passed: false, failedStills: 0})
+
+    await btnClick(page, 'One-frame pop')
+    await expect(status).toHaveText(/at frame (9|10)$/)
+    const pop = await report()
+    expect(pop.steps.filter((s: {flicker: number}) => s.flicker > 0).map((s: {frame: number}) => s.frame)).toEqual([9, 10])
+
+    // The motion of the camera is in both, and cancels.
+    await btnClick(page, 'Identical')
+    await expect(status).toHaveText('No flicker')
+    expect(await report()).toMatchObject({passed: true, flicker: 0, failedStills: 0})
+
+    await page.locator('#frame').fill('5')
+    await expect(page.locator('#step')).toContainText('Frame 5,')
+})
+
 test('gbuffer-plugin', async({page}, testInfo) => {
     await expect(page).toHaveTitle('GBuffer Plugin')
 

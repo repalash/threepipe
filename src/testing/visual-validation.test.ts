@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {captureVisualFrame, unpackVisualGBuffer} from './captureVisualFrame'
-import {compareVisualFrames, compareVisualViews, VisualFrame} from './visual-validation'
+import {compareVisualFrames, compareVisualSequences, compareVisualViews, VisualFrame} from './visual-validation'
 
 function frame(...alpha: number[]): VisualFrame {
     const data = new Uint8Array(alpha.length * 4)
@@ -86,5 +86,79 @@ describe('visual validation', () => {
             renderManager: {defaultRenderToScreen: true, totalFrameCount: 1},
         }
         await expect(captureVisualFrame(viewer as Parameters<typeof captureVisualFrame>[0])).rejects.toThrow(/interrupted/)
+    })
+})
+
+/** Opaque grey pixels, one row per frame */
+function gray(...rows: number[][]): VisualFrame[] {
+    return rows.map(row => ({width: row.length, height: 1, data: Uint8Array.from(row.flatMap(v => [v, v, v, 255]))}))
+}
+
+describe('visual sequences', () => {
+    test('shared motion and a constant offset cancel, each is no flicker', () => {
+        const a = gray([10, 200], [200, 10], [10, 200])
+        const b = gray([15, 205], [205, 15], [15, 205])
+        expect(compareVisualSequences(a, b).metrics).toMatchObject({passed: true, flicker: 0, regions: []})
+        expect(compareVisualFrames(a[0], b[0]).metrics.passed).toBe(false)
+    })
+
+    test('is the RMS of the finite differences (tPSNR)', () => {
+        const a = gray([50, 50], [60, 50], [70, 50]), b = gray([50, 50], [64, 50], [70, 53])
+        const {metrics} = compareVisualSequences(a, b)
+        // Changes of 4, 0 and then -4, 3
+        expect(metrics.steps.map(s => s.flicker)).toEqual([Math.sqrt(8), Math.sqrt(12.5)])
+        expect(metrics.flicker).toBeCloseTo(Math.sqrt(41 / 4), 12)
+        expect(metrics.worst).toBe(metrics.steps[1])
+        expect(metrics.worst).toMatchObject({frame: 2, changedPixels: 2, changedFraction: 1})
+    })
+
+    test('flicker too small for each still is found', () => {
+        const a = gray([100], [100], [100]), b = gray([102], [98], [102])
+        a.forEach((f, i) => expect(compareVisualFrames(f, b[i], {color: 2}).metrics.passed).toBe(true))
+        expect(compareVisualSequences(a, b, {color: 2}).metrics.passed).toBe(false)
+        expect(compareVisualSequences(a, b, {color: 4}).metrics.passed).toBe(true)
+        expect(compareVisualSequences(a, b, {color: 4, maxFlicker: 3.9}).metrics.passed).toBe(false)
+    })
+
+    test('a pop in one frame cannot be averaged away by a long sequence', () => {
+        const row = Array(10).fill(0), a = Array.from({length: 200}, () => gray(row)[0]), b = [...a]
+        b[120] = gray([90, ...row.slice(1)])[0]
+        const {metrics} = compareVisualSequences(a, b, {maxChangedFraction: 0.05})
+        expect(metrics.passed).toBe(false)
+        expect(metrics.steps.filter(s => s.flicker).map(s => s.frame)).toEqual([120, 121])
+        expect(metrics.worst.frame).toBe(120)
+        expect(metrics.regions).toEqual([{x: 0, y: 0, width: 1, height: 1, pixels: 1}])
+    })
+
+    test('a single reference frame is a still', () => {
+        const [still] = gray([40, 40]), b = gray([40, 40], [42, 40], [40, 40])
+        expect(compareVisualSequences([still], b)).toEqual(compareVisualSequences([still, still, still], b))
+    })
+
+    test('transparent RGB is ignored, a change of alpha is not', () => {
+        const a = [frame(0), frame(0)], b = [frame(0), frame(0)]
+        b[1].data[0] = 255
+        expect(compareVisualSequences(a, b).metrics).toMatchObject({passed: true, flicker: 0})
+        expect(compareVisualSequences(a, [frame(0), frame(9)]).metrics.passed).toBe(false)
+    })
+
+    test('the heatmap has the RMS of each pixel, magnified', () => {
+        const a = gray([0, 0, 0], [0, 0, 0]), b = gray([0, 0, 0], [0, 10, 100])
+        const heat = (gain?: number) => [...compareVisualSequences(a, b, {gain}).heatmap]
+        expect(heat(5)).toEqual([0, 0, 0, 255, 150, 0, 0, 255, 255, 255, 255, 255])
+        expect(heat(10).slice(4, 8)).toEqual([255, 45, 0, 255])
+        expect(compareVisualSequences(a, b, {gain: 5}).metrics).toEqual(compareVisualSequences(a, b, {gain: 10}).metrics)
+    })
+
+    test('rejects sequences that do not match', () => {
+        const a = gray([0], [0]), camera = Array(32).fill(0)
+        expect(() => compareVisualSequences(a, gray([0], [0], [0]))).toThrow(/length/)
+        expect(() => compareVisualSequences([a[0]], [a[0]])).toThrow(/length/)
+        expect(() => compareVisualSequences([], a)).toThrow(/length/)
+        expect(() => compareVisualSequences(a, [a[0], gray([0, 0])[0]])).toThrow(/sizes/)
+        expect(() => compareVisualSequences(a, a.map(f => ({...f, camera})))).toThrow(/camera/)
+        const moved = [{...a[0], camera}, {...a[1], camera: camera.map(() => 1)}]
+        expect(() => compareVisualSequences(a.map(f => ({...f, camera})), moved)).toThrow(/cameras differ/)
+        expect(() => compareVisualSequences(a, a, {maxFlicker: -1})).toThrow(/tolerance/)
     })
 })

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Visual Sequences</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+    <style id="example-style">
+        * {box-sizing:border-box}
+        body {margin:0; color:#ecf1f5; background:#101419; font:14px system-ui; color-scheme:dark}
+        main {max-width:1240px; margin:auto; padding:clamp(14px,4vw,42px)}
+        #stage {position:fixed; left:-500px; top:0; width:400px; height:300px}
+        #mcanvas {width:100%; height:100%}
+        h1 {font-size:26px; letter-spacing:-.8px; margin:0 auto 0 0; font-weight:600}
+        header, nav {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+        nav {margin:24px 0 14px}
+        button {cursor:pointer; padding:9px 14px; font:inherit; color:inherit; border:1px solid #39414c; border-radius:8px; background:#1d232c}
+        button:hover {border-color:#aec0d8}
+        button:disabled {opacity:.6; cursor:wait}
+        nav button[aria-pressed=true] {background:#c9f8e9; border-color:transparent; color:#113129}
+        p {margin:0 0 4px}
+        #status {font-weight:600}
+        #status[data-pass=true] {color:#72e5c0}
+        #status[data-pass=false] {color:#ffb490}
+        #stills, figcaption, #step {color:#b9c2cf}
+        #views {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px; margin:18px 0}
+        figure {margin:0}
+        figure canvas {display:block; width:100%; aspect-ratio:4/3; border-radius:10px; background:#000}
+        figcaption {margin-top:7px}
+        #chart {display:flex; align-items:end; gap:3px; height:72px}
+        #chart i {flex:1; background:#4a5666; border-radius:2px 2px 0 0}
+        #chart i.on {background:#ffb490}
+        #frame {display:block; width:100%; margin:8px 0}
+    </style>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+    <header><h1>Visual sequences</h1><button id="play" aria-pressed="false" disabled>Play</button><button id="json" disabled>Save JSON</button></header>
+    <nav aria-label="Candidate change">
+        <button data-mode="depth" disabled>Z-fighting</button>
+        <button data-mode="light" disabled>Light flicker</button>
+        <button data-mode="pop" disabled>One-frame pop</button>
+        <button data-mode="same" disabled>Identical</button>
+    </nav>
+    <p id="status" role="status">Rendering…</p>
+    <p id="stills"></p>
+    <div id="views">
+        <figure><canvas id="reference" aria-label="Reference frame"></canvas><figcaption>Reference</figcaption></figure>
+        <figure><canvas id="candidate" aria-label="Candidate frame"></canvas><figcaption>Candidate</figcaption></figure>
+        <figure><canvas id="heatmap" aria-label="Flicker of each pixel over the sequence"></canvas><figcaption>Flicker of the whole sequence, 24 times magnified</figcaption></figure>
+    </div>
+    <div id="chart" role="img" aria-label="Flicker of each step between two frames"></div>
+    <input id="frame" type="range" min="0" value="0" aria-label="Frame" disabled>
+    <p id="step"></p>
+</main>
+</body>
+</html>
