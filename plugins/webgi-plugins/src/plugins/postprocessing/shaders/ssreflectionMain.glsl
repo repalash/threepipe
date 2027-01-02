@@ -42,7 +42,7 @@ void main() {
     if (roughness < SSR_MAX_ROUGHNESS) {
         #pragma unroll_loop_start
         for (int i = 0; i < 8; i++) {
-            if (SSR_RAY_COUNT > UNROLLED_LOOP_INDEX) {
+            if (SSR_TRACED_RAYS > UNROLLED_LOOP_INDEX) {
                 vec4 s = calculateSSR(float(UNROLLED_LOOP_INDEX), screenPos, normal, UNROLLED_LOOP_INDEX % 3 == 0 ? 1. : UNROLLED_LOOP_INDEX % 3 == 1 ? 0.5 : 1.5, roughness);
                 sum += s;
                 distanceSum += ssrHitDistance;

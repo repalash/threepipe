@@ -47,7 +47,7 @@ if(length(specularColor.rgb) * alphaModifier > 0.01 && roughnessFactor < 0.9){ /
 
     #pragma unroll_loop_start
     for( int i = 0; i < 8; i++ ) {
-        if(SSR_RAY_COUNT > UNROLLED_LOOP_INDEX) {
+        if(SSR_TRACED_RAYS > UNROLLED_LOOP_INDEX) {
             scol = calculateSSR(float(UNROLLED_LOOP_INDEX), scPos, geometryNormal, UNROLLED_LOOP_INDEX%3==0?1.:UNROLLED_LOOP_INDEX%3==1?0.5:1.5, material.roughness);
             #ifdef SSR_RAY_BLEND_MAX
             ssrColor = max(ssrColor, scol);
