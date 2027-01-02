@@ -51,6 +51,7 @@ export async function openPlace(id, gl, samples = 4) {
         reached = 1,
         turn = 0,
         sun = '',
+        others = '',
         stood = '',
         products
     studio.aim.draw = (camera, rt) => {
@@ -134,7 +135,8 @@ export async function openPlace(id, gl, samples = 4) {
                 studio.aimProduct(origin.clone().add(v(0, unit / 2, 0)), unit, origin.y)
             }
             // The other lamps light the room as well
-            let n = 0
+            let n = 0,
+                lit = ''
             for (const [i, l] of lamps.entries()) {
                 if (!i || n > 6 || !(solo < 0 ? l.on : solo === i)) continue
                 const {pos, aim} = pose(l, d, center)
@@ -142,15 +144,19 @@ export async function openPlace(id, gl, samples = 4) {
                 u.lampTo.value[n].copy(aim).sub(pos).normalize()
                 const light = new T.Color(l.color),
                     power = (19 * 2 ** l.ev * l.w * l.h * unit * unit) / Math.PI
-                u.lampTint.value[n++].set(light.r, light.g, light.b).multiplyScalar(power)
+                u.lampTint.value[n].set(light.r, light.g, light.b).multiplyScalar(power)
+                lit += [u.lampAt, u.lampTo, u.lampTint].map(({value}) => value[n].toArray()).join()
+                n++
             }
             u.lamps.value = n
+            const relit = lit !== others
+            others = lit
             const l = lamps[0],
                 on = solo < 0 ? l.on : !solo,
                 now = [l.angle, l.elevation, l.ev, l.color, on].join()
             if (now === sun) {
                 if (shadow) withSubject(studio.productShadow)
-                return {moved: elsewhere}
+                return {moved: elsewhere || relit}
             }
             sun = now
             const a = T.MathUtils.degToRad(l.angle),

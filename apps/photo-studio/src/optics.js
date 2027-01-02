@@ -339,7 +339,7 @@ export async function createOptics(canvas) {
         if (id.startsWith('place:')) {
             // what it looks like around the product is drawn when the sun and the product are there (setup)
             opened[id] = await openPlace(id.slice(6), renderer)
-            environments[id] = {...environments.studio}
+            environments[id] = {...environments.studio, own: false}
             return
         }
         const raw = await readMap(id)

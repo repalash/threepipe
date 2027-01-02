@@ -370,14 +370,17 @@ const scenarios = {
         const evening = await look()
         assert(apart(loft, evening) > 4, 'the first lamp is the sun of the room')
         // the draft on this device has the new sun
-        await page.waitForFunction(() => new Promise(resolve => {
+        const kept = () => page.evaluate(() => new Promise(resolve => {
             const db = indexedDB.open('photo-studio')
             db.onerror = () => resolve(false)
             db.onsuccess = () => {
                 const all = db.result.transaction('drafts').objectStore('drafts').getAll()
                 all.onsuccess = () => { db.result.close(); resolve(all.result.some(d => d.project.current?.lighting?.lamps?.[0]?.ev === 1)) }
             }
-        }), null, {timeout: 30000, polling: 500})
+        }))
+        let wait = 60
+        while (!await kept() && wait--) await page.waitForTimeout(500)
+        assert(wait >= 0, 'the draft has the new sun')
         await page.reload()
         await ready(page)
         await settled()
@@ -387,6 +390,9 @@ const scenarios = {
         await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 60000})
         await click(page, '#motionEditor [title="Return to Photo"]')
         await page.waitForSelector('#motionEditor[open]', {state: 'detached', timeout: 20000})
+        await page.$eval('#rigPick', s => { s.value = '0'; s.dispatchEvent(new Event('change')) })
+        await settled()
+        assert(apart(before, await look()) < 3, 'the first light is as it was before the loft')
         await pick('Tabletop')
         equal(await page.$eval('#pickStage', e => e.value), 'Tabletop', 'back in a studio for the own lights')
         return [page]
