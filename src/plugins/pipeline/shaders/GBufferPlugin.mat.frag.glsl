@@ -42,6 +42,11 @@ layout(location = 1) out vec4 gFlags;
 uniform vec2 cameraNearFar;
 uniform vec4 flags;
 
+#if defined(GBUFFER_BACKFACES) && GBUFFER_BACKFACES > 0
+uniform sampler2D tFrontDepth;
+uniform vec2 frontDepthSize;
+#endif
+
 //vec2 pack16(float value) {
 //    float sMax = 65535.0;
 //    int v = int(clamp(value, 0.0, 1.0)*sMax+0.5);
@@ -72,6 +77,21 @@ void main() {
     #glMarker mainStart
 
     #include <clipping_planes_fragment>
+
+    #if defined(GBUFFER_BACKFACES) && GBUFFER_BACKFACES > 0
+    // discard back faces in front of the front faces (like the outside of a one-sided wall)
+    {
+        #ifdef FORCED_LINEAR_DEPTH
+        float backZ = float(FORCED_LINEAR_DEPTH);
+        #else
+        float backZ = linstep(-cameraNearFar.x, -cameraNearFar.y, -vViewPosition.z);
+        #endif
+        vec2 frontZ = texture2D(tFrontDepth, gl_FragCoord.xy / frontDepthSize).xy;
+        float frontSqrt = frontZ.x + frontZ.y / 255.0; // packed depth is sqrt
+        // slack for the precision of the packed depth (4 steps in 8 bit, 0.1% in half float)
+        if (backZ < frontSqrt * frontSqrt * (1.0 - 2e-3) - frontSqrt * 1.25e-4) discard;
+    }
+    #endif
 
     vec4 diffuseColor = vec4( 1., 1., 1., opacity ); // the alpha of the render, for its alpha cut
 

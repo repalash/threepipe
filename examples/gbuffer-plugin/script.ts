@@ -29,6 +29,9 @@ async function init() {
         true, // render depth texture
         FloatType)) // render depth texture as Float type. available - UnsignedShort(16 bits), UnsignedInt(24 bits) or Float(32 bits)
 
+    // render back faces also (used for thickness in SSR)
+    gbufferPlugin.requestBackfaces('gbuffer-plugin example')
+
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
     const model = await viewer.load<IObject3D>('https://samples.threepipe.org/demos/kira.glb', {
         autoCenter: true,
@@ -61,11 +64,12 @@ async function init() {
     targetPreview.addTarget(()=> gbufferPlugin.target, 'normalDepth')
     targetPreview.addTarget(()=> gbufferPlugin.target, 'gBufferFlags', false, false, true, undefined, 1)
     targetPreview.addTarget(()=>({texture: gbufferPlugin.depthTexture}), 'depthTexture')
+    targetPreview.addTarget(()=> gbufferPlugin.backfaceTarget, 'backfaces')
 
     const screenPass = viewer.renderManager.screenPass
 
     createExampleCard(viewer, {
-        description: 'Renders normals, depth and material flags in one pass (GBufferPlugin) for the post-processing effects. The previews at the bottom show the targets; toggle one on the canvas.',
+        description: 'Renders normals, depth and material flags in one pass (GBufferPlugin) for the post-processing effects, and here also the back faces (the nearest one behind each pixel). The previews at the bottom show the targets; toggle one on the canvas.',
         actions: [
             {type: 'folder', label: 'Show', children: [
                 {type: 'button', label: 'Toggle Normal+Depth', icon: 'layers', value: () => {
@@ -80,6 +84,11 @@ async function init() {
                 }},
                 {type: 'button', label: 'Toggle Depth Texture', icon: 'layers', value: () => {
                     const rt = gbufferPlugin.depthTexture
+                    screenPass.overrideReadBuffer = screenPass.overrideReadBuffer?.texture === rt ? null : {texture: rt}
+                    viewer.setDirty()
+                }},
+                {type: 'button', label: 'Toggle Back Faces', icon: 'layers', value: () => {
+                    const rt = gbufferPlugin.backfaceTexture
                     screenPass.overrideReadBuffer = screenPass.overrideReadBuffer?.texture === rt ? null : {texture: rt}
                     viewer.setDirty()
                 }},
