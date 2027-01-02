@@ -50,13 +50,20 @@ export const RACK_ROW = 6, RACK_STEP = 1620
 export const beforeRack = ({x, y}: Point, rack: number): Point => ({x: x + (rack % RACK_ROW - (RACK_ROW - 1) / 2) * RACK_STEP, y: y + HALL.h / 2 + 900})
 /** A small one has only the first row of tables */
 const SMALL = 9.5 * MM
+/** Who begins alone works in the garage, beside the room where they sleep: it is one building with their home, and the same as a small office */
+export const garageOf = ({garage: {x, y, w, h}}: {garage: Rect}): Point => ({x: x + w, y: y + h - SMALL})
+export const isHome = (g: {side?: number, offices: Point[]}) => {
+    const p = garageOf(baseOf(g)), o = g.offices[0]
+    return o.x === p.x && o.y === p.y
+}
 const OFFICES = new Map<string, Office>()
 /** All that is in an office whose corner is there */
 export function officeAt({x, y, level = 1}: Point & {level?: number}): Office {
     const key = x + ' ' + y + (level ? '' : ' small'), office = {x, y, ...FLOORED, ...level ? {} : {h: SMALL}}
     let o = OFFICES.get(key)
     if (!o) OFFICES.set(key, o = {
-        office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: 7500}],
+        // the garage is closed all around, but for its gate at the front on the left
+        office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: level ? 7500 : office.h}, ...level ? [] : [{x: x + office.w - 240, y, w: 240, h: office.h}, {x: x + 6500, y: y + office.h - 200, w: office.w - 6500, h: 200}]],
         // four in a row. The first two rows are far apart, so that there is room for two more when the office grows
         tables: Array.from({length: MOST.tables}, (_, i) => ({x: x + 2700 + i % 4 * 3900, y: y + [5000, 8900, 6950, 3050][i >> 2]})),
         ...Object.fromEntries(STUFF.map((k, n) => [k, Array.from({length: MOST[k]}, (_, i) => ({x: x + 1500 + (n * 3 + i % ROW[k]) * 1700 + n * 150, y: y + 1100}))])) as Pick<Office, StuffId>,
@@ -284,7 +291,7 @@ export const inOffice = (g: Game, p: Point) => officesOf(g).some(o => within(p, 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const tableRect = (t: Point): Rect => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h})
-const SOLID = [...BASES.flatMap(({garage, walls, tables}) => [garage, ...walls, ...tables.slice(0, SIZES.office[0].tables).map(tableRect)]), ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...WATER, ...SIGHTS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])]
+const SOLID = [...BASES.map(b => b.garage), ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...WATER, ...SIGHTS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])]
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
 /** This is free: nothing is on it, it is on the field and not on the land of others */
 function isOpenGround(g: Game, room: Rect): boolean {
@@ -356,8 +363,7 @@ function movedIn(g: Game, all = true): Moved {
     for (const c of sides(g)) {
         // so wide that there is no way between them and the wall behind them
         if (all) for (const [k, full] of Object.entries(pallets(c))) for (const i of full) spots.push(spotOf(c, k as StuffId, i))
-        // the first office, as it is at the start, is part of the field
-        rects.push(...c.halls.map(hallRect), ...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).flatMap((o, k) => [...k ? o.walls : [], ...o.tables.slice(k ? 0 : SIZES.office[0].tables, SIZES.office[c.offices[k].level].tables).map(tableRect)]))
+        rects.push(...c.halls.map(hallRect), ...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).flatMap((o, k) => [...o.walls, ...o.tables.slice(0, SIZES.office[c.offices[k].level].tables).map(tableRect)]))
     }
     const wide = [...rects.map(o => ({x: o.x - APART, y: o.y - APART, w: o.w + 2 * APART, h: o.h + 2 * APART})), ...spots.map(p => ({x: p.x - 700, y: p.y - 800, w: 1400, h: 1600}))]
     const near = last?.near.fill(0) ?? new Uint8Array(COLS * ROWS), busy = last?.busy.fill(0) ?? new Uint8Array(COLS * ROWS), hit = (p: Point) => wide.some(o => within(p, o))

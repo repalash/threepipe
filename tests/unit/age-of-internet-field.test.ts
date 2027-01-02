@@ -7,6 +7,12 @@ import {
     stockOf, renewed,
 } from '../../examples/_age-of-internet/sim'
 
+/** Hires so many, and waits until they have come */
+const hire = (g: Game, n = 1) => {
+    for (let i = 0; i < n; i++) step(g, [{type: 'buy', what: 'worker'}])
+    while (g.hires.length) step(g)
+}
+
 describe('Age of Internet: the field with everybody', () => {
     const far = (a: {x: number, y: number}, b: {x: number, y: number}) => Math.hypot(a.x - b.x, a.y - b.y) / 1000
 
@@ -88,7 +94,7 @@ describe('Age of Internet: the field with everybody', () => {
         const all = total(g, 'cash'), {tables} = SIZES.office[1], room = freeIn(g, 'wires').length
         step(g, [{type: 'buy', what: 'office', ...at}])
         expect([g.offices.length, seats(g), freeIn(g, 'wires').length, canPlace(g, at.x, at.y, 'office'), total(g, 'cash')]).toEqual([2, 2 * tables, room + PLACES.wires.room, false, all])
-        for (let i = 0; i < 4; i++) step(g, [{type: 'buy', what: 'worker'}])
+        hire(g, 4)
         expect(officeOf(g.workers[7].table)).toBe(1)
     })
 
@@ -113,7 +119,7 @@ describe('Age of Internet: the field with everybody', () => {
 
     it('what somebody makes stays in the office where they made it: nobody carries it to another one, also when it is full there', () => {
         const g = twoOffices()
-        while (g.workers.length < 6) step(g, [{type: 'buy', what: 'worker'}])
+        hire(g, 6 - g.workers.length)
         for (const w of g.workers) w.role = 'builder'
         lie(g, 0, 12, 12, 12)
         const spots = placesOf(g, 'done', 0)
@@ -130,7 +136,7 @@ describe('Age of Internet: the field with everybody', () => {
     it('each office gets some of each: collectors bring what there is little of, to where it is missing', () => {
         const g = twoOffices()
         g.places.heap.forEach((_, i) => g.places.heap[i] = kindAt(i))
-        while (g.workers.length < 4) step(g, [{type: 'buy', what: 'worker'}])
+        hire(g, 4 - g.workers.length)
         for (const w of g.workers) w.role = 'collector'
         for (let i = 0; i < DAY / 3; i++) step(g)
         const all = [...stuff(g, 0), ...stuff(g, 1)]
@@ -139,7 +145,7 @@ describe('Age of Internet: the field with everybody', () => {
 
     it('more builders than metal, wires and chips: as many as can work do, the others say what is missing', () => {
         const g = twoOffices()
-        while (g.workers.length < 9) step(g, [{type: 'buy', what: 'worker'}])
+        hire(g, 9 - g.workers.length)
         for (const w of g.workers) w.role = 'builder'
         lie(g, 0, 9, 9, 7)
         for (let i = 0; i < DAY / 3; i++) step(g)

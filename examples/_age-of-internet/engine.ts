@@ -22,6 +22,8 @@ export interface Person extends Point {
 }
 /** Somebody in a company: you, and those who work for you. All of them are the same */
 export interface Doer extends Person {
+    /** Why they stand there, while their job is `stuck` */
+    stuck?: Stuck
     /** Which table is theirs */
     table: number
     /** What they are, and which of its jobs they are at */
@@ -115,6 +117,9 @@ export const newStand = (x: number, y: number): Stand => ({x: Math.round(x), y: 
 export interface Today {deals: number, earned: number, /** pieces of scrap that were brought in */ got: number, /** so many of each thing were made */ made: Amounts, /** so many computers broke in the whole area */ broke?: number, /** servers of theirs that broke */ worn?: number}
 export const newToday = (): Today => ({deals: 0, earned: 0, got: 0, made: {}})
 /** What a company has: all of it is theirs alone */
+export interface Hire {role?: RoleId, first?: number, left: number}
+/** Why it does not go on for somebody: which thing is missing, and in which office */
+export interface Stuck {why: 'parts' | 'full' | 'room' | 'heaps' | 'stand' | 'goods' | 'homes' | 'data' | 'hall', what?: StuffId, at: number}
 export interface Company {
     /** Which one, a place in `sides`: 0 is yours */
     side: number
@@ -136,6 +141,8 @@ export interface Company {
     /** What was done since the morning */
     today: Today
     stands: Stand[]
+    /** Who is hired and not there yet, one after the other: what they shall be, where, and how long it takes (ticks) */
+    hires: Hire[]
     /** Each office: the first is beside the garage */
     offices: OfficeAt[]
     halls: Hall[]
@@ -191,12 +198,12 @@ export function sides(g: Game): Game[] {
         // the scrap heaps are for all
         o.places.heap = g.places.heap
         const look = (from: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, {enumerable: true, get: () => (from as any)[k], set: (v: unknown) => (from as any)[k] = v}]))
-        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events', 'saving', 'halls', 'data', 'ads']), ...look(g, SHARED)}) as Game
+        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'hires', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events', 'saving', 'halls', 'data', 'ads']), ...look(g, SHARED)}) as Game
     })
     for (const o of all) SIDES.set(o, all)
     return all
 }
-export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'server' | 'saves' | 'drops' | 'grown'
+export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'server' | 'saves' | 'drops' | 'grown' | 'hires'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

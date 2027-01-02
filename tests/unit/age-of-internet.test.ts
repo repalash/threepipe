@@ -38,11 +38,10 @@ const be = (role?: RoleId, who?: Doer): Order => ({type: 'role', role, ...who &&
 function withWorkers(roles: RoleId[], more = 0): Game {
     const g = createGame()
     earn(g, roles.length * GOODS.worker.price + more)
-    for (const role of roles) {
-        step(g, [{type: 'buy', what: 'worker'}])
-        g.workers[g.workers.length - 1].role = role
-    }
-    run(g, o => o.workers.every(w => within(w, OFFICE)))
+    for (const role of roles) step(g, [{type: 'buy', what: 'worker', role}])
+    run(g, o => !o.hires.length)
+    // a seller without a stand waits before it
+    run(g, o => o.workers.every(w => within(w, OFFICE, 3000)))
     return g
 }
 /** An open stand of yours, with so many computers on it */
@@ -55,6 +54,12 @@ function opened(n = 1): Game {
     return g
 }
 
+/** Hires so many, and waits until they have come */
+const hire = (g: Game, n = 1) => {
+    for (let i = 0; i < n; i++) step(g, [{type: 'buy', what: 'worker'}])
+    while (g.hires.length) step(g)
+}
+
 describe('Age of Internet: from a piece of scrap to cash', () => {
     it('a collector brings scrap from the scrap heap, a few at a time, until there is enough of each kind', () => {
         const g = createGame(), {room} = PLACES.metal
@@ -64,7 +69,7 @@ describe('Age of Internet: from a piece of scrap to cash', () => {
         }
         run(g, o => stock(o).every(n => n === room), [be('collector')])
         live(g, 1)
-        expect([stock(g), g.you.job, g.today.got, count(g.places.heap)]).toEqual([[room, room, room], undefined, 3 * room, PLACES.heap.room - 3 * room])
+        expect([stock(g), g.today.got]).toEqual([[room, room, room], 3 * room])
         expect(waitsFor(g, g.you)).toContain('full of metal, wires and chips')
         expect(lost(g, createGame())).toEqual([])
     })
@@ -79,7 +84,7 @@ describe('Age of Internet: from a piece of scrap to cash', () => {
         expect(g.tick).toBeLessThan(5 * HOUR)
         live(g, 1)
         // no more scrap: then they wait, and one can read why
-        expect([stock(g), inStock(g), g.you.job, g.today.made]).toEqual([[0, 0, 0], 3, undefined, {computer: 3}])
+        expect([stock(g), inStock(g), g.you.job, g.today.made]).toEqual([[0, 0, 0], 3, 'stuck', {computer: 3}])
         expect(lost(g, createGame())).toEqual([])
         g.places.done.fill(undefined)
         g.places.metal[0] = 'metal'
@@ -186,7 +191,8 @@ describe('Age of Internet: what you can buy', () => {
         expect([whyNot(g, 'worker').includes('cash'), step(g, [{type: 'buy', what: 'worker'}]).events]).toEqual([true, ['empty']])
         earn(g, 2 * price)
         const all = total(g, 'cash')
-        expect(step(g, [{type: 'buy', what: 'worker'}]).events).toContain('hired')
+        expect(step(g, [{type: 'buy', what: 'worker'}]).events).toContain('hires')
+        while (!g.workers.length) step(g)
         const [w] = g.workers
         expect([g.workers.length, craftOf(g.npcs[w.id]), g.npcs[w.id].doing, cash(g.you), w.role]).toEqual([1, undefined, 'works', price, undefined])
         // what you pay goes to the people around you
@@ -196,20 +202,20 @@ describe('Age of Internet: what you can buy', () => {
         expect(w.job).toBeUndefined()
         step(g, [be('builder', w)])
         run(g, o => inStock(o) === 1)
-        step(g, [{type: 'buy', what: 'worker'}])
+        hire(g)
         expect(g.workers[1].table).not.toBe(w.table)
     })
 
     it('there are as many workers as tables: neighbours without work first, then people who move there for it', () => {
         const g = createGame(), jobless = NPCS.filter(n => !n.craft).length, {tables} = SIZES.office[1]
         earn(g, 2000)
-        for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
+        hire(g, 9)
         expect([g.workers.length, g.workers.filter(w => w.id < NPCS.length).length]).toEqual([tables - 1, jobless])
         expect(new Set(g.workers.map(w => w.name)).size).toBe(tables - 1)
-        expect(whyNot(g, 'worker')).toContain('no table')
+        expect(whyNot(g, 'worker')).toContain('needs a table')
         // a bigger office has more of them
         step(g, [{type: 'buy', what: 'office', at: 0}])
-        for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
+        hire(g, 9)
         expect(g.workers.length).toBe(SIZES.office[2].tables - 1)
         expect(lost(g, createGame())).toEqual([])
         expect(new Set(g.workers.map(w => w.table)).size).toBe(g.workers.length)

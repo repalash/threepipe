@@ -56,7 +56,7 @@ const paintOf = (i: number): [string, string, string] => PAINT[i % PAINT.length]
 /** Roof, its darker side, and door */
 const PAINT: [string, string, string][] = [['#d9593c', '#b5452c', '#2d6f74'], ['#4f67b8', '#3f5297', '#c9764f'], ['#d79a2b', '#b57f1f', '#6b7d3a'], ['#7d5299', '#66417f', '#e0a02e'], ['#8a5a45', '#704736', '#4f7f8a'], ['#5f8f6a', '#4b7455', '#a83a1f'], ['#a65a78', '#874660', '#2d6f74']]
 /** What somebody does with hands and legs */
-export type Pose = 'stand' | 'walk' | 'carry' | 'work' | 'sit'
+export type Pose = 'stand' | 'walk' | 'carry' | 'work' | 'sit' | 'stuck'
 /** Where an arm and a leg begin, on the right side */
 export const SHOULDER: V3 = [0.37, 1.72, 0], HIP: V3 = [0.2, 0.95, 0]
 /** How long an arm is: from the shoulder to the hand */
@@ -117,19 +117,41 @@ export function garageGeometry(side = 0): BufferGeometry {
         ...bricks(left - 0.4, 0.2, 1.2, -W / 2 + left / 2, D / 2 + 0.01), ...bricks(D - 0.4, 0.2, HIGH, W / 2 + 0.01, 0, true),
     ])
 }
+/** Who begins alone: the home, and beside it the garage without a roof, see `officeGeometry`. From the middle of the home. It is as big as the garage of the others */
+export function homeGeometry(side = 0): BufferGeometry {
+    const [ROOF, ROOF_DARK] = COLORS[side], over = 0.45, half = D / 2 + over, slope = Math.atan2(RISE, half), long = Math.hypot(half, RISE), wall = '#f3ead6', front_ = D / 2
+    const pane = (x: number) => [box(1.5, 1.25, 0.08, CREAM, x, 1.1, front_ + 0.01), box(1.25, 1, 0.08, '#3d5f68', x, 1.22, front_ + 0.03), box(0.07, 1, 0.1, CREAM, x, 1.22, front_ + 0.04), box(1.25, 0.07, 0.1, CREAM, x, 1.7, front_ + 0.04), box(1.6, 0.26, 0.3, '#8a5a33', x, 0.8, front_ + 0.16), ...[-0.5, -0.17, 0.17, 0.5].map((k, i) => ball(0.13, ['#d8567a', '#ffcf1a', '#d8567a', '#fffdf5'][i], x + k, 1.13, front_ + 0.18))]
+    return merge([
+        box(W, HIGH, D, wall), box(W + 0.1, 0.3, D + 0.1, '#b0583f'),
+        ...[1, -1].map(k => part(new BoxGeometry(W + over * 2, 0.16, long + 0.08), k > 0 ? ROOF : ROOF_DARK, [0, HIGH + RISE / 2 - over * 0.25, k * half / 2], [k * slope, 0, 0])),
+        ...[-1, 1].flatMap(k => Array.from({length: 8}, (_, i) => part(new BoxGeometry(0.07, 0.08, long), ROOF_DARK, [-W / 2 + (i + 0.5) * W / 8, HIGH + RISE / 2 - over * 0.25 + 0.1, k * half / 2], [k * slope, 0, 0]))),
+        ...Array.from({length: 14}, (_, i) => box(W - 0.02, RISE / 14 + 0.01, D * (1 - (i + 0.5) / 14) - 0.1, wall, 0, HIGH - 0.02 + i * RISE / 14 * 0.93)),
+        // a door with a step and a small roof, a light beside it, and two windows with flowers
+        box(1.35, 2.25, 0.08, CREAM, doorX, 0, front_ + 0.01), box(1.1, 2.1, 0.08, '#c4472f', doorX, 0, front_ + 0.03), box(0.5, 0.5, 0.06, '#ffe9a3', doorX, 1.35, front_ + 0.06), ball(0.07, '#ffcf1a', doorX + 0.4, 1, front_ + 0.1), box(1.9, 0.14, 1.1, '#cfc6b2', doorX, 0, front_ + 0.6), box(2, 0.12, 1, ROOF, doorX, 2.5, front_ + 0.5),
+        ...pane(-2.6), ...pane(-0.3),
+        // a chimney, and a letter box at the way
+        box(0.8, 1.9, 0.8, '#b0583f', -2.8, HIGH + 0.5, -1.2), box(0.95, 0.16, 0.95, '#8f4631', -2.8, HIGH + 2.4, -1.2), box(0.1, 1, 0.1, '#8a5a33', doorX - 1.9, 0, front_ + 2.2), box(0.34, 0.3, 0.55, COLORS[side][0], doorX - 1.9, 1, front_ + 2.2), box(0.04, 0.3, 0.16, '#c4372a', doorX - 1.7, 1.2, front_ + 2.1),
+    ])
+}
 /** Light in its window */
 export const garageLightGeometry = () => merge([-0.42, 0.42].map(x => box(0.76, 0.86, 0.02, '#ffd977', -2 + x, 1.39, D / 2 + 0.08)))
 
-/** What is new at your garage and office in each age, from the middle of the garage: a mast with a dish, a banner, and plants in the office */
+/** What is new on the roof in each age, from the middle of the garage: a mast with a dish */
 export const ageGeometry = (age: number) => {
-    const ox = (OFFICE.x - GARAGE.x - GARAGE.w / 2) / 1000, oz = (OFFICE.y - GARAGE.y - GARAGE.h / 2) / 1000, w = OFFICE.w / 1000, top = HIGH + RISE
-    const plant = (x: number, z: number) => [tube(0.26, 0.2, 0.42, '#b0583f', x, 0.27, z), ball(0.34, '#5f8c3e', x, 0.72, z), ball(0.24, '#7aab52', x + 0.14, 0.98, z + 0.05)]
+    const top = HIGH + RISE
     return merge(age === 1 ? [
         tube(0.07, 0.09, 2.6, '#5a6468', -2.4, top + 1, 0), limb([-3, top + 1.9, 0], [-1.8, top + 1.9, 0], 0.035, '#5a6468'), limb([-2.8, top + 1.5, 0], [-2, top + 1.5, 0], 0.035, '#5a6468'), part(new SphereGeometry(0.62, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), '#fffdf5', [-2.1, top + 0.85, 0.45], [2.1, 0, 0.2], [1, 0.7, 1]), ball(0.08, '#c43a2c', -2.4, top + 2.35, 0),
-        // flags along the back wall, in turn
-        ...Array.from({length: 16}, (_, i) => part(new ConeGeometry(0.2, 0.42, 4), ['#ffcf1a', '#5a6fc0', '#d8567a', '#fffdf5'][i % 4], [ox + 0.8 + i * (w - 1.6) / 15, 1.62 - Math.sin(i / 15 * Math.PI * 3) ** 2 * 0.14, oz + 0.1], [Math.PI, 0, 0], [1, 1, 0.2])), limb([ox + 0.4, 1.86, oz + 0.1], [ox + w - 0.4, 1.86, oz + 0.1], 0.025, '#5a6468'),
-        ...plant(ox + 0.7, oz + 7.9), ...plant(ox + w - 0.6, oz + 4), ...plant(ox + w - 0.6, oz + OFFICE.h / 1000 - 0.7), ...plant(ox + 0.7, oz + OFFICE.h / 1000 - 0.7),
     ] : [box(0.01, 0.01, 0.01, '#fffdf5')])
+}
+/** And in the first office, from its corner at the back: a string of flags, and plants */
+export function partyGeometry(level: number): BufferGeometry {
+    const {office} = officeAt({x: 0, y: 0, level}), w = office.w / 1000, d = office.h / 1000
+    const plant = (x: number, z: number) => [tube(0.26, 0.2, 0.42, '#b0583f', x, 0.27, z), ball(0.34, '#5f8c3e', x, 0.72, z), ball(0.24, '#7aab52', x + 0.14, 0.98, z + 0.05)]
+    return merge([
+        // flags along the back wall, in turn
+        ...Array.from({length: 16}, (_, i) => part(new ConeGeometry(0.2, 0.42, 4), ['#ffcf1a', '#5a6fc0', '#d8567a', '#fffdf5'][i % 4], [0.8 + i * (w - 1.6) / 15, 1.62 - Math.sin(i / 15 * Math.PI * 3) ** 2 * 0.14, 0.1], [Math.PI, 0, 0], [1, 1, 0.2])), limb([0.4, 1.86, 0.1], [w - 0.4, 1.86, 0.1], 0.025, '#5a6468'),
+        ...plant(0.7, Math.min(7.9, d - 1.6)), ...plant(w - 0.6, 4), ...plant(w - 0.6, d - 0.7), ...plant(0.7, d - 0.7),
+    ])
 }
 
 /** Beside the way, so high up hangs the cable */
@@ -174,12 +196,22 @@ export function officeGeometry(side = 0, level = 1, sign = 'OFFICE'): BufferGeom
         const [x, z] = at(p)
         return [box(1.36, 0.1, 1.1, color, x, FLOOR, z), ...[-1, 0, 1].map(i => box(1.36, 0.03, 0.26, '#d3a062', x, FLOOR + 0.1, z + i * 0.37))]
     }
+    // who begins alone has the garage for it: bare concrete, walls of brick, tools on the wall, and the door rolled up at the front
+    const isGarage = !level, tall = isGarage ? 2.1 : 1.15, gap = 5.4
+    const garage = !isGarage ? [] : [
+        ...bricks(w - 0.6, 0.2, tall, w / 2, 0.22), box(0.25, tall * 0.62, d, BRICK, w - 0.12, 0, d / 2), box(0.36, 0.1, d + 0.1, cap, w - 0.12, tall * 0.62, d / 2),
+        // the front: a low wall, and the gate
+        box(w - gap - 1.2, 0.8, 0.22, BRICK, (w - gap - 1.2) / 2 + gap + 1.1, 0, d - 0.1), box(w - gap - 1.1, 0.1, 0.34, cap, (w - gap - 1.2) / 2 + gap + 1.1, 0.8, d - 0.1),
+        ...[0.9, gap + 1].map(x => box(0.24, 2.9, 0.24, CREAM, x, 0, d - 0.1)), box(gap + 0.5, 0.3, 0.3, CREAM, gap / 2 + 0.95, 2.9, d - 0.1), part(new CylinderGeometry(0.34, 0.34, gap - 0.1, 14), '#e2d6b8', [gap / 2 + 0.95, 2.62, d - 0.45], [0, 0, Math.PI / 2]), box(gap - 0.1, 0.26, 0.05, '#cbbf9d', gap / 2 + 0.95, 2.2, d - 0.24),
+        // tools on a board, tyres, and where oil dropped
+        box(2.6, 1, 0.07, '#c99250', w - 2.2, 1, 0.25), ...[-0.9, -0.45, 0, 0.45, 0.9].map((x, i) => box(i % 2 ? 0.08 : 0.16, i % 2 ? 0.7 : 0.5, 0.05, ['#c4372a', '#5a6468', '#ffcf1a', '#5a6468', '#3f5297'][i], w - 2.2 + x, 1.15, 0.31)), ...[0.25, 0.6].map(y => part(new TorusGeometry(0.34, 0.15, 7, 16), '#2b3236', [w - 0.9, y, d - 1.2], [Math.PI / 2, 0, 0])), part(new CylinderGeometry(0.7, 0.7, 0.01, 18), '#8f897c', [3.4, FLOOR + 0.012, d - 2.6], undefined, [1.4, 1, 0.8]),
+    ]
     return merge([
-        box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...tiles,
-        box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
+        box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...isGarage ? [box(w, FLOOR, d, '#c3beb2', w / 2, 0, d / 2)] : tiles, ...garage,
+        box(w, tall, 0.2, isGarage ? BRICK : wall, w / 2, 0, 0.1), box(0.2, tall, isGarage ? d : 7.5, wall, 0.1, 0, isGarage ? d / 2 : 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, tall, 0.1), ...isGarage ? [] : [box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75)],
         ...STUFF.flatMap(k => BASES[0][k].slice(0, ROW[k]).flatMap(p => pallet(p, '#a9713c'))), ...done.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
         // its sign on the wall at the back
-        ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words(sign, sign.length < 3 ? 0.17 : 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
+        ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, isGarage ? 2.3 : 2.0, 0.1), ...words(sign, sign.length < 3 ? 0.17 : 0.135, cap, isGarage ? 2.47 : 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
     ])
 }
 /** Where the cabinets stand in a server hall, from its middle (m): three rows, with room to walk between them */
@@ -544,6 +576,8 @@ export const standGeometries = (side = 0, level = 0): BufferGeometry[] => {
         words('FOR SALE', 0.14, '#c43a2c', 2.68 + up, -d / 2 + 0.27),
     ].map(merge)
 }
+/** Stands before the headquarters while somebody is being hired */
+export const jobsGeometry = (side = 0) => merge([...[-1, 1].map(i => box(0.12, 1.5, 0.12, POST, i * 0.95, 0, 0)), box(2.4, 1.05, 0.1, '#fffdf5', 0, 1.1, 0), box(2.5, 0.12, 0.14, COLORS[side][0], 0, 2.12, 0), box(2.5, 0.12, 0.14, COLORS[side][0], 0, 1.02, 0), ...words('JOBS', 0.135, '#c43a2c', 1.3, 0.07)])
 /** On its sign while nobody is there */
 export const closedGeometry = (level = 0) => merge(words('CLOSED', 0.14, '#56665f', 2.68 + level * BOARD, -STAND.h / 2000 + 0.27))
 /** Planks against the side of the garage */

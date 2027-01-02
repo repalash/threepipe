@@ -3,13 +3,13 @@
  * state of the company. It says only what the player can know too: nothing of places that nobody has found yet
  */
 import {
-    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, hallRect, serversOf, usersOf, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf, wantsOf,
+    RoleId, AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, hallRect, serversOf, usersOf, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf, wantsOf,
 } from './sim.js'
 
 /** What somebody in a company does now, in a sentence */
 export const DOING: Record<Job, string> = {
     fetch: 'Brings something from a scrap heap to an office.', build: 'Makes a computer from metal, wires and a chip.', desktop: 'Makes a desktop from metal, wires and two chips.', server: 'Makes a server from metal, chips and data, and brings it to the server hall.', wire: 'Makes cable from wires.', connect: 'Puts up poles and cable to a home.', raise: 'Puts up the stand.',
-    stock: 'Brings computers to the stand.', tend: 'Sells at the stand.', come: 'On the way to work.', home: 'Goes home for the night.',
+    stuck: 'It does not go on for them.', stock: 'Brings computers to the stand.', tend: 'Sells at the stand.', come: 'On the way to work.', home: 'Goes home for the night.',
 }
 /** Each building once, with all who live there */
 export const HOUSES: {house: Rect, people: number[]}[] = HOMES.flatMap(({house}, i) => {
@@ -40,7 +40,7 @@ const middle = (o: Rect): Point => ({x: o.x + o.w / 2, y: o.y + o.h / 2})
 const some = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 export const roleOf = (u: Doer) => u.role ? ROLES[u.role].name.toLowerCase() : 'no role'
 /** What somebody in your company does, or what they wait for */
-export const saysOf = (g: Game, u: Doer) => u.away ? 'At home until the morning.' : u.job ? DOING[u.job] : u.path.length ? 'On the way.' : u.role ? waitsFor(g, u) : u === g.you ? 'Free.' : 'Has no role yet.'
+export const saysOf = (g: Game, u: Doer) => u.away ? 'At home until the morning.' : u.job && u.job !== 'stuck' ? DOING[u.job] : u.path.length ? 'On the way.' : u.role ? waitsFor(g, u) : u === g.you ? 'Free.' : 'Has no role yet.'
 const knowsOther = (g: Game) => sides(g).slice(1).filter(c => !c.over && (sides(g).some(o => o.age) || isFound(g, officesOf(c)[0].office)))
 
 /** All that you know of and that one can point at */
@@ -136,7 +136,11 @@ export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?
     if (id === 'hq') return {kind: 'hq', title: 'Your headquarters', text: 'Your first office. Here you buy everything: people, stands and offices, what helps everybody, and the next age.'}
     if (id === 'send') return {kind: 'send', title: 'Send a builder', text: 'One of your builders makes servers for this hall from now on, and no more desktops.'}
     if (id === 'back') return {kind: 'back', title: 'Send one back', text: 'One of them makes desktops again.'}
-    if (id === 'hire') return {kind: 'worker', title: 'Hire one more', text: 'All of your builders are here already. A new worker comes, and makes servers too.'}
+    if (id === 'hire') return {kind: 'worker', title: 'Hire one more', text: 'All of your builders are here already. A new one comes, and makes servers too.'}
+    if (id.startsWith('hire-')) {
+        const k = id.slice(5) as RoleId
+        return {kind: 'hire ' + k, title: `Hire a ${ROLES[k].name.toLowerCase()}`, text: `${ROLES[k].says} They come after a few seconds, and need a table.`}
+    }
     if (id === 'cancel') return {kind: 'cancel', title: 'Cancel it', text: 'It is not built, and your people use the material again.'}
     if (id === 'bigger') return {kind: 'bigger', title: 'Make it bigger', text: 'A bigger office has more tables and more room. A bigger stand has room for more computers, and one sees it from further away.'}
     const what = id as Good

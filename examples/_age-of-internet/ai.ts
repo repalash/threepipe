@@ -458,7 +458,7 @@ export class Ai {
         throw new Error('this step has nothing to do. See tools.json for what there is.')
     }
     private async _waits({wait = 20, until}: Step): Promise<string> {
-        const g = () => this._table.game(), from = this._count, {next, menu} = this._table.screen(), idle = () => g().workers.find(w => w.role && !w.job && !w.path.length && !w.away)
+        const g = () => this._table.game(), from = this._count, {next, menu} = this._table.screen(), idle = () => g().workers.find(w => w.role && (!w.job || w.job === 'stuck') && !w.path.length && !w.away)
         if (menu) throw new Error('the menu is open: the game stands still, and nothing comes.')
         let since = 0
         const came = await this._sleep(Math.max(0.2, Math.min(45, wait)), () => {

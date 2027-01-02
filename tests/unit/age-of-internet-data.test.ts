@@ -133,7 +133,7 @@ describe('Age of Internet: adding to the tables', () => {
         // no keyboard, no computer
         g.places.metal[0] = 'metal'
         minutes(sim, g, 0.5)
-        expect([g.you.job, sim.inStock(g)]).toEqual([undefined, 1])
+        expect([g.you.job, sim.inStock(g)]).toEqual(['stuck', 1])
     })
 
     it('another food: people eat whatever food they have', async() => {

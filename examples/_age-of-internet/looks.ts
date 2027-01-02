@@ -4,7 +4,7 @@
  */
 import {DOING, stateOf} from './report.js'
 import {
-    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, FLOORED, GARDENS, GOODS, HALL, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, Placed, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, stockOf, STUFF, StuffId, takesOf, team, Worker, dayOf, floorsOf, isGrowing, wantsOf,
+    AGES, amount, BASES, isHome, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, FLOORED, GARDENS, GOODS, HALL, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, Placed, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, stockOf, STUFF, StuffId, takesOf, team, Worker, dayOf, floorsOf, isGrowing, wantsOf,
 } from './sim.js'
 
 /** What is selected, when it is nobody of yours. `side`: whose it is, and 0 is you. `at`: its place among those of its kind, and of somebody in the other company the id */
@@ -55,7 +55,7 @@ export function told(g: Game, {what, at, side}: Look): Told | undefined {
         const all = g.places.heap.slice(at * EACH, (at + 1) * EACH), has = STUFF.map((k): [StuffId, string] => [k, String(count(all, k))]).filter(([, n]) => n !== '0')
         return {name: 'Scrap heap', has, says: has.length ? 'Collectors bring this to your offices. What people throw away comes to a heap too.' : 'Nothing is left here. Sometimes people throw something away, and then there is a little again.'}
     }
-    if (what === 'garage') return side ? {name: `Garage ${whose}`, has: [], says: 'The other company began here, just like you in yours.'} : {name: 'Your garage', has: [], says: 'Here it all began. You sleep here at night.'}
+    if (what === 'garage') return side ? {name: `Garage ${whose}`, has: [], says: 'The other company began here, just like you in yours.'} : {name: isHome(g) ? 'Your home' : 'Your garage', has: [], says: isHome(g) ? 'You sleep here at night. In the garage beside it you work: that is your headquarters.' : 'Here it all began. You sleep here at night.'}
     if (what === 'office') {
         if (!c.offices[at]) return undefined
         const n = (k: StuffId | 'done') => placesOf(c, k, at).filter(i => c.places[k][i]).length

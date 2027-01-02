@@ -4,11 +4,11 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SRGBColorSpace, SSAOPlugin, ThreeViewer, UnlitMaterial, UnsignedByteType, Vector3, VignettePlugin,
 } from 'threepipe'
 import {
-    ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, hallGeometry, rackLightGeometry, rackPadGeometry, RACKED, RACKS, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
+    ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, homeGeometry, jobsGeometry, partyGeometry, garageLightGeometry, gardenGeometry, glowGeometry, hallGeometry, rackLightGeometry, rackPadGeometry, RACKED, RACKS, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
     ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, onRoofGeometry, styleOf, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, signRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
+    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, signRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isHome, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
     ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice, builtOn, BuildingId, dayOf, floorsOf, isGrowing, YEARS,
 } from './sim.js'
 
@@ -46,7 +46,7 @@ const HASTE: Partial<Record<TradeId, number>> = {writer: 13, puzzler: 1.1, mappe
 const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.flow === 'build' ? Math.max(0, t.work.step - 1) : 0
 
 /** An office, and what lies and stands in it */
-interface OfficeShown {/** a small one is built anew when it grows */ isSmall: boolean, root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
+interface OfficeShown {/** a small one is built anew when it grows */ isSmall: boolean, /** what comes into the first one with the next age */ party?: Mesh, root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
 /** A stand, piece by piece. The last piece is what the sign says */
 interface StandShown {all: Object3D, level: number, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
 /** A server hall: where cabinets can stand, those that are there, and their lights */
@@ -59,6 +59,8 @@ interface Side {
     /** Light in the window of the garage */
     light: Mesh
     /** What each age adds */
+    house: Mesh
+    jobs: Mesh
     ages: Mesh[]
     wires: Mesh[]
     /** What runs through the cables to the homes that are connected */
@@ -298,7 +300,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         // a step is as long as the legs are: whoever is faster takes more of them
         const speed = Math.hypot(dx, dy) * mm * 20
         f.stride += dt * Math.min(16, 4 + speed * 1.9) * (moves ? 1 : 0)
-        const pose: Pose = moves ? holds || u.holds ? 'carry' : 'walk' : busy ?? (u.holds || u.lift ? 'carry' : 'stand'), swing = moves ? Math.sin(f.stride) * Math.min(0.85, 0.45 + speed * 0.07) : 0, sits = pose === 'sit'
+        const pose: Pose = moves ? holds || u.holds ? 'carry' : 'walk' : busy ?? (u.holds || u.lift ? 'carry' : 'stand'), swing = moves ? Math.sin(f.stride) * Math.min(0.85, 0.45 + speed * 0.07) : 0, sits = pose === 'sit', isStuck = pose === 'stuck', hop = now * 5.5 + f.all.id, spin = (now + f.all.id * 0.7) % 3.4
         f.legs.forEach((m, i) => {
             m.visible = !sits
             m.rotation.x += ((i ? -swing : swing) - m.rotation.x) * Math.min(1, dt * 18)
@@ -307,7 +309,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         // the hands go where they are needed, not all at once
         const beat = now * haste + f.all.id
         f.arms.forEach((m, i) => {
-            const side = i ? 1 : -1, up = Math.sin(beat + i * Math.PI), to = pose === 'carry' ? [side * 0.5, 1.42, 0.62] : pose === 'work' ? [side * 0.32, 1.55 + up * 0.2, 0.66 + up * 0.1] : sits ? [side * 0.24, 1.42 + up * 0.05, 0.62] : pose === 'walk' ? [side * 0.5, 1.12, (i ? swing : -swing) * 0.62] : [side * 0.52, 1.1 + Math.sin(now * 1.8 + f.all.id) * 0.012, 0.1]
+            const side = i ? 1 : -1, up = Math.sin(beat + i * Math.PI), to = isStuck && !holds && !u.holds ? [side * (0.62 + up * 0.16), 2.52 + up * 0.12, 0.12] : pose === 'carry' || isStuck ? [side * 0.5, 1.42, 0.62] : pose === 'work' ? [side * 0.32, 1.55 + up * 0.2, 0.66 + up * 0.1] : sits ? [side * 0.24, 1.42 + up * 0.05, 0.62] : pose === 'walk' ? [side * 0.5, 1.12, (i ? swing : -swing) * 0.62] : [side * 0.52, 1.1 + Math.sin(now * 1.8 + f.all.id) * 0.012, 0.1]
             const hand = f.reach[i], k = Math.min(1, dt * 14), at = m.position
             hand.x += (to[0] - hand.x) * k
             hand.y += (to[1] - hand.y) * k
@@ -317,11 +319,12 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             m.quaternion.setFromUnitVectors(this._down, this._way.normalize())
         })
         // up and down with each step, and a little forward
-        f.body.position.y = (sits ? -0.4 : 0) + (moves ? Math.abs(Math.cos(f.stride)) * 0.07 - 0.05 : Math.sin(now * 1.8 + f.all.id) * 0.008)
+        f.body.position.y = (sits ? -0.4 : 0) + (isStuck ? Math.abs(Math.sin(hop)) * 0.34 : moves ? Math.abs(Math.cos(f.stride)) * 0.07 - 0.05 : Math.sin(now * 1.8 + f.all.id) * 0.008)
         f.body.rotation.x += ((moves ? 0.07 : pose === 'work' ? 0.1 : 0) - f.body.rotation.x) * Math.min(1, dt * 8)
         f.body.rotation.z = moves ? Math.sin(f.stride) * 0.035 : 0
         f.all.position.set(x * mm, this._sides.some(o => o.offices.some(({rect}) => within({x, y}, rect))) ? FLOOR : BRIDGES.some(o => within({x, y}, o)) ? 0.07 : 0, y * mm)
-        f.all.rotation.set(0, f.angle, 0)
+        // who is stuck turns around once in a while, so that one sees it from afar
+        f.all.rotation.set(0, f.angle + (isStuck && spin < 0.9 ? spin / 0.9 * Math.PI * 2 : 0), 0)
         // from a scrap heap each time something else
         if (u.holds?.from !== 'heap') f.hands.kind = undefined
         else f.hands.kind ??= Math.floor(Math.random() * 12)
@@ -378,7 +381,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         pen.putImageData(image, 0, 0)
         this._paperTexture.needsUpdate = true
         // no grass grows through the floor of what was built since
-        const floors = sides(g).flatMap(c => [...c.offices.slice(1).map(p => officeAt(p).office), ...c.halls.map(hallRect)]), plan = floors.map(r => r.x + ' ' + r.y).join(), isNew = plan !== this._floors
+        const floors = sides(g).flatMap(c => [...c.offices.map(p => officeAt(p).office), ...c.halls.map(hallRect)]), plan = floors.map(r => r.x + ' ' + r.y).join(), isNew = plan !== this._floors
         this._floors = plan
         for (const {o, all} of this._tiles) {
             const there = all.filter(m => {
@@ -591,7 +594,9 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         const {mid} = BASES[side], root = new Object3D()
         this._root.add(root)
         const light = this._mesh(this._shape('garage light', garageLightGeometry), root, this._bright), at = (o: Object3D, p: Point, y = 0) => o.position.set(p.x * mm, y, p.y * mm)
-        for (const m of [this._mesh(garageGeometry(side), root), light]) at(m, mid)
+        // who begins alone has a home beside their garage
+        const house = this._mesh(this._shape('garage ' + side, () => garageGeometry(side)), root)
+        for (const m of [house, light]) at(m, mid)
         light.castShadow = false
         const ages = AGES.map((_, i) => {
             const m = this._mesh(this._shape('age' + i, () => ageGeometry(i)), root)
@@ -611,7 +616,8 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             mesh.castShadow = mesh.receiveShadow = false
             return {mesh, way, long: way.slice(1).reduce((n, p, i) => n + p.distanceTo(way[i]), 0)}
         })
-        return {root, light, ages, wires, pulses, offices: [], stands: [], halls: [], workers: new Map(), boss: this._figure(bossOf(side))}
+        const jobs = this._mesh(this._shape('jobs ' + side, () => jobsGeometry(side)), root)
+        return {jobs, root, house, light, ages, wires, pulses, offices: [], stands: [], halls: [], workers: new Map(), boss: this._figure(bossOf(side))}
     }
     private _hall(side: number, p: Point): HallShown {
         const root = new Object3D()
@@ -874,9 +880,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         sides(g).forEach((c, i) => {
             const {workers, offices} = this._sides[i]
             c.offices.forEach((o, k) => {
-                if (offices[k]?.isSmall === !o.level) return
+                if (offices[k]?.isSmall === !o.level && offices[k].rect.x === o.x && offices[k].rect.y === o.y) return
                 offices[k]?.root.removeFromParent()
                 offices[k] = this._office(i, o, k ? 'OFFICE' : 'HQ')
+                if (!k) offices[k].party = this._mesh(this._shape('party ' + Math.min(1, o.level), () => partyGeometry(Math.min(1, o.level))), offices[k].root)
+                offices[k].party?.position.set(o.x * mm, 0, o.y * mm)
             })
             // who takes a job gets a shirt in the colour of the company
             for (const w of c.workers) {
@@ -1042,14 +1050,14 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         const u = c.you, now = this._time, mine = c.side === 0, near = (p: Point) => mine || sees(look, p), found = mine || isFound(g, BASES[c.side].office) || isFound(g, BASES[c.side].garage)
         o.root.visible = found
         o.boss.all.visible = !u.away && !c.over && near(u)
-        this._move(o.boss, u, part, dt, u.busy ? 'work' : undefined, u.holds?.what)
+        this._move(o.boss, u, part, dt, u.busy ? 'work' : u.job === 'stuck' ? 'stuck' : undefined, u.holds?.what)
         o.boss.coins.visible = false
         for (const [id, figure] of o.workers) {
             const w = c.workers.find(k => k.id === id), {all} = figure
             figure.coins.visible = false
             all.visible = !!w && !w.away && near(w)
             if (!w || w.away) continue
-            this._move(figure, w, part, dt, w.busy ? 'work' : undefined, w.holds?.what)
+            this._move(figure, w, part, dt, w.busy ? 'work' : w.job === 'stuck' ? 'stuck' : undefined, w.holds?.what)
         }
         c.stands.forEach(({level}, k) => {
             if (o.stands[k]?.level === level) return
@@ -1096,8 +1104,14 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         o.halls.forEach(({root}, k) => root.visible &&= k < c.halls.length)
         for (const p of o.offices) p.root.visible = false
         if (!found && c.offices.length < 2) return
-        o.light.visible = dark && !c.over
-        o.ages.forEach((m, i) => m.visible = i > 0 && i <= c.age)
+        o.light.visible = dark && !c.over && !isHome(c)
+        const geometry = isHome(c) ? this._shape('home ' + c.side, () => homeGeometry(c.side)) : this._shape('garage ' + c.side, () => garageGeometry(c.side))
+        if (o.house.geometry !== geometry as any) o.house.geometry = geometry as any
+        o.ages.forEach((m, n) => m.visible = n > 0 && n <= c.age)
+        if (o.offices[0]?.party) o.offices[0].party.visible = c.age > 0
+        const first = officeAt(c.offices[0]).office
+        o.jobs.visible = c.hires.length > 0
+        o.jobs.position.set((first.x + (c.offices[0].level ? 11500 : 9200)) * mm, 0, (first.y + first.h + 1300) * mm)
         const crew = team(c)
         o.offices.forEach(({root, rect, stuff, yard, cables}, n) => {
             root.visible = n < c.offices.length && (!n ? found : mine || isFound(g, rect))
