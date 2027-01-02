@@ -17,11 +17,12 @@ describe('Age of Internet: people who come, and people who are stuck', () => {
     it('who begins alone has one building: a home with a garage, and that is the headquarters. It can get bigger', () => {
         const g = createGame(1, 'alone', 'Me', 'garage'), {garage} = BASES[0]
         expect([isHome(g), g.offices[0].level, garageOf(BASES[0]).x]).toEqual([true, 0, garage.x + garage.w])
-        // the fronts are in one line
+        // it is smaller than the home, and for one person: whoever wants to hire somebody needs more room first
         const {office} = officesOf(g)[0]
-        expect(office.y + office.h).toBe(garage.y + garage.h)
+        expect([office.w < garage.w, office.h < garage.h, office.x === garage.x + garage.w, seats(g)]).toEqual([true, true, true, 1])
         expect(isHome(createGame(1, 'alone'))).toBe(false)
         g.you.has.cash = 1000
+        expect([whyNot(g, 'worker').includes('the one in the garage is yours'), whyNot(g, 'office', 0)]).toEqual([true, ''])
         play(g, [{type: 'buy', what: 'office', at: 0}])
         expect([isHome(g), seats(g)]).toEqual([true, SIZES.office[1].tables])
         // and one works in it: through its gate, out and in
@@ -31,12 +32,32 @@ describe('Age of Internet: people who come, and people who are stuck', () => {
         expect(total(g, 'metal')).toBeGreaterThanOrEqual(had - 1)
     })
 
-    it('in the garage itself somebody builds, and a collector brings more through the gate', () => {
-        const g = createGame(2, 'alone', 'Me', 'garage')
-        play(g, [{type: 'role', role: 'builder'}])
+    it('the founder does all of it alone: gets chips, builds, puts up a stand with the first computers in their hands, sells, and then there is enough for more room', () => {
+        const g = createGame(2, 'alone', 'Me', 'garage'), be = (role: RoleId) => play(g, [{type: 'role', role}])
+        expect([...STUFF.map(k => stockOf(g, k)), g.you.has.cash]).toEqual([6, 3, 0, 100])
+        be('collector')
+        until(g, () => stockOf(g, 'chips') > 2)
+        be('builder')
         until(g, () => count(g.places.done) > 1)
-        play(g, [{type: 'role', role: 'collector'}])
-        until(g, () => g.today.got > 5)
+        g.seen.fill(true)
+        play(g, [{type: 'buy', what: 'stand', x: 79000, y: 27000}])
+        be('seller')
+        // not with empty hands, and so there is something to sell as soon as it stands
+        until(g, () => !!g.stands[0].work)
+        expect(g.you.holds?.what).toBe('computer')
+        until(g, () => g.deals > 1, 2)
+        be('collector')
+        until(g, () => STUFF.every(k => stockOf(g, k) > 2), 2)
+        be('builder')
+        until(g, () => count(g.places.done) > 1, 2)
+        be('seller')
+        until(g, () => !whyNot(g, 'office', 0), 2)
+        be('collector')
+        until(g, () => stockOf(g, 'metal') > 2, 2)
+        play(g, [{type: 'buy', what: 'office', at: 0}])
+        expect(seats(g)).toBe(SIZES.office[1].tables)
+        // all of it fits in there, too
+        until(g, () => g.today.got > 2, 2)
     })
 
     it('who is hired comes after a fixed time, out of a house, as what one asked for', () => {

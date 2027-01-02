@@ -3,7 +3,7 @@
  * They get nothing for free. Nothing is remembered in here: what to do next follows from what is there, so that a saved game goes on the same way
  */
 import {
-    amount, baseOf, canPlace, clock, costOf, DAY, FIELD, Game, Good, goodsOf, HOMES, hourOf, isFound, isSeen, knowsPeople, LEVELS, MEADOWS, MM, NPCS, onPath, Order, PATHS, Point, RoleId, sides, SIGHTS, step, TICKS, whyNot, within,
+    amount, baseOf, canPlace, clock, costOf, count, inStock, isA, onStands, STUFF, DAY, FIELD, Game, Good, goodsOf, HOMES, hourOf, isFound, isSeen, knowsPeople, LEVELS, MEADOWS, MM, NPCS, onPath, Order, PATHS, Point, RoleId, sides, SIGHTS, step, TICKS, whyNot, within,
 } from './sim.js'
 
 /** Points along all paths: whoever looks for something follows them */
@@ -30,7 +30,16 @@ export function siteFor(g: Game): Point | undefined {
 /** Open ground for another office, the nearest to where they live: the middle of a plot with nothing on it */
 const officeFor = (g: Game, what: 'office' | 'hall' = 'office'): Point | undefined => MEADOWS.filter(p => isSeen(g, p) && canPlace(g, p.x, p.y, what)).sort((a, b) => far(a, baseOf(g).mid) - far(b, baseOf(g).mid))[0]
 /** They began with nobody, and have hardly anybody yet */
-const isAlone = (g: Game) => !g.offices[0].level && g.workers.length < 3
+const isAlone = (g: Game) => g.stage === 'garage' && g.workers.length < 3
+/** As long as nobody else does it, the boss does: fetches parts until there are some of each, makes computers of them, and sells these until none is left */
+function bossDoes(g: Game): RoleId {
+    const u = g.you, t = g.tables[u.table], does = (k: RoleId) => g.workers.some(w => w.role === k), isStuck = u.job === 'stuck', parts = Math.min(...STUFF.map(k => count(g.places[k])))
+    const sells = !does('seller') && g.stands.length > 0 && inStock(g) + onStands(g) + (u.holds && isA(u.holds.what, 'computers') ? 1 : 0) > 0
+    if (u.role === 'seller' && sells) return 'seller'
+    // what is begun gets finished
+    if (does('collector') || u.role === 'builder' && !isStuck && (parts || t.work || t.ready || Object.keys(t.lies).length)) return 'builder'
+    return sells ? 'seller' : parts > 1 && u.role !== 'builder' || u.role === 'collector' && isStuck ? 'builder' : 'collector'
+}
 /** What so many workers are, one after the other: each stand has a seller, and there are more builders than collectors */
 function crew(g: Game): RoleId[] {
     const sells = g.stands.map((): RoleId => 'seller'), lays = g.age > 1 ? ['layer', 'layer'] as RoleId[] : []
@@ -48,7 +57,10 @@ export function think(g: Game): Order[] {
     if (!u.path.length && !((g.tick + g.side * 7) % Math.ceil(every * TICKS / 9))) {
         const to = isAlone(g) && knowsPeople(g) ? undefined : unknown(g, u)
         if (to) out.push({type: 'go', ...to})
-        else if (!u.role) out.push({type: 'role', role: 'builder'})
+        else {
+            const role = isAlone(g) ? bossDoes(g) : u.role ?? 'builder'
+            if (u.role !== role) out.push({type: 'role', role})
+        }
     }
     if ((g.tick + g.side * 7) % (every * TICKS)) return out
     const roles = crew(g), isFull = !g.halls.some(h => h.racks.includes(undefined))
@@ -66,7 +78,7 @@ export function think(g: Game): Order[] {
     const early = clock(g) / DAY < from * (g.age + 1), site = g.stands.length < Math.min(stands, 1 + g.age) && can('stand', g.stands.length ? spare : 0) ? siteFor(g) : undefined
     // when there is no table left a bigger office, or another one. And bigger stands when there is nothing else to buy
     const full = !site && (g.stands.length > 1 || g.stands.length && !g.offices[0].level) && !all.includes('worker') && g.workers.length < workers
-    const floor = full && g.offices.length < offices && can('office') ? officeFor(g) : undefined, grown = full && !floor ? g.offices.findIndex((_, k) => can('office', spare, k)) : -1
+    const floor = full && g.offices.length < offices && can('office') ? officeFor(g) : undefined, grown = full && !floor ? g.offices.findIndex((_, k) => can('office', isAlone(g) ? 0 : spare, k)) : -1
     // the search machine is worth more than all else
     const hall = can('hall') ? officeFor(g, 'hall') : undefined
     if (hall) return [...out, {type: 'buy', what: 'hall', ...hall}]

@@ -36,6 +36,8 @@ export interface Office {
 }
 /** So many stand side by side in the office; the others are on top of them */
 export const ROW = {metal: 3, wires: 3, chips: 3, done: 6, cables: 4}
+const ROW_SMALL: typeof ROW = {metal: 2, wires: 2, chips: 2, done: 2, cables: 4}
+export const rowOf = (o: {level?: number}) => o.level === 0 ? ROW_SMALL : ROW
 /** How big each office is */
 export const FLOORED = {w: 17 * MM, h: 13.5 * MM}
 /** And a server hall */
@@ -48,10 +50,10 @@ export const signRect = ({x, y, w}: Rect): Rect => ({x: x + w * 0.2, y: y - 300,
 export const RACK_ROW = 6, RACK_STEP = 1620
 /** Where one stands to put a server into this rack: in front of the hall, before its column */
 export const beforeRack = ({x, y}: Point, rack: number): Point => ({x: x + (rack % RACK_ROW - (RACK_ROW - 1) / 2) * RACK_STEP, y: y + HALL.h / 2 + 900})
-/** A small one has only the first row of tables */
-const SMALL = 9.5 * MM
-/** Who begins alone works in the garage, beside the room where they sleep: it is one building with their home, and the same as a small office */
-export const garageOf = ({garage: {x, y, w, h}}: {garage: Rect}): Point => ({x: x + w, y: y + h - SMALL})
+/** The garage of who begins alone: smaller than the home that it belongs to, and with one table. It stands at the front of the ground where the office will be, a little behind the door of the home */
+const SMALL = {w: 6.2 * MM, h: 6.4 * MM, front: 9.5 * MM, back: 0.6 * MM}
+/** The corner of that ground. The garage and the home are one building */
+export const garageOf = ({garage: {x, y, w, h}}: {garage: Rect}): Point => ({x: x + w, y: y + h - SMALL.front})
 export const isHome = (g: {side?: number, offices: Point[]}) => {
     const p = garageOf(baseOf(g)), o = g.offices[0]
     return o.x === p.x && o.y === p.y
@@ -59,16 +61,29 @@ export const isHome = (g: {side?: number, offices: Point[]}) => {
 const OFFICES = new Map<string, Office>()
 /** All that is in an office whose corner is there */
 export function officeAt({x, y, level = 1}: Point & {level?: number}): Office {
-    const key = x + ' ' + y + (level ? '' : ' small'), office = {x, y, ...FLOORED, ...level ? {} : {h: SMALL}}
+    if (!level) return garageAt(x, y + SMALL.front - SMALL.back - SMALL.h)
+    const key = x + ' ' + y, office = {x, y, ...FLOORED}
     let o = OFFICES.get(key)
     if (!o) OFFICES.set(key, o = {
-        // the garage is closed all around, but for its gate at the front on the left
-        office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: level ? 7500 : office.h}, ...level ? [] : [{x: x + office.w - 240, y, w: 240, h: office.h}, {x: x + 6500, y: y + office.h - 200, w: office.w - 6500, h: 200}]],
+        office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: 7500}],
         // four in a row. The first two rows are far apart, so that there is room for two more when the office grows
         tables: Array.from({length: MOST.tables}, (_, i) => ({x: x + 2700 + i % 4 * 3900, y: y + [5000, 8900, 6950, 3050][i >> 2]})),
         ...Object.fromEntries(STUFF.map((k, n) => [k, Array.from({length: MOST[k]}, (_, i) => ({x: x + 1500 + (n * 3 + i % ROW[k]) * 1700 + n * 150, y: y + 1100}))])) as Pick<Office, StuffId>,
         done: Array.from({length: MOST.done}, (_, i) => ({x: x + 3000 + i % ROW.done * 2100, y: y + office.h - 2100})),
-        cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 1000, y: y + (level ? 8700 : 3000) + i % ROW.cables * 1050})),
+        cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 1000, y: y + 8700 + i % ROW.cables * 1050})),
+    })
+    return o
+}
+/** The garage is closed all around, but for its gate at the front on the left. All is for one person: a table, and a pile of each thing */
+function garageAt(x: number, y: number): Office {
+    const key = x + ' ' + y + ' small', {w, h} = SMALL, row = ROW_SMALL
+    let o = OFFICES.get(key)
+    if (!o) OFFICES.set(key, o = {
+        office: {x, y, w, h}, walls: [{x, y, w, h: 200}, {x, y, w: 200, h}, {x: x + w - 200, y, w: 200, h}, {x: x + 3100, y: y + h - 200, w: w - 3100, h: 200}],
+        tables: Array.from({length: MOST.tables}, () => ({x: x + 4000, y: y + 3400})),
+        ...Object.fromEntries(STUFF.map((k, n) => [k, Array.from({length: MOST[k]}, (_, i) => ({x: x + 800 + n * 1900 + i % row[k] * 860, y: y + 950}))])) as Pick<Office, StuffId>,
+        done: Array.from({length: MOST.done}, (_, i) => ({x: x + 3700 + i % row.done * 1450, y: y + h - 1850})),
+        cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 800, y: y + 2600 + i % row.cables * 800})),
     })
     return o
 }
@@ -296,7 +311,7 @@ const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h /
 /** This is free: nothing is on it, it is on the field and not on the land of others */
 function isOpenGround(g: Game, room: Rect): boolean {
     const {side} = g, others = [...BASES.flatMap(({garage: b, lot}, i) => i === side ? [{x: b.x, y: b.y + b.h, w: b.w, h: 2900}] : [lot]), ...sides(g).flatMap(c => [...c.stands.map(standRect), // there is room to grow
-        ...officesOf(c).map(o => ({...o.office, ...FLOORED})), ...c.halls.map(hallRect)]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
+        ...c.offices.map(({x, y}) => ({x, y, ...FLOORED})), ...c.halls.map(hallRect)]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
     if (room.x < FIELD.x + 3 * MM || room.y < FIELD.y + 3 * MM || room.x + room.w > FIELD.x + FIELD.w - 3 * MM || room.y + room.h > FIELD.y + FIELD.h - 3 * MM) return false
     return !others.some(b => touch(room, b))
 }
@@ -344,11 +359,11 @@ const FIXED = cellsIn([...SOLID, ...[[0, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [
 interface Moved {key: string, near: Uint8Array, busy: Uint8Array, stops: (p: Point) => boolean}
 const MOVED: Partial<Record<'all' | 'big', Moved>> = {}
 /** The pallets that something lies on: a number for each in all offices of a company. How much of it is there does not matter for who walks around it */
-function pallets(c: Pick<Game, 'places'>): Record<StuffId | 'done', number[]> {
+function pallets(c: Pick<Game, 'places' | 'offices'>): Record<StuffId | 'done', number[]> {
     const out = {} as Record<StuffId | 'done', number[]>
     for (const k of [...STUFF, 'done'] as const) {
         const all = c.places[k], full: number[] = out[k] = []
-        for (let office = 0; office < all.length; office += MOST[k]) for (let col = 0; col < ROW[k]; col++) for (let i = office + col; i < office + MOST[k]; i += ROW[k]) if (all[i]) {
+        for (const [n, o] of c.offices.entries()) for (let col = 0, row = rowOf(o)[k], office = n * MOST[k]; col < row; col++) for (let i = office + col; i < office + MOST[k]; i += row) if (all[i]) {
             full.push(office + col)
             break
         }

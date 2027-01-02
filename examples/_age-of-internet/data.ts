@@ -206,8 +206,8 @@ export const ROLES: Table<RoleId, Role> = {
 }
 /** Where a game can begin. The later ones are companies that have grown up to there by the same rules: see `starts.ts` */
 export type StageId = 'garage' | 'team' | 'desktop' | 'network' | 'search'
-export const STAGES: Table<StageId, {name: string, says: string, age: number, /** who works there when it begins from nothing. How many there can be is up to the tables, and one of those is yours */ workers: RoleId[], /** how big the office is, a place in SIZES */ office: number, /** every company begins with full stores of metal, wires and chips, so that one can build right away */ isFull?: boolean}> = {
-    garage: {name: 'Garage', says: 'Only you, at home, with a garage. You do everything yourself, until you can pay somebody.', age: 0, workers: [], office: 0},
+export const STAGES: Table<StageId, {name: string, says: string, age: number, /** who works there when it begins from nothing. How many there can be is up to the tables, and one of those is yours */ workers: RoleId[], /** how big the office is, a place in SIZES */ office: number, /** what whoever runs it has, if it is not what PEOPLE says */ cash?: number, /** every company begins with full stores of metal, wires and chips, so that one can build right away */ isFull?: boolean}> = {
+    garage: {name: 'Garage', says: 'Only you, at home, with a garage. You do everything yourself, until you can pay somebody.', age: 0, workers: [], office: 0, cash: 100},
     team: {name: 'First team', says: 'You have an office and four people. What is missing is a stand.', age: 0, workers: ['collector', 'builder', 'builder', 'seller'], office: 1},
     desktop: {name: 'Desktop Age', says: 'Your company sells well, and people begin to want desktops.', age: 1, workers: [], office: 1},
     network: {name: 'Network Age', says: 'You have two offices and two stands. Now you can connect homes.', age: 2, workers: [], office: 1},
@@ -219,8 +219,8 @@ export const STAGES: Table<StageId, {name: string, says: string, age: number, /*
  */
 export const SIZES = {
     stand: [{name: 'Stand', price: 0, takes: {} as Stuff, shelves: 4, seen: 1}, {name: 'Big stand', price: 80, takes: {metal: 3} as Stuff, shelves: 8, seen: 1.5}, {name: 'Shop', price: 160, takes: {metal: 6} as Stuff, shelves: 12, seen: 2}],
-    // whoever begins alone works in the garage. All that you buy is an office
-    office: [{name: 'Garage', price: 0, takes: {} as Stuff, tables: 4, room: 0.5}, {name: 'Office', price: 100, takes: {metal: 3} as Stuff, tables: 8, room: 1}, {name: 'Big office', price: 200, takes: {metal: 9} as Stuff, tables: 12, room: 1.5}, {name: 'Huge office', price: 300, takes: {metal: 12} as Stuff, tables: 16, room: 2}],
+    // whoever begins alone works in the garage: there is one table, and room for no more than one person makes. All that you buy is an office
+    office: [{name: 'Garage', price: 0, takes: {} as Stuff, tables: 1, room: 0.5, done: 4}, {name: 'Office', price: 100, takes: {metal: 3} as Stuff, tables: 8, room: 1}, {name: 'Big office', price: 200, takes: {metal: 9} as Stuff, tables: 12, room: 1.5}, {name: 'Huge office', price: 300, takes: {metal: 12} as Stuff, tables: 16, room: 2}],
     hall: [{name: 'Server hall', price: 0, takes: {} as Stuff, racks: 6}, {name: 'Big server hall', price: 500, takes: {metal: 9} as Stuff, racks: 12}, {name: 'Data centre', price: 900, takes: {metal: 12} as Stuff, racks: 18}],
 }
 /** What a company can buy, beside improvements and the next age. The cash goes to the people around */

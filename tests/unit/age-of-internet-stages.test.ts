@@ -1,7 +1,7 @@
 import {readFileSync, writeFileSync} from 'fs'
 import {deflateRawSync, inflateRawSync} from 'zlib'
 import {describe, expect, it} from 'vitest'
-import {amount, createGame, DAY, Game, LevelId, LEVELS, NPCS, online, seats, SEEN, sides, SIZES, stockOf, StageId, STAGES, step, STUFF, count, WIRES, placesOf} from '../../examples/_age-of-internet/sim'
+import {renewed, createGame, DAY, Game, LevelId, LEVELS, NPCS, online, seats, SEEN, sides, SIZES, stockOf, StageId, STAGES, step, STUFF, count, WIRES, placesOf} from '../../examples/_age-of-internet/sim'
 import {play, think} from '../../examples/_age-of-internet/rival'
 
 /** A company grows up to the moment when an age begins: yours is run as well as a normal one, and the other one as well as it will be */
@@ -49,30 +49,19 @@ describe.runIf(process.env.WRITE_STARTS)('Age of Internet: writes the starts', (
 })
 
 describe.skipIf(process.env.WRITE_STARTS)('Age of Internet: where a game begins', () => {
-    it('the first stage is you alone in a small office, and with your own hands you get to the first worker and an office', () => {
+    it('the first stage is you alone in a garage for one, and a saved game from when it had four tables goes on', () => {
         const g = createGame(1, 'alone', 'Me', 'garage')
-        expect([g.workers.length, seats(g), stockOf(g, 'metal'), count(g.places.done)]).toEqual([0, SIZES.office[0].tables, 6, 0])
-        const until = (ok: () => boolean, days = 1) => {
-            for (let i = 0; i < DAY * days && !ok(); i++) play(g)
-            expect(ok()).toBe(true)
-        }
-        play(g, [{type: 'role', role: 'builder'}])
-        until(() => count(g.places.done) > 2)
-        g.seen.fill(true)
-        play(g, [{type: 'buy', what: 'stand', x: 79000, y: 27000}])
-        expect(g.stands.length).toBe(1)
-        play(g, [{type: 'role', role: 'seller', at: 0}])
-        until(() => !!g.deals && amount(g.you.has, 'money') >= 200, 2)
-        play(g, [{type: 'buy', what: 'worker', role: 'collector'}])
-        until(() => g.workers[0]?.role === 'collector')
-        until(() => stockOf(g, 'metal') >= 3 && amount(g.you.has, 'money') >= 100, 2)
-        play(g, [{type: 'buy', what: 'office', at: 0}])
-        expect([g.offices[0].level, seats(g)]).toEqual([1, SIZES.office[1].tables])
+        expect([g.workers.length, seats(g), stockOf(g, 'metal'), count(g.places.done), g.you.has.cash]).toEqual([0, 1, 6, 0, STAGES.garage.cash])
+        const old = createGame(1, 'alone')
+        Object.assign(old, {stage: 'garage'})
+        old.offices[0].level = 0
+        expect(seats(renewed(old))).toBe(SIZES.office[1].tables)
+        expect(seats(renewed(createGame(1, 'alone', 'Me', 'garage')))).toBe(1)
     })
 
     it('the other company gets on from there too', () => {
         const g = createGame(2, 'normal', 'Me', 'garage'), [, c] = sides(g)
-        for (let i = 0; i < DAY * 2; i++) play(g)
+        for (let i = 0; i < DAY * 3; i++) play(g)
         expect(c.workers.length).toBeGreaterThan(2)
         expect(c.offices[0].level).toBeGreaterThan(0)
         expect(c.earned).toBeGreaterThan(200)

@@ -175,10 +175,10 @@ describe('Age of Internet: adding to the tables', () => {
             d_ = d
             d.ROLES.scrapper = {name: 'Scrapper', does: ['build', 'fetch'], says: 'Does both.'}
             d.RESOURCES.radio = {name: 'Radio', in: 'improvements', one: 'a radio', price: 30, team: {works: 2}, says: 'All work to music.'}
-            d.PEOPLE.main.owns.cash = 30
+            d.PEOPLE.main.owns.cash = 30 + d.GOODS.stand.price
         }), g = sim.createGame(1)
         sim.step(g, [{type: 'role', role: 'scrapper'}, {type: 'buy', what: 'radio'}])
-        expect([sim.teamHas(g, 'works'), g.you.has.cash]).toEqual([2, undefined])
+        expect([sim.teamHas(g, 'works'), g.you.has.cash]).toEqual([2, d_.GOODS.stand.price])
         for (const k of d_.STUFF) g.places[k].fill(undefined, 1)
         // one is made, and then another one is brought and made
         for (let i = 0; i < 6 * sim.HOUR && sim.inStock(g) < 2; i++) sim.step(g)

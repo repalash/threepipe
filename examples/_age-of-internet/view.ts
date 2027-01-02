@@ -4,12 +4,12 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SRGBColorSpace, SSAOPlugin, ThreeViewer, UnlitMaterial, UnsignedByteType, Vector3, VignettePlugin,
 } from 'threepipe'
 import {
-    ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, homeGeometry, jobsGeometry, partyGeometry, garageLightGeometry, gardenGeometry, glowGeometry, hallGeometry, rackLightGeometry, rackPadGeometry, RACKED, RACKS, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
+    ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, homeGeometry, jobsGeometry, partyGeometry, garageLightGeometry, gardenGeometry, glowGeometry, hallGeometry, hallLidGeometry, lidGeometry, rackLightGeometry, rackPadGeometry, RACKED, RACKS, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
     ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, onRoofGeometry, styleOf, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
     AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, signRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isHome, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
-    ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice, builtOn, BuildingId, dayOf, floorsOf, isGrowing, YEARS,
+    rowOf, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice, builtOn, BuildingId, dayOf, floorsOf, isGrowing, YEARS,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
@@ -46,11 +46,11 @@ const HASTE: Partial<Record<TradeId, number>> = {writer: 13, puzzler: 1.1, mappe
 const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.flow === 'build' ? Math.max(0, t.work.step - 1) : 0
 
 /** An office, and what lies and stands in it */
-interface OfficeShown {/** a small one is built anew when it grows */ isSmall: boolean, /** what comes into the first one with the next age */ party?: Mesh, root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
+interface OfficeShown {/** a small one is built anew when it grows */ isSmall: boolean, /** of the ground that is theirs */ corner: Point, /** walls and roof, from far away */ lid: Mesh, row: Record<StuffId | 'done' | 'cables', number>, /** what comes into the first one with the next age */ party?: Mesh, root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
 /** A stand, piece by piece. The last piece is what the sign says */
 interface StandShown {all: Object3D, level: number, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
 /** A server hall: where cabinets can stand, those that are there, and their lights */
-interface HallShown {at: Point, root: Object3D, rect: Rect, pads: Mesh[], spots: Spot[], lights: Mesh[]}
+interface HallShown {at: Point, lid: Mesh, root: Object3D, rect: Rect, pads: Mesh[], spots: Spot[], lights: Mesh[]}
 /** All that is drawn of a company */
 interface Side {
     /** The garage and the office, and what is in them */
@@ -636,7 +636,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             m.castShadow = m.receiveShadow = false
             return m
         })
-        return {at: {x: p.x, y: p.y}, root, rect: hallRect(p), pads, lights, spots: RACKS.map(({x, z}) => this._spot(root, x, FLOOR + 0.03, z, RACKED))}
+        return {at: {x: p.x, y: p.y}, lid: this._mesh(this._shape('hall lid ' + side, () => hallLidGeometry(side)), root), root, rect: hallRect(p), pads, lights, spots: RACKS.map(({x, z}) => this._spot(root, x, FLOOR + 0.03, z, RACKED))}
     }
     /** An office: a floor, and a table for everybody. The first one is the headquarters */
     private _office(side: number, corner: Point & {level: number}, sign: string): OfficeShown {
@@ -668,7 +668,9 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
                 }),
             }
         })
-        return {isSmall: !corner.level, root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), stuff: {metal: spots(lie.metal, FLOOR + 0.13), wires: spots(lie.wires, FLOOR + 0.13), chips: spots(lie.chips, FLOOR + 0.13)}, yard: spots(done, FLOOR + 0.13)}
+        const lid = this._mesh(this._shape(`lid ${side} ${Math.min(1, corner.level)} ${sign}`, () => lidGeometry(side, Math.min(1, corner.level), sign)), root)
+        at(lid, office)
+        return {isSmall: !corner.level, corner: {x: corner.x, y: corner.y}, lid, row: rowOf(corner), root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), stuff: {metal: spots(lie.metal, FLOOR + 0.13), wires: spots(lie.wires, FLOOR + 0.13), chips: spots(lie.chips, FLOOR + 0.13)}, yard: spots(done, FLOOR + 0.13)}
     }
     private _stand(side: number, level: number): StandShown {
         const all = new Object3D(), planks = this._mesh(this._shape('planks', planksGeometry), all)
@@ -880,11 +882,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         sides(g).forEach((c, i) => {
             const {workers, offices} = this._sides[i]
             c.offices.forEach((o, k) => {
-                if (offices[k]?.isSmall === !o.level && offices[k].rect.x === o.x && offices[k].rect.y === o.y) return
+                if (offices[k]?.isSmall === !o.level && offices[k].corner.x === o.x && offices[k].corner.y === o.y) return
                 offices[k]?.root.removeFromParent()
                 offices[k] = this._office(i, o, k ? 'OFFICE' : 'HQ')
                 if (!k) offices[k].party = this._mesh(this._shape('party ' + Math.min(1, o.level), () => partyGeometry(Math.min(1, o.level))), offices[k].root)
-                offices[k].party?.position.set(o.x * mm, 0, o.y * mm)
+                offices[k].party?.position.set(offices[k].rect.x * mm, 0, offices[k].rect.y * mm)
             })
             // who takes a job gets a shirt in the colour of the company
             for (const w of c.workers) {
@@ -955,11 +957,23 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         }
     }
 
+    /** How far the buildings are closed: 0 is open, 1 is with a roof */
+    private _closed = 0
+    /** From far away one sees houses, and no people in them: then offices and halls have walls and a roof. They rise when one goes away, and sink when one comes near */
+    private _close(dt: number) {
+        const isFar = this.viewer.canvas.clientHeight / this.zoom < (this._closed > 0.5 ? 13 : 12)
+        this._closed = Math.max(0, Math.min(1, this._closed + (isFar ? dt : -dt) * 4))
+        for (const {offices, halls} of this._sides) for (const {lid} of [...offices, ...halls]) {
+            lid.visible = this._closed > 0
+            lid.scale.y = Math.max(0.01, 1 - (1 - this._closed) ** 2)
+        }
+    }
     /** `part`: how much of the next tick has gone by. `dt`: seconds for all that moves by itself */
     draw(g: Game, part: number, dt: number) {
         this._years(g)
         this._time += dt
         this._game = g
+        this._close(dt)
         this._uncover(g)
         this._colour()
         const now = this._time, look = eyes(g), all = sides(g), crews = all.flatMap(c => c.workers)
@@ -1111,15 +1125,15 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         if (o.offices[0]?.party) o.offices[0].party.visible = c.age > 0
         const first = officeAt(c.offices[0]).office
         o.jobs.visible = c.hires.length > 0
-        o.jobs.position.set((first.x + (c.offices[0].level ? 11500 : 9200)) * mm, 0, (first.y + first.h + 1300) * mm)
+        o.jobs.position.set((first.x + (c.offices[0].level ? 11500 : 4700)) * mm, 0, (first.y + first.h + 1300) * mm)
         const crew = team(c)
-        o.offices.forEach(({root, rect, stuff, yard, cables}, n) => {
+        o.offices.forEach(({root, rect, stuff, yard, cables, row}, n) => {
             root.visible = n < c.offices.length && (!n ? found : mine || isFound(g, rect))
             if (!root.visible) return
             const part_ = (k: InOffice) => c.places[k].slice(n * MOST[k], (n + 1) * MOST[k])
-            for (const k of STUFF) this._stack(stuff[k], part_(k), ROW[k])
-            this._stack(yard, part_('done'), ROW.done)
-            this._stack(cables, part_('cables'), ROW.cables)
+            for (const k of STUFF) this._stack(stuff[k], part_(k), row[k])
+            this._stack(yard, part_('done'), row.done)
+            this._stack(cables, part_('cables'), row.cables)
         })
         // on each table: what it is made from, its pieces, and the computer they become
         o.offices.flatMap(p => p.benches).slice(0, c.tables.length).forEach(({all, lies, loose, making, lamp, dropped}, k) => {

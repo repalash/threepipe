@@ -1,7 +1,7 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
-    briefly, TIME, AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DATA, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HALL, hallRect, HEAPS, HOMES, hourOf, inStock, isFound, isPlaced, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
+    canPay, inOffice, doorOf, briefly, TIME, AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DATA, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HALL, hallRect, HEAPS, HOMES, hourOf, inStock, isFound, isPlaced, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
     NETS, nextAge, dataComes, nextServer, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, Placed, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, serversOf, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, usersOf, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS, grownToday, wantsOf,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
@@ -173,7 +173,6 @@ async function init() {
     /** With what somebody plays: words and hints fit that. A trackpad shows itself by how it scrolls */
     let plays: 'touch' | 'mouse' | 'pad' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse', moved = false
     const isTouch = () => plays === 'touch'
-    const RIGHT = () => plays === 'pad' ? 'tap with two fingers' : 'right-click'
     /** The same sentence for a finger and for a mouse */
     const fit = (text: string) => isTouch() ? text : text.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click')
 
@@ -183,7 +182,7 @@ async function init() {
     let landed = 0
     const seenNow = () => game.seen.reduce((n, o) => n + (o ? 1 : 0), 0)
     /** Your garage and the office */
-    const home = () => Object.assign(view, tall() ? {x: 41, y: 26, zoom: 58} : {x: 37.5, y: 26.5, zoom: Math.max(34, 44 * canvas.clientHeight / canvas.clientWidth)})
+    const home = () => Object.assign(view, !game.offices[0].level ? tall() ? {x: 28, y: 25, zoom: 52} : {x: 30.5, y: 23.5, zoom: Math.max(29, 38 * canvas.clientHeight / canvas.clientWidth)} : tall() ? {x: 41, y: 26, zoom: 58} : {x: 37.5, y: 26.5, zoom: Math.max(34, 44 * canvas.clientHeight / canvas.clientWidth)})
     const lookAt = (p: Point) => Object.assign(view, {x: p.x / 1000, y: p.y / 1000 + view.zoom * 0.08})
     /** By so many points of the page */
     const pan = (dx: number, dy: number) => {
@@ -685,7 +684,13 @@ async function init() {
     // ── in the middle: who that is and what they do, or how it goes ──────────────────────────────────────────────────
     /** The step that you do not want to see */
     let hiddenGoal = -1
-    $('goal').onclick = () => hiddenGoal = goalAt
+    /** What the button in that line does */
+    let answers: (() => void) | undefined
+    $('goal').onclick = e => {
+        if (!(e.target as HTMLElement).closest('button')) return void (hiddenGoal = goalAt)
+        sound.play('select')
+        answers?.()
+    }
     $('mapButton').onclick = () => {
         sound.play('select')
         document.body.classList.toggle('mapped')
@@ -795,9 +800,9 @@ async function init() {
         buyHere.textContent = `Build it here: ${costOf(game, placed)} cash, ${listOf(takesOf(game, placed))}`
         buyHere.toggleAttribute('disabled', !fits(placing))
     }
-    /** Somewhere beside the path at the first home that you have found, where the stand fits */
-    const nearPeople = (or: Point): Point => {
-        const found = HOMES.find((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house))?.house, to = found ? {x: found.x - 4000, y: found.y + found.h + 9000} : or
+    /** Somewhere beside the path at this home, or at the first one that you have found, where the stand fits */
+    const nearPeople = (or: Point, near?: Rect): Point => {
+        const found = near ?? HOMES.find((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house))?.house, to = found ? {x: found.x - 4000, y: found.y + found.h + 9000} : or
         let best = to, d = Infinity
         for (let x = to.x - 16000; x <= to.x + 16000; x += 1000) for (let y = to.y - 14000; y <= to.y + 14000; y += 1000) {
             const e = Math.hypot(x - to.x, y - to.y)
@@ -812,6 +817,8 @@ async function init() {
     buyHere.onclick = () => {
         if (!placing || !fits(placing)) return
         queue.push({type: 'buy', what: placed, ...placing})
+        // whoever puts it there goes and builds it, when there is nobody else who sells
+        if (placed === 'stand' && !have('seller') && !Object.keys(lacksFor(game, 'stand')).length) queue.push({type: 'role', role: 'seller'})
         wasPlaced = {what: placed, ...placing}
         place()
     }
@@ -835,13 +842,12 @@ async function init() {
         showHint(time)
         findsPlaces()
         const next = goalNow(), goal = $('goal')
-        goal.hidden = !next
-        if (hiddenGoal === goalAt && !next?.isTrouble) goal.hidden = true
-        goal.classList.toggle('stuck', !!next?.isTrouble)
-        if (next) write(goal, `<b>${next.isTrouble ? 'Stuck' : 'Next'}</b> ${next.text}`)
-        showHere(goal.hidden ? undefined : next?.aim)
-        // on a phone the line stays as long as there is something to press for it
-        document.body.classList.toggle('teaches', !hand.hidden || !!next?.isTrouble)
+        showSays()
+        // one voice at a time
+        goal.hidden = !next || hiddenGoal === goalAt || !bubble.hidden
+        if (next) write(goal, `<b>Next</b> ${next.text}${next.button ? ` <button type="button">${next.button[0]}${next.button[2] ? ` · ${next.button[2]}` : ''}</button>` : ''}`)
+        answers = next?.button?.[1]
+        showHere()
         // on a phone there is one line: what is new, or what comes next
         document.body.classList.toggle('quiet', isNobody() && !looks && !placing && time * 1000 >= noteUntil)
         $('mapButton').hidden = map.hidden
@@ -866,7 +872,7 @@ async function init() {
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
         // who is stuck shouts why: one for all who stand there for the same reason
-        const loud = phaseAt(hourOf(game)) || hourOf(game) < START ? [] : team(game).filter((u, i, all) => u.stuck && u.job === 'stuck' && !u.path.length && !u.away && all.findIndex(o => o.stuck?.why === u.stuck!.why && o.stuck.what === u.stuck!.what && o.stuck.at === u.stuck!.at && o.job === 'stuck' && !o.path.length) === i)
+        const loud = phaseAt(hourOf(game)) || hourOf(game) < START ? [] : team(game).filter((u, i, all) => u !== saysNow?.who && u.stuck && u.job === 'stuck' && !u.path.length && !u.away && all.findIndex(o => o.stuck?.why === u.stuck!.why && o.stuck.what === u.stuck!.what && o.stuck.at === u.stuck!.at && o.job === 'stuck' && !o.path.length) === i)
         while (shouts.length < loud.length) shouts.push(newTag())
         const said: Point[] = []
         shouts.forEach((el, i) => {
@@ -1078,6 +1084,7 @@ async function init() {
         } else if (e === 'sold') {
             sound.play('sale')
             ai?.sold(game.sold!.cash)
+            soldAt = performance.now()
             rise(game.sold!.at, `+${game.sold!.cash}`)
             $('have').classList.add('got')
             setTimeout(() => $('have').classList.remove('got'), 900)
@@ -1091,7 +1098,6 @@ async function init() {
     }
     // ── one thing after the other ────────────────────────────────────────────────────────────────────────────────────
     /** What comes next at the beginning: until it is so. Who has done all of it knows how it goes */
-    const homesFound = () => new Set(HOMES.filter((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house)).map(h => h.house)).size
     const saves = () => `you have ${Math.min(cashOf(game.you), costOf(game, 'age'))} of ${costOf(game, 'age')} cash`
     /** What is still missing for something that they want to buy, in words */
     const stillTakes = (what: Good) => (Object.entries(takesOf(game, what)) as [StuffId, number][]).filter(([k, n]) => stockOf(game, k) < n).map(([k, n]) => `${n - stockOf(game, k)} more ${k}`).join(' and ')
@@ -1105,95 +1111,178 @@ async function init() {
         return isBuilding || !lacks ? 'Your builders make the first server now' : lacks.what === 'data' ? `Your first server waits for data. ${dataComes(game).slice(0, -1)}` : `Your first server waits for ${lacks.of - lacks.has} more ${lacks.what}. ${whoBrings(lacks.what).slice(0, -1)}`
     }
     const makersOfAll = () => team(game).some(u => u.role === 'builder' && u.first !== undefined && !!game.halls[u.first])
-    /** What to press for it: something of the page, or a point of the field. Of several the first that is there */
-    type Aim = string | Point | undefined
-    /** A step: what to do in a few words, when it is done, and what to press */
-    type Goal = [says: () => string, isDone: () => boolean, aim?: () => Aim]
-    const inPanel = (id: string) => `#skills [data-id="${id}"]`
-    /** Something that one buys in the headquarters, and where to put it */
-    const buys = (id: string) => () => placing ? '#buyHere' : isHQ() ? inPanel(id) : '#team [data-id=hq]'
-    const ofYou = (id: string) => () => chosen().length === 1 && chosen()[0] === 'you' ? inPanel(id) : '#team [data-id=you]'
+    /** What a button says, what it does, and what that costs */
+    type Choice = [label: string, press: () => void, cost?: number]
+    /** What comes next: in a few words, when it is done, and a button that does it */
+    type Goal = [says: () => string, isDone: () => boolean, button?: () => Choice | undefined]
     /** Somebody has this role, or comes for it */
     const have = (k: RoleId) => team(game).some(u => u.role === k) || game.hires.some(h => h.role === k)
-    const hired = (k: RoleId) => game.workers.some(w => w.role === k) || game.hires.some(h => h.role === k)
-    const short_ = (cost: number) => cashOf(game.you) >= cost ? '' : `. You need ${cost} cash and have ${cashOf(game.you)}: sell one more`
-    const hires = (k: RoleId, why: string): Goal => [() => `Hire a ${ROLES[k].name.toLowerCase()}: ${why}${short_(costOf(game, 'worker'))}`, () => hired(k) || game.age > 0, () => cashOf(game.you) < costOf(game, 'worker') ? undefined : buys('hire-' + k)()]
-    let knowsSpeed = false
-    const isFast = () => knowsSpeed ||= Number($<HTMLInputElement>('speed').value) > 1
-    /** Waiting is the moment to hear that time can go faster */
-    const timeAim = () => isFast() ? undefined : matchMedia('(max-width: 760px), (max-height: 520px)').matches && !$('time').classList.contains('open') ? '#time' : '#speed'
-    const waits = (what: string, isDone: () => boolean): Goal => [() => isFast() ? what : `${what}. Waiting? Pull the slider: time runs faster`, isDone, timeAim]
-    const STAND: Goal = [() => placing ? 'Near people is good. Build it here, or tap another place' : 'Buy a stand, to sell them', () => game.stands.length > 0, buys('stand')]
-    /** For a start with people: what runs by itself already. It goes away by itself */
-    const TEAM: Goal = [() => `${game.workers.length} people work for you, by themselves. Tap one to see what they do`, () => hasMet ||= !isNobody() || performance.now() - beganAt > 15000, () => '#team [data-id="role builder"], #team [data-id=you] + button']
+    const canHire = () => !whyNot(game, 'worker')
+    const hireIt = (k: RoleId): Choice => [`Hire a ${ROLES[k].name.toLowerCase()}`, () => queue.push({type: 'buy', what: 'worker', role: k}), costOf(game, 'worker')]
+    const buyIt = (label: string, what: Good, at?: number): Choice => [label, () => at === undefined ? buy(what) : void queue.push({type: 'buy', what, at}), costOf(game, what, at)]
+    /** Goes there only when that is not in the picture, or right at its side */
+    const showPlaceOf = (p: Point) => {
+        const q = view.page(p.x, p.y, 0), {width: w, height: h} = canvas.getBoundingClientRect()
+        if (q.x < w * 0.2 || q.x > w * 0.85 || q.y < h * 0.25 || q.y > h * 0.7) lookAt(p)
+    }
+    const middle = ({x, y, w, h}: Rect): Point => ({x: x + w / 2, y: y + h / 2})
+    /** You do this yourself from now on. One sees where that is said, in the panel, and the place where it happens */
+    const doIt = (label: string, role: RoleId): Choice => [label, () => {
+        select(['you'])
+        give(role)
+        showPlaceOf(role === 'seller' && game.stands.length ? game.stands[0] : middle(officesOf(game)[0].office))
+    }]
+    /** The nearest home that is too far from each of your stands: one that you have found, or else one that you have not */
+    const homeWithoutStand = () => {
+        const from = officesOf(game)[0].office, all = HOMES.flatMap(({house}, id) => NPCS[id].building === 'quarters' || NPCS[id].building === 'firm' || game.stands.some(o => Math.hypot(o.x - house.x, o.y - house.y) < 35000) ? [] : [{id, house, d: Math.hypot(house.x - from.x, house.y - from.y), known: isFound(game, house)}])
+        return all.sort((a, b) => Number(b.known) - Number(a.known) || a.d - b.d)[0] as {id: number, house: Rect, known: boolean} | undefined
+    }
+    /** Somebody goes to see who lives there */
+    const goTo = (label: string, id: number): Choice => [label, () => {
+        queue.push({type: 'go', ...doorOf(HOMES[id])})
+        select(['you'])
+        lookAt(game.you)
+    }]
+    /** Where the next people are, and the way there in one press: first somebody has to see where they live, and then a stand can be there */
+    const morePeople = (): {says: string, button?: Choice} => {
+        const there = homeWithoutStand(), cost = costOf(game, 'stand'), {you} = game
+        if (!there) return {says: 'There is a stand near every home'}
+        const {house, id} = there, n = HOMES.filter(h => h.house.x === house.x && h.house.y === house.y).length
+        if (!there.known) return you.path.length && !you.job ? {says: 'I go and see who lives there'} : {says: game.stands.length ? 'Only a few people live near my stand. Who lives further along the path?' : 'I know nobody here yet. Who lives along the path?', button: you.away ? undefined : goTo('Go and look', id)}
+        return {says: `${n} people live in ${NPCS[id].building === 'house' ? 'this house' : 'these flats'}${game.stands.length ? ', far from my stand' : ''}`, button: cashOf(you) < cost ? ['Show me', () => lookAt(house)] : ['Put up a stand there', () => putStand(house), cost]}
+    }
+    /** Chooses a place for a stand, near this home */
+    const putStand = (house: Rect) => {
+        placed = 'stand'
+        const p = nearPeople({x: house.x, y: house.y}, house)
+        lookAt(p)
+        place(p)
+    }
+    const MORE_: Goal = [() => morePeople().says, () => game.stands.length > 1 || game.age > 1, () => morePeople().button]
     const LOOK: Goal = [() => `Look around: ${isTouch() ? 'drag with a finger' : 'move two fingers on the trackpad, or drag with the right mouse button'}`, () => moved || game.age > 0]
-    const EXPLORE: Goal = [() => sending ? 'Now tap a place far away, on a path' : `Find more people. Tap You, then ${isTouch() ? 'Walk' : RIGHT() + ' far away'}`, () => homesFound() > 3 || game.age > 0, () => sending ? undefined : isTouch() ? ofYou('walk')() : '#team [data-id=you]']
-    const SECOND: Goal = [() => `Buy a second stand, where other people live${short_(costOf(game, 'stand'))}`, () => game.stands.length > 1 || game.age > 1, () => cashOf(game.you) < costOf(game, 'stand') ? undefined : buys('stand')()]
-    const BETTER_: Goal = [() => 'Buy something that helps all of you', () => BETTER.some(k => owns(game.you, k)) || game.age > 0, () => isHQ() ? BETTER.filter(k => !whyNot(game, k)).map(inPanel).join(',') || undefined : '#team [data-id=hq]']
-    const BIGGER: Goal = [() => `Make the headquarters bigger: room for more people${short_(costOf(game, 'office', 0))}`, () => game.offices[0].level > STAGES[game.stage].office || game.offices.length > 1 || game.age > 0, () => whyNot(game, 'office', 0) ? undefined : buys('bigger')()]
-    const toAge = (n: number): Goal => [() => `Get to the ${AGES[n]?.name}: ${saves()}`, () => game.age >= n || !!game.won, () => whyNot(game, 'age') ? undefined : buys('age')()]
+    const BETTER_: Goal = [() => 'Buy something that helps all of you', () => BETTER.some(k => owns(game.you, k)) || game.age > 0, () => ['Show me', () => lookInto(HQ)]]
+    const toAge = (n: number): Goal => [() => whyNot(game, 'age') ? `Get to the ${AGES[n]?.name}: ${saves()}` : `The ${AGES[n]?.name} can begin`, () => game.age >= n || !!game.won, () => whyNot(game, 'age') ? undefined : buyIt('Begin it', 'age')]
     const LATE: Goal[] = [
         [() => `Get on the list of the ${LIST.long} biggest companies: you have earned ${game.earned} of ${LIST.from} cash`, () => sizeOf(game) >= LIST.from],
-        [() => 'Cross a bridge to the city. Companies there buy several each, and there are chips', () => FIRMS.some((_, i) => isFound(game, HOMES[NPCS.findIndex(n => n.firm === i)].house)) || game.age > 1, () => sending || !isTouch() ? undefined : ofYou('walk')()],
+        [() => 'Cross a bridge to the city. Companies there buy several each, and there are chips', () => FIRMS.some((_, i) => isFound(game, HOMES[NPCS.findIndex(n => n.firm === i)].house)) || game.age > 1, () => goTo('Go and look', NPCS.findIndex(n => n.firm !== undefined))],
         toAge(2),
-        [() => 'Hire a cable layer: they connect homes', () => have('layer') || !!game.won, buys('hire-layer')],
-        waits('Your cable layer puts up poles, until the first home is connected', () => ROUTES.some((_, i) => isConnected(game, i))),
-        [() => 'See who is online with you: tap the three colours', () => coloured || online(game) > 20, () => '#colours'],
+        [() => 'Homes can be connected now, with cable', () => have('layer') || !!game.won, () => canHire() ? hireIt('layer') : ['Show me', () => lookInto(HQ)]],
+        [() => 'Your cable layer puts up poles, until the first home is connected', () => ROUTES.some((_, i) => isConnected(game, i))],
+        [() => 'See who is online with you', () => coloured || online(game) > 20, () => ['Show me', () => $('colours').click()]],
         toAge(3),
-        [() => game.saving?.what === 'hall' ? `Your server hall comes as soon as there are ${stillTakes('hall') || 'enough chips'}. ${whoBrings((Object.keys(takesOf(game, 'hall')) as StuffId[]).find(k => stockOf(game, k) < takesOf(game, 'hall')[k]!) ?? 'chips').slice(0, -1)}` : placing ? 'Build it here, or tap another place' : 'Buy a server hall: your search machine', () => game.halls.length > 0 || !!game.won, () => game.saving?.what === 'hall' ? undefined : buys('hall')()],
-        [() => makersOfAll() ? firstServer() : looks?.what === 'hall' ? 'Send a builder: they make servers for it' : 'Tap your server hall', () => serversOf(game) > 0 || !!game.won, () => makersOfAll() ? timeAim() : looks?.what === 'hall' ? `${inPanel('send')}, ${inPanel('hire')}` : {x: game.halls[0]?.x ?? 0, y: game.halls[0]?.y ?? 0}],
+        [() => game.saving?.what === 'hall' ? `Your server hall comes as soon as there are ${stillTakes('hall') || 'enough chips'}. ${whoBrings((Object.keys(takesOf(game, 'hall')) as StuffId[]).find(k => stockOf(game, k) < takesOf(game, 'hall')[k]!) ?? 'chips').slice(0, -1)}` : placing ? 'Build it here, or tap another place' : 'Buy a server hall: your search machine', () => game.halls.length > 0 || !!game.won, () => placing || game.saving?.what === 'hall' || whyNot(game, 'hall') ? undefined : buyIt('Choose a place', 'hall')],
+        [() => makersOfAll() ? firstServer() : 'Your server hall is empty: somebody has to make servers', () => serversOf(game) > 0 || !!game.won, () => makersOfAll() ? undefined : ['Send a builder', () => sendMaker(0, false)]],
         [() => `Get more users than ${known()[1] ? names(1) : 'the other company'}, and at least 30: ${game.halls.some(h => h.racks.includes(undefined)) ? 'make more servers' : 'tap the server hall, and make it bigger'}. You have ${usersOf(game)}`, () => usersOf(game) >= 30 && sides(game).every(c => !c.side || usersOf(c) < usersOf(game)) || !!game.won],
         [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: ${game.halls.some(h => h.racks.includes(undefined)) ? 'make more servers' : 'tap the server hall and make it bigger'}, connect more homes, and sell more desktops`, () => !!game.won],
     ]
-    const GOALS: Goal[] = [
-        TEAM, STAND, waits('Your seller puts up the stand. Then somebody comes by', () => !!game.sold), LOOK,
-        [() => `Hire somebody. A collector brings parts, a builder makes computers, a seller sells${short_(costOf(game, 'worker'))}`, () => game.workers.length + game.hires.length > STAGES[game.stage].workers.length || game.age > 0, () => cashOf(game.you) < costOf(game, 'worker') ? undefined : buys('hire-collector')()],
-        BETTER_, EXPLORE, SECOND, BIGGER, toAge(1), ...LATE,
-    ]
-    /** Who begins alone does all of it with their own hands first, and then gets somebody for each of it */
-    const ALONE: Goal[] = [
-        [() => chosen()[0] === 'you' ? 'Now Builder. You make the first computer yourself' : 'This is your garage. Tap You', () => game.you.role === 'builder' || inStock(game) > 0 || game.stands.length > 0, ofYou('builder')],
-        waits('A computer: one metal, one wires, one chip', () => inStock(game) > 0 || game.stands.length > 0), STAND,
-        [() => chosen()[0] === 'you' ? 'Now Seller. You sell them yourself' : 'Tap You. You sell them', () => have('seller') || !!game.sold, ofYou('seller')],
-        // the stand took the last metal, so this is the first one
-        hires('collector', 'your parts run out, and they bring new ones'), hires('builder', 'they make computers while you sell'),
-        waits('Who walks past your stand may buy', () => !!game.sold), LOOK, BIGGER, SECOND, hires('seller', 'each stand needs one'), EXPLORE, BETTER_, toAge(1), ...LATE,
-    ]
-    const goals = () => game.stage === 'garage' ? ALONE : game.stage === 'team' ? GOALS : [TEAM, ...LATE]
-    let goalAt = 0, hasMet = false, beganAt = performance.now()
-    /** When people are stuck, and it is not a matter of a moment: what would help them. It goes before the next step */
-    let stuckFor = {key: '', since: 0}
-    const trouble = (): Goal | undefined => {
-        const all = team(game).filter(u => u.stuck && u.job === 'stuck' && !u.path.length), n = (why: string) => all.filter(u => u.stuck!.why === why).length, isOpen_ = game.stands.some((_, i) => !team(game).some(u => u.at === i))
-        const no: () => boolean = () => false, parts = all.find(u => u.stuck!.why === 'parts')?.stuck?.what
-        const [key, goal]: [string, Goal?] = phaseAt(hourOf(game)) || hourOf(game) < START || placing ? [''] :
-            parts && !have('collector') ? ['collector', [() => `No ${parts} left: hire a collector, they bring new parts${short_(costOf(game, 'worker'))}`, no, buys('hire-collector')]] :
-                parts && n('parts') > 1 + team(game).filter(u => u.role === 'collector').length ? ['more', [() => `${n('parts')} builders wait for ${parts}: hire one more collector, or make a builder a collector`, no, buys('hire-collector')]] :
-                    n('stand') ? ['stand', [() => 'A seller has no stand: buy one more', no, buys('stand')]] :
-                        n('full') && isOpen_ ? ['seller', [() => 'Nobody sells at one of your stands: hire a seller', no, buys('hire-seller')]] :
-                            n('full') > 1 ? ['full', [() => 'More computers than you can sell: buy another stand, where other people live', no, buys('stand')]] :
-                                n('goods') && !have('builder') ? ['builder', [() => 'There is nothing to sell: hire a builder', no, buys('hire-builder')]] :
-                                    n('room') && !have('builder') ? ['room', [() => 'The stores are full: hire a builder, who makes computers from it', no, buys('hire-builder')]] : ['']
-        if (key !== stuckFor.key) stuckFor = {key, since: performance.now()}
-        return performance.now() - stuckFor.since > 2500 ? goal : undefined
-    }
-    const goalNow = (): {text: string, aim: Aim, isTrouble: boolean} | undefined => {
+    /** Who has sold something and has somebody for each kind of work knows how it goes: what is left is to grow */
+    const goals = () => game.stage === 'garage' || game.stage === 'team' ? EARLY : LATE
+    const EARLY: Goal[] = [LOOK, MORE_, BETTER_, toAge(1), ...LATE]
+    let goalAt = 0
+    const goalNow = (): {text: string, button?: Choice} | undefined => {
+        if (!game.age && goals() === EARLY && (!game.sold || !isCrew())) return undefined
         while (goals()[goalAt]?.[1]()) {
             goalAt++
             sound.play('won')
         }
-        const bad = goals()[goalAt] && trouble(), [says, , aim] = bad ?? goals()[goalAt] ?? []
-        return says && {text: fit(says()), aim: aim?.(), isTrouble: !!bad}
+        const [says, , helps_] = goals()[goalAt] ?? []
+        return says && {text: fit(says()), button: helps_?.()}
     }
-    // ── what to press: a ring around it, and a hand that points there ────────────────────────────────────────────────
+    const CREW: RoleId[] = ['collector', 'builder', 'seller'], isCrew = () => CREW.every(k => game.workers.some(w => w.role === k) || game.hires.some(h => h.role === k))
+
+    // ── what somebody says, right where they stand ───────────────────────────────────────────────────────────────────
+    /** There are no lessons. Whoever has an idea or a problem says so, and what helps is a button beside it. Nothing is said to who has done it already */
+    interface Says {/** the same as long as it is about the same */ key: string, who: Doer, says: string, does?: Choice[]}
+    /** So many want a computer now, know of you, and can pay */
+    const wanting = () => game.npcs.filter(n => tieOf(game, n).knows && canPay(game, n)).length
+    const sets = () => Math.min(...STUFF.map(k => count(game.places[k])))
+    const makes_ = (u: Doer) => !!game.tables[u.table].work || !!game.tables[u.table].ready || Object.keys(game.tables[u.table].lies).length > 0
+    let knowsSpeed = false, soldAt = 0
+    /** Who began alone: all of it with their own hands, and then somebody for each part of it */
+    const founder = (): Says | undefined => {
+        const {you, stands, deals} = game, works = (k: RoleId) => game.workers.some(w => w.role === k) || game.hires.some(h => h.role === k), is = (key: string, says: string, ...does: Choice[]): Says => ({key, who: you, says, does})
+        const stock = inStock(game) + onStands(game) + (you.holds && isA(you.holds.what, 'computers') ? 1 : 0), isStuck = you.job === 'stuck' && !you.path.length, isFirst = !deals, n = wanting(), isSmall = !game.offices[0].level
+        if (performance.now() - soldAt < 5000 && deals === 1) return is('sold', `${game.sold!.cash} cash! Somebody bought what I made!`)
+        // more than one person can do: first room, and then people
+        if (deals && isSmall && !whyNot(game, 'office', 0) && !Object.keys(lacksFor(game, 'office', 0)).length && !game.saving) return is('room', `${n > 1 ? `${n} people want one, and I have only two hands` : 'I cannot do all of it alone'}. I need room for more people!`, ['Bigger headquarters', () => {
+            queue.push({type: 'buy', what: 'office', at: 0})
+            showPlaceOf(middle(officesOf(game)[0].office))
+        }, costOf(game, 'office', 0)])
+        if (!isSmall && canHire() && !isCrew() && !game.hires.length) return is('hire ' + game.workers.length, game.workers.length ? 'That helps! Whom do I hire next?' : 'Now there is room. Whom do I hire?', ...CREW.filter(k => !works(k)).map((k): Choice => [icon(k) + ROLES[k].name, hireIt(k)[1], hireIt(k)[2]]))
+        if (!stands.length && stock && !game.saving) {
+            const there = morePeople()
+            return is('stand', there.button?.[2] ? 'It works! The people over there would like one' : `It works! ${there.says}`, ...there.button?.[2] ? [['Put up a stand', there.button[1], there.button[2]] as Choice] : there.button ? [there.button] : [])
+        }
+        if (stands.length && stock && !works('seller') && you.role !== 'seller' && (isStuck || !sets() && !makes_(you) || works('builder'))) return is('sell', `${stock === 1 ? 'One computer is' : `${stock} computers are`} ready. Now I sell ${stock === 1 ? 'it' : 'them'}`, doIt('Sell', 'seller'))
+        if (you.role !== 'builder' && !works('builder') && sets() && (isFirst && !stock || sets() > 2 || isStuck) && (you.role !== 'seller' || !stock)) return is('build', isFirst ? 'I have all of it. Will it work?' : `Enough for ${sets() === 1 ? 'one computer' : `${sets()} computers`}`, doIt(isFirst ? 'Build it' : 'Build', 'builder'))
+        if (you.role !== 'collector' && !works('collector') && !stock && !sets() && !makes_(you) && !you.holds) return is('parts', isFirst ? 'Metal and wires I have. With a chip from that heap I can make a computer!' : n ? `Sold out, and ${n} ${n === 1 ? 'person still wants' : 'people still want'} one. I need parts!` : 'Sold out. I need more parts!', doIt(isFirst ? 'Get chips' : 'Get parts', 'collector'))
+        // the moments in which there is nothing to do: on the way to the stand, and until somebody comes
+        if (isFirst && !knowsSpeed && stands.length && you.role === 'seller' && (you.opened ? !thoseWho(game, 'comes', 'looks', 'pays').length : !!you.path.length && !inOffice(game, you) && Math.hypot(stands[0].x - you.x, stands[0].y - you.y) > 12000)) return is('wait', you.opened ? 'Now I wait until somebody walks past' : 'That is a long way', ['Faster', () => {
+            slider_(4)
+            helps = {ids: ['speed'], until: performance.now() + 5000}
+        }])
+        return
+    }
+    /** When people are stuck, and it is not a matter of a moment: one of them says what would help */
+    let stuckFor = {key: '', since: 0}
+    const trouble = (): Says | undefined => {
+        const all = team(game).filter(u => u.stuck && u.job === 'stuck' && !u.path.length), of = (why: string) => all.filter(u => u.stuck!.why === why), isOpen_ = game.stands.some((_, i) => !team(game).some(u => u.at === i)), one = (why: string) => of(why)[0] as Doer | undefined
+        const say_ = (key: string, who: Doer, says: string, ...does: (Choice | undefined)[]): Says => ({key, who, says, does: does.filter(o => !!o)}), there = morePeople(), hireOr = (k: RoleId) => canHire() ? hireIt(k) : game.you.role !== k && !game.you.away ? doIt(`I do it: be a ${ROLES[k].name.toLowerCase()}`, k) : undefined
+        const lacks = one('parts'), isStand = one('stand'), full = one('full'), goods = one('goods'), room = one('room'), what = lacks?.stuck?.what
+        const o = lacks && !have('collector') ? say_('collector', lacks, `No ${what} left! Who brings more?`, hireOr('collector')) :
+            lacks && of('parts').length > 1 + team(game).filter(u => u.role === 'collector').length && canHire() ? say_('more', lacks, `${of('parts').length} of us wait for ${what}!`, hireIt('collector')) :
+                isStand ? say_('stand', isStand, game.stands.length ? `I have no stand! ${there.says}` : 'I need a stand, where people see me!', there.button?.[2] ? ['Put up a stand', there.button[1], there.button[2]] : there.button) :
+                    full && isOpen_ ? say_('seller', full, 'Full of computers! Who sells them?', hireOr('seller')) :
+                        full && of('full').length > 1 ? say_('full', full, `Nobody here needs more computers. ${there.says}`, there.button) :
+                            goods && !have('builder') ? say_('builder', goods, 'Nothing to sell! Who makes computers?', hireOr('builder')) :
+                                room && !have('builder') ? say_('room', room, 'No room for more! Who builds something from it?', hireOr('builder')) : undefined
+        if ((o?.key ?? '') !== stuckFor.key) stuckFor = {key: o?.key ?? '', since: performance.now()}
+        return performance.now() - stuckFor.since > 1500 ? o : undefined
+    }
+    const bubble = $('says'), quiet = new Set<string>()
+    let saysNow: Says | undefined, saidAt: Point & {key: string} | undefined
+    /** One at a time, above who says it. When they are not in the picture it waits at the side where they are */
+    const showSays = () => {
+        const isDay = !phaseAt(hourOf(game)) && hourOf(game) >= START
+        saysNow = menu.screen || showing || placing || sending || !isDay || !$('banner').hidden || !report.hidden ? undefined : game.stage === 'garage' && !game.age && !game.you.away && founder() || trouble()
+        if (saysNow && quiet.has(saysNow.key)) saysNow = undefined
+        bubble.hidden = !saysNow
+        if (!saysNow) return
+        const {who, says, does} = saysNow
+        write(bubble, `<p>${who === game.you ? '' : `<b>${nameOf((who as Worker).id)}</b> `}${fit(says)}</p>${does?.length ? `<div>${does.map(([label, , cost], i) => `<button type="button" data-i="${i}">${label}${cost ? `<i>${icon('cash')}${cost}</i>` : ''}</button>`).join('')}</div>` : ''}`)
+        // while they walk it stays where they had the idea: nobody hits a button that runs away
+        if (!saidAt || saidAt.key !== saysNow.key || !who.path.length || !does?.length) saidAt = {key: saysNow.key, x: who.x, y: who.y}
+        const isGone = Math.hypot(who.x - saidAt.x, who.y - saidAt.y) > 400, p = isGone ? view.page(saidAt.x, saidAt.y, 2.9) : view.over(who === game.you ? 'you' : who as Worker, 2.9), w = bubble.offsetWidth, h = bubble.offsetHeight, crowd = $('team').getBoundingClientRect(), from = innerWidth > 760 ? crowd.right + 8 : 8
+        const top_ = $('top').getBoundingClientRect().bottom + 8, deck_ = $('deck').getBoundingClientRect(), low = Math.min(innerHeight, deck_.height ? deck_.top : innerHeight) - 14
+        const x = Math.max(from + w / 2, Math.min(innerWidth - 62 - w / 2, p.x)), y = Math.max(top_ + h, Math.min(low, p.y - 14))
+        bubble.classList.toggle('away', isGone || Math.abs(x - p.x) > w / 2 - 22 || Math.abs(y - p.y + 14) > 30)
+        bubble.style.setProperty('--tail', `${Math.round(Math.max(-w / 2 + 22, Math.min(w / 2 - 22, p.x - x)))}px`)
+        bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`
+    }
+    bubble.onclick = e => {
+        const el = (e.target as HTMLElement).closest('button'), o = saysNow
+        if (!o) return
+        // who knows it already taps on it, and it is gone
+        if (!el) return void (o.does?.length ? quiet.add(o.key) : undefined)
+        sound.play('select')
+        o.does?.[Number(el.dataset.i)]?.[1]()
+    }
+    /** So many times as fast, as if somebody had pulled the slider */
+    const slider_ = (k: number) => {
+        const el = $<HTMLInputElement>('speed')
+        el.value = String(k)
+        el.dispatchEvent(new Event('input'))
+        knowsSpeed = true
+    }
+
+    // ── what helps, after a gray button was pressed: a ring around it, and a hand that points there ──────────────────
     const hand = $('here')
-    const showHere = (aim: Aim) => {
-        const help = helps && performance.now() < helps.until ? helps.ids.map(id => panel.querySelector(`[data-id="${id}"]`)).find(el => el && !el.classList.contains('off')) : undefined
-        const isPoint = !help && typeof aim === 'object', el = help ?? (typeof aim === 'string' ? [...document.querySelectorAll(aim)].find(o => (o as HTMLElement).offsetParent !== null || getComputedStyle(o).position === 'fixed') : undefined), r = el?.getBoundingClientRect()
-        hand.hidden = !!menu.screen || !$('banner').hidden || !isPoint && (!r || !r.width || r.right < 20 || r.left > innerWidth - 20)
-        if (hand.hidden) return
-        const p = isPoint ? view.page(aim.x, aim.y, 1) : undefined, box = p ? {left: p.x - 45, top: p.y - 30, width: 90, height: 60} : {left: r!.left - 5, top: r!.top - 5, width: r!.width + 10, height: r!.height + 10}
-        hand.className = (p ? 'field' : '') + (el?.closest('#team') ? ' team' : '') + (!p && box.width > 190 ? ' wide' : '') + (!p && box.left < 130 && box.top < innerHeight * 0.6 ? ' left' : box.top < 64 ? ' up' : '')
+    const showHere = () => {
+        const el = helps && performance.now() < helps.until ? helps.ids.map(id => id === 'speed' ? matchMedia('(max-width: 760px), (max-height: 520px)').matches ? $('time') : $('speed') : panel.querySelector(`[data-id="${id}"]`)).find(o => o && !o.classList.contains('off')) : undefined, r = el?.getBoundingClientRect()
+        hand.hidden = !!menu.screen || !$('banner').hidden || !r || !r.width || r.right < 20 || r.left > innerWidth - 20
+        if (hand.hidden || !r) return
+        const box = {left: r.left - 5, top: r.top - 5, width: r.width + 10, height: r.height + 10}
+        hand.className = box.top < 64 ? 'up' : ''
         for (const k of ['left', 'top', 'width', 'height'] as const) hand.style[k] = Math.round(box[k]) + 'px'
     }
     /** Everything out there, and whether you have found it. In one building live several */
@@ -1304,7 +1393,6 @@ async function init() {
             menu.code = itsCode && spelled(itsCode)
             // those that are done go by at once
             goalAt = 0
-            hasMet = true
             moved = true
             landed = 0
             return true
@@ -1540,8 +1628,7 @@ async function init() {
                 game.seed = 1 + Math.floor(Math.random() * 1e6)
             } else fresh(undefined, level, name, stage)
             goalAt = 0
-            moved = hasMet = false
-            beganAt = performance.now()
+            moved = false
             code_ = newCode()
             stored = 0
             menu.code = undefined
@@ -1626,6 +1713,7 @@ async function init() {
     $('paused').onclick = () => pause(false)
     slider.oninput = () => {
         paused = false
+        knowsSpeed = true
         setSpeed()
     }
     // the arrow keys are for the field

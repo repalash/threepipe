@@ -187,7 +187,7 @@ export interface Game extends Company {
     log: [number, number][][]
 }
 /** What all companies share */
-const SHARED = ['tick', 'npcs', 'others', 'net', 'sales', 'seed', 'level', 'names', 'log'] as const
+const SHARED = ['tick', 'npcs', 'others', 'net', 'sales', 'seed', 'level', 'stage', 'names', 'log'] as const
 const SIDES = new WeakMap<Game, Game[]>()
 /** The same game from the side of each company, yours first: what is theirs is in place of what is yours. All rules ask only their own side, so that they are the same for everybody */
 export function sides(g: Game): Game[] {
@@ -279,7 +279,10 @@ export function spend(from: Amounts, needs: Needs): Amounts {
 }
 export const count = (spots: Spots, what?: What) => spots.filter(o => o && (!what || isA(o, what))).length
 /** So many of each thing an office of this size has room for */
-export const roomAt = (place: PlaceId, level: number) => Math.round(PLACES[place].room * SIZES.office[level].room)
+export const roomAt = (place: PlaceId, level: number): number => {
+    const size: {room: number, done?: number} = SIZES.office[level]
+    return place === 'done' && size.done || Math.round(PLACES[place].room * size.room)
+}
 const BIGGEST = SIZES.office.length - 1
 /** Every office has places in `places` and `tables` for as many as in the biggest one, so that nothing moves when it grows */
 export const MOST = {tables: SIZES.office[BIGGEST].tables, metal: roomAt('metal', BIGGEST), wires: roomAt('wires', BIGGEST), chips: roomAt('chips', BIGGEST), done: roomAt('done', BIGGEST), cables: roomAt('cables', BIGGEST)}

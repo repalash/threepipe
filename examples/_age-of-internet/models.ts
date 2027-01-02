@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HALL, HOMES, RACK_ROW, RACK_STEP, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
+import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HALL, HOMES, RACK_ROW, RACK_STEP, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, rowOf, STAND, TABLE, TradeId, Wire, STUFF, StuffId} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -186,32 +186,60 @@ export function wireGeometry(wire: Wire, side = 0): BufferGeometry {
 export const FLOOR = 0.06
 /** The floor, two low walls, and what things lie on: from its corner at the back, on the left */
 export function officeGeometry(side = 0, level = 1, sign = 'OFFICE'): BufferGeometry {
-    const {office, done} = officeAt({x: OFFICE.x, y: OFFICE.y, level}), w = office.w / 1000, d = office.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side]
+    const {office, done, ...lie} = officeAt({x: OFFICE.x, y: OFFICE.y, level}), w = office.w / 1000, d = office.h / 1000, row = rowOf({level}), at = (p: Point) => [(p.x - office.x) / 1000, (p.y - office.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side]
     const tiles: Part[] = []
     for (let x = 0; x < w; x++) for (let z = 0; z < Math.ceil(d); z++) {
         const long = Math.min(1, d - z)
         tiles.push(box(0.97, FLOOR, long - 0.03, (x + z) % 2 ? '#dcd7ca' : '#d3cdbe', x + 0.5, 0, z + long / 2))
     }
-    const pallet = (p: Point, color: string) => {
+    const long_ = level ? 1.36 : 0.84, pallet = (p: Point, color: string, long = long_) => {
         const [x, z] = at(p)
-        return [box(1.36, 0.1, 1.1, color, x, FLOOR, z), ...[-1, 0, 1].map(i => box(1.36, 0.03, 0.26, '#d3a062', x, FLOOR + 0.1, z + i * 0.37))]
+        return [box(long, 0.1, 1.1, color, x, FLOOR, z), ...[-1, 0, 1].map(i => box(long, 0.03, 0.26, '#d3a062', x, FLOOR + 0.1, z + i * 0.37))]
     }
     // who begins alone has the garage for it: bare concrete, walls of brick, tools on the wall, and the door rolled up at the front
-    const isGarage = !level, tall = isGarage ? 2.1 : 1.15, gap = 5.4
+    const isGarage = !level, tall = isGarage ? 2.1 : 1.15, gap = 2.7
     const garage = !isGarage ? [] : [
-        ...bricks(w - 0.6, 0.2, tall, w / 2, 0.22), box(0.25, tall * 0.62, d, BRICK, w - 0.12, 0, d / 2), box(0.36, 0.1, d + 0.1, cap, w - 0.12, tall * 0.62, d / 2),
+        ...bricks(w - 0.6, 0.2, tall, w / 2, 0.22), box(0.22, tall * 0.5, d, BRICK, w - 0.1, 0, d / 2), box(0.32, 0.1, d + 0.1, cap, w - 0.1, tall * 0.5, d / 2),
         // the front: a low wall, and the gate
-        box(w - gap - 1.2, 0.8, 0.22, BRICK, (w - gap - 1.2) / 2 + gap + 1.1, 0, d - 0.1), box(w - gap - 1.1, 0.1, 0.34, cap, (w - gap - 1.2) / 2 + gap + 1.1, 0.8, d - 0.1),
-        ...[0.9, gap + 1].map(x => box(0.24, 2.9, 0.24, CREAM, x, 0, d - 0.1)), box(gap + 0.5, 0.3, 0.3, CREAM, gap / 2 + 0.95, 2.9, d - 0.1), part(new CylinderGeometry(0.34, 0.34, gap - 0.1, 14), '#e2d6b8', [gap / 2 + 0.95, 2.62, d - 0.45], [0, 0, Math.PI / 2]), box(gap - 0.1, 0.26, 0.05, '#cbbf9d', gap / 2 + 0.95, 2.2, d - 0.24),
+        box(w - gap - 0.4, 0.6, 0.2, BRICK, (w + gap + 0.4) / 2, 0, d - 0.1), box(w - gap - 0.4, 0.1, 0.3, cap, (w + gap + 0.4) / 2, 0.6, d - 0.1),
+        ...[0.25, gap + 0.4].map(x => box(0.2, 2.5, 0.2, CREAM, x, 0, d - 0.1)), box(gap + 0.4, 0.26, 0.26, CREAM, gap / 2 + 0.32, 2.5, d - 0.1), part(new CylinderGeometry(0.26, 0.26, gap - 0.1, 14), '#e2d6b8', [gap / 2 + 0.32, 2.24, d - 0.4], [0, 0, Math.PI / 2]),
         // tools on a board, tyres, and where oil dropped
-        box(2.6, 1, 0.07, '#c99250', w - 2.2, 1, 0.25), ...[-0.9, -0.45, 0, 0.45, 0.9].map((x, i) => box(i % 2 ? 0.08 : 0.16, i % 2 ? 0.7 : 0.5, 0.05, ['#c4372a', '#5a6468', '#ffcf1a', '#5a6468', '#3f5297'][i], w - 2.2 + x, 1.15, 0.31)), ...[0.25, 0.6].map(y => part(new TorusGeometry(0.34, 0.15, 7, 16), '#2b3236', [w - 0.9, y, d - 1.2], [Math.PI / 2, 0, 0])), part(new CylinderGeometry(0.7, 0.7, 0.01, 18), '#8f897c', [3.4, FLOOR + 0.012, d - 2.6], undefined, [1.4, 1, 0.8]),
+        box(1.9, 0.8, 0.07, '#c99250', w - 1.25, 1.2, 0.25), ...[-0.66, -0.33, 0, 0.33, 0.66].map((x, i) => box(i % 2 ? 0.07 : 0.13, i % 2 ? 0.55 : 0.4, 0.05, ['#c4372a', '#5a6468', '#ffcf1a', '#5a6468', '#3f5297'][i], w - 1.25 + x, 1.32, 0.31)), ...[0.2, 0.5].map(y => part(new TorusGeometry(0.28, 0.13, 7, 16), '#2b3236', [0.62, y, 2.5], [Math.PI / 2, 0, 0])), tube(0.5, 0.5, 0.004, '#a39d90', 1.7, FLOOR + 0.004, d - 1.6),
     ]
     return merge([
         box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...isGarage ? [box(w, FLOOR, d, '#c3beb2', w / 2, 0, d / 2)] : tiles, ...garage,
         box(w, tall, 0.2, isGarage ? BRICK : wall, w / 2, 0, 0.1), box(0.2, tall, isGarage ? d : 7.5, wall, 0.1, 0, isGarage ? d / 2 : 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, tall, 0.1), ...isGarage ? [] : [box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75)],
-        ...STUFF.flatMap(k => BASES[0][k].slice(0, ROW[k]).flatMap(p => pallet(p, '#a9713c'))), ...done.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
+        ...STUFF.flatMap(k => lie[k].slice(0, row[k]).flatMap(p => pallet(p, '#a9713c'))), ...done.slice(0, row.done).flatMap(p => pallet(p, dark, 1.36)),
         // its sign on the wall at the back
-        ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, isGarage ? 2.3 : 2.0, 0.1), ...words(sign, sign.length < 3 ? 0.17 : 0.135, cap, isGarage ? 2.47 : 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
+        ...isGarage ? [box(2, 0.75, 0.12, '#fffdf5', 1.7, 1.66, 0.18), ...words(sign, 0.12, cap, 1.8, 0.26).map(p => ({...p, geometry: p.geometry.translate(1.7, 0, 0)}))] : [...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words(sign, sign.length < 3 ? 0.17 : 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)}))],
+    ])
+}
+/** Walls and a roof over it, for whoever looks from far away. From its corner at the back, like the floor */
+export function lidGeometry(side = 0, level = 1, sign = 'OFFICE'): BufferGeometry {
+    const {office} = officeAt({x: 0, y: 0, level}), w = office.w / 1000, d = office.h / 1000, isGarage = !level, [roof, dark] = COLORS[side], wall = isGarage ? BRICK : '#f3ead6'
+    const high = isGarage ? 2.5 : 3, rise = isGarage ? 1.1 : 2, over = isGarage ? 0.25 : 0.4, half = d / 2 + over, slope = Math.atan2(rise, half), long = Math.hypot(half, rise), ribs = Math.round(w / 1.15), y = high + rise / 2 - over * 0.25, big = sign.length < 3
+    return merge([
+        box(w, high, d, wall, w / 2, 0, d / 2), ...Array.from({length: 12}, (_, i) => box(w - 0.02, rise / 12 + 0.01, d * (1 - (i + 0.5) / 12) - 0.1, wall, w / 2, high - 0.02 + i * rise / 12 * 0.93, d / 2)),
+        ...[1, -1].flatMap(k => [
+            part(new BoxGeometry(w + over * 2, 0.16, long + 0.08), k > 0 ? roof : dark, [w / 2, y, d / 2 + k * half / 2], [k * slope, 0, 0]),
+            ...Array.from({length: ribs}, (_, i) => part(new BoxGeometry(0.07, 0.08, long), dark, [(i + 0.5) * w / ribs, y + 0.1, d / 2 + k * half / 2], [k * slope, 0, 0])),
+        ]),
+        // the gate of the garage is down. An office has a door, and windows all along
+        ...isGarage ? [box(2.9, 2.2, 0.08, CREAM, 1.7, 0, d + 0.02), ...[0, 1, 2, 3, 4].map(i => box(2.6, 0.36, 0.08, '#e2d6b8', 1.7, 0.04 + i * 0.41, d + 0.05)), box(1.5, 0.9, 0.08, CREAM, 4.6, 1, d + 0.01), box(1.3, 0.72, 0.08, '#3d5f68', 4.6, 1.09, d + 0.03)] : [
+            box(w + 0.06, 0.4, d + 0.06, dark, w / 2, 0, d / 2), box(2.4, 2.3, 0.08, CREAM, 3, 0, d + 0.04), box(2.1, 2.1, 0.08, '#3d5f68', 3, 0, d + 0.06), box(0.08, 2.1, 0.1, CREAM, 3, 0, d + 0.07),
+            ...[0, 1, 2, 3].flatMap(i => [box(2, 1.3, 0.08, CREAM, 6.3 + i * 2.8, 0.95, d + 0.02), box(1.76, 1.08, 0.08, '#3d5f68', 6.3 + i * 2.8, 1.06, d + 0.04)]),
+        ],
+        // its sign stands on the roof at the front
+        ...[box(big ? 2.4 : 4.9, 1.05, 0.14, '#fffdf5', w / 2 + (isGarage ? 1 : 0), high + 0.25, d + 0.1), ...words(sign, big ? 0.18 : 0.145, roof, high + 0.43, d + 0.2).map(p => ({...p, geometry: p.geometry.translate(w / 2 + (isGarage ? 1 : 0), 0, 0)}))],
+    ])
+}
+/** The same for a server hall, from its middle: flat, with fans on it */
+export function hallLidGeometry(side = 0): BufferGeometry {
+    const w = HALL.w / 1000, d = HALL.h / 1000, [cap, dark] = COLORS[side]
+    return merge([
+        box(w, 3.2, d, '#dfe6e6'), box(w + 0.06, 0.4, d + 0.06, dark), box(w + 0.3, 0.3, d + 0.3, cap, 0, 3.2), box(w - 0.5, 0.04, d - 0.5, '#aab8bd', 0, 3.5),
+        ...[-3, 0, 3].flatMap(x => [box(1.7, 0.8, 1.7, '#93a2a7', x, 3.5, -0.8), tube(0.62, 0.62, 0.08, '#33434d', x, 4.34, -0.8)]), ...[0, 1, 2, 3, 4].map(i => box(1.5, 0.22, 0.08, '#8fa3ad', -2.9, 0.7 + i * 0.4, d / 2 + 0.03)),
+        box(1.5, 2.2, 0.08, '#5a6468', 0.2, 0, d / 2 + 0.03), box(4.6, 1.05, 0.14, '#fffdf5', 2.6, 2.3, d / 2 + 0.12), ...words('SERVER', 0.145, cap, 2.47, d / 2 + 0.22).map(p => ({...p, geometry: p.geometry.translate(2.6, 0, 0)})),
     ])
 }
 /** Where the cabinets stand in a server hall, from its middle (m): three rows, with room to walk between them */

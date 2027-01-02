@@ -37,8 +37,10 @@ const be = (role?: RoleId, who?: Doer): Order => ({type: 'role', role, ...who &&
 /** With so many workers, all there and with these roles */
 function withWorkers(roles: RoleId[], more = 0): Game {
     const g = createGame()
-    earn(g, roles.length * GOODS.worker.price + more)
+    // nobody spends what the first stand costs on people
+    earn(g, roles.length * GOODS.worker.price + more + GOODS.stand.price)
     for (const role of roles) step(g, [{type: 'buy', what: 'worker', role}])
+    earn(g, -GOODS.stand.price)
     run(g, o => !o.hires.length)
     // a seller without a stand waits before it
     run(g, o => o.workers.every(w => within(w, OFFICE, 3000)))
@@ -189,12 +191,16 @@ describe('Age of Internet: what you can buy', () => {
     it('a worker is somebody without work: they come to a table of their own, and wait for a role', () => {
         const g = createGame(), {price} = GOODS.worker
         expect([whyNot(g, 'worker').includes('cash'), step(g, [{type: 'buy', what: 'worker'}]).events]).toEqual([true, ['empty']])
-        earn(g, 2 * price)
+        // what the first stand costs is never spent on anything else: without one no cash comes in
+        const first = GOODS.stand.price
+        earn(g, price)
+        expect([whyNot(g, 'worker').includes('stand first'), step(g, [{type: 'buy', what: 'worker'}]).events]).toEqual([true, ['empty']])
+        earn(g, first + price)
         const all = total(g, 'cash')
         expect(step(g, [{type: 'buy', what: 'worker'}]).events).toContain('hires')
         while (!g.workers.length) step(g)
         const [w] = g.workers
-        expect([g.workers.length, craftOf(g.npcs[w.id]), g.npcs[w.id].doing, cash(g.you), w.role]).toEqual([1, undefined, 'works', price, undefined])
+        expect([g.workers.length, craftOf(g.npcs[w.id]), g.npcs[w.id].doing, cash(g.you), w.role]).toEqual([1, undefined, 'works', first + price, undefined])
         // what you pay goes to the people around you
         expect(total(g, 'cash')).toBe(all)
         run(g, () => within(w, OFFICE) && !w.job)
@@ -290,11 +296,11 @@ describe('Age of Internet: what you can buy', () => {
         expect(wishOf(g, n)!.what).toBe('computers')
         g.places.done[0] = 'computer'
         g.net.computer = 1
-        earn(g, AGES[1].costs.cash!)
+        earn(g, AGES[1].costs.cash! + GOODS.stand.price)
         g.places.chips.fill(undefined, 1)
         g.net.chips = -2
         expect(step(g, [{type: 'buy', what: 'age'}, be('builder')]).events).toContain('age')
-        expect([g.age, cash(g.you), costOf(g, 'age'), wishOf(g, n)!.what, isOutdated(g, 'computer')]).toEqual([1, 0, AGES[2].costs.cash, 'desktops', true])
+        expect([g.age, cash(g.you), costOf(g, 'age'), wishOf(g, n)!.what, isOutdated(g, 'computer')]).toEqual([1, GOODS.stand.price, AGES[2].costs.cash, 'desktops', true])
         run(g, o => count(o.places.done, 'desktop') === 1)
         expect([count(g.places.done, 'computer'), stock(g), g.today.made]).toEqual([0, [2, 2, 0], {desktop: 1}])
         expect(lost(g, createGame())).toEqual([])

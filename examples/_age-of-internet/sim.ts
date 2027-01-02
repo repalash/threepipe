@@ -10,7 +10,7 @@ import {AGES, COMPANIES, DATA, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GROWS
 import {Hire, Stuck, add, age, amount, begin, clock, Company, count, Desk, Doer, Doing, freeIn, Game, Goal, InOffice, Hall, hourOf, isSpent, lay, made, missing, newHall, newPerson, newStand, newToday, morePlaces, MOST, newPlaces, Npc, OfficeAt, officeOf, packs, pay, Person, pocket, roomAt, isA, isLow, placesOf, priceOf, rowFor, seats, sides, Stand, tablesOf, Tie, trade, things, trait, use, walkSpeed,
     Work, work, Worker,
 } from './engine.js'
-import {officeAt, ROW, atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, inOffice, isConnected, kindAt, isFound, landOf, lookAround, within, Garden, GARDENS, beforeRack, garageOf, RACK_ROW, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Placed, Point, officesOf, ROUTE_OF, SHELF, SIGHT, SIGHTS, spotOf, STAND, FLOORED,
+import {officeAt, rowOf, atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, inOffice, isConnected, kindAt, isFound, landOf, lookAround, within, Garden, GARDENS, beforeRack, garageOf, RACK_ROW, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Placed, Point, officesOf, ROUTE_OF, SHELF, SIGHT, SIGHTS, spotOf, STAND, FLOORED,
 } from './map.js'
 
 export * from './data.js'
@@ -34,6 +34,8 @@ export function renewed(g: any): Game {
         g.stage = 'team'
         for (const c of [g, ...g.others]) for (const o of c.offices) o.level++
     }
+    // the garage had four tables once, and now one. Who has hired somebody there has the office that they would need now
+    for (const c of [g, ...g.others]) if (!c.offices[0].level && c.workers.length + c.hires.length) c.offices[0].level++
     if (!g.places.parts) return g
     for (const c of [g, ...g.others] as any[]) {
         const {parts} = c.places, size = parts.length / c.offices.length
@@ -201,18 +203,21 @@ const jobless = (g: Game) => {
     const {mid} = baseOf(g)
     return g.npcs.filter(n => NPCS[n.id].kind === 'npc2' && n.doing !== 'works' && !DEALS.includes(n.doing) && (NPCS[n.id].building !== 'quarters' || NPCS[n.id].house.side === g.side)).sort((a, b) => far(a, mid) - far(b, mid))[0] as Npc | undefined
 }
+/** After that there would be no cash for the first stand, and without a stand none ever comes in */
+const needsStand = (g: Game, what: Good, cost: number) => !g.stands.length && what !== 'stand' && amount(g.you.has, 'money') - cost < GOODS.stand.price
 /** Why they cannot buy this now, or nothing */
 export function whyNot(g: Game, what: Good, at?: number): string {
     const cash = amount(g.you.has, 'money'), cost = costOf(g, what, at)
     if (g.over) return 'The game is over.'
     if (at !== undefined && !biggerThan(g, what, at)) return 'It does not get any bigger.'
-    if (at === undefined && !goodsOf(g).includes(what)) return what === 'worker' ? `Everybody needs a table, and all ${seats(g)} are taken. Make the headquarters bigger, or buy an office.` : 'You have that already.'
-    return cash < cost ? `That costs ${cost} cash, and you have ${cash}.` : ''
+    if (at === undefined && !goodsOf(g).includes(what)) return what === 'worker' ? `Everybody needs a table, and ${seats(g) > 1 ? `all ${seats(g)} are taken. Make the headquarters bigger, or buy an office` : 'the one in the garage is yours. Make the headquarters bigger'}.` : 'You have that already.'
+    if (cash < cost) return `That costs ${cost} cash, and you have ${cash}.`
+    return needsStand(g, what, cost) ? `Buy a stand first, for ${GOODS.stand.price} cash. Without one you sell nothing, and no cash comes in.` : ''
 }
 /** The same in two or three words, for the button itself */
 export function briefly(g: Game, what: Good, at?: number): string {
     const cash = amount(g.you.has, 'money'), cost = costOf(g, what, at)
-    return !whyNot(g, what, at) ? '' : at === undefined && !goodsOf(g).includes(what) ? what === 'worker' ? 'no free table' : 'you have it' : cash < cost ? `${cost - cash} cash short` : 'as big as it gets'
+    return !whyNot(g, what, at) ? '' : at === undefined && !goodsOf(g).includes(what) ? what === 'worker' ? 'no free table' : 'you have it' : cash < cost ? `${cost - cash} cash short` : needsStand(g, what, cost) ? 'first a stand' : 'as big as it gets'
 }
 /** Something new stands there: who is on the way walks around it */
 function waysAround(g: Game) {
@@ -288,12 +293,14 @@ const newDoer = (g: Pick<Game, 'offices'>, table: number): Omit<Doer, keyof Pers
 
 /** A company at its start */
 function newCompany(side: number, stage: StageId): Company {
-    const {office: level} = STAGES[stage], {x, y} = level ? BASES[side].office : garageOf(BASES[side]), offices: OfficeAt[] = [{x, y, level}], places = newPlaces()
-    // a small office has less room, and nobody has made a computer in it yet
-    if (!level) for (const k of [...STUFF, 'done'] as const) places[k].fill(undefined, k === 'done' ? 0 : roomAt(k, level))
+    const {office: level, cash} = STAGES[stage], {x, y} = level ? BASES[side].office : garageOf(BASES[side]), offices: OfficeAt[] = [{x, y, level}], places = newPlaces()
+    // a garage has less room, and only some metal and wires are in it yet: enough for the first computers, and for a stand. What is missing is a chip
+    if (!level) for (const k of [...STUFF, 'done'] as const) places[k].fill(undefined, k === 'metal' ? roomAt(k, level) : k === 'wires' ? LOAD : 0)
+    const you = newPerson('main', atTable({offices}, 0))
+    if (cash !== undefined) you.has.cash = cash
     return {
         side, offices, places, tables: BASES[side].tables.map(() => ({lies: {}})), events: [], workers: [], stands: [], halls: [], hires: [], data: 0, age: 0, wires: NETS[side].wires.map(() => false), since: NETS[side].routes.map(() => undefined), seen: firstSeen(side), earned: 0, deals: 0, today: newToday(),
-        you: {...newPerson('main', atTable({offices}, 0)), ...newDoer({offices}, 0)},
+        you: {...you, ...newDoer({offices}, 0)},
     }
 }
 /** One company for each garage on the plan */
@@ -731,7 +738,10 @@ const JOBS: Record<Job, {can(g: Game, u: Doer): boolean, run(g: Game, u: Doer): 
         can: (g, u) => !!standOf(g, u) && !standOf(g, u)!.done,
         run(g, u) {
             const s = standOf(g, u)!
-            if (u.holds) return void unload(g, u)
+            if (u.holds && !isA(u.holds.what, 'computers')) return void unload(g, u)
+            // nobody goes all that way with empty hands: what can be sold there comes along
+            const more = s.work || u.holds && !inOffice(g, u) ? -1 : findAt(g, 'done', u.holds?.what ?? 'computers', u)
+            if (more >= 0 && (u.holds?.n ?? 0) < s.shelf.length) return void take(g, u, 'done', u.holds?.what ?? 'computers', more)
             if (!isAt(g, u, {x: s.x, y: s.y + 1200})) return
             face(u, s.x, s.y)
             if (!s.work) {
@@ -845,18 +855,18 @@ function whyStuck(g: Game, u: Doer): Stuck {
 function stuckAt(g: Game, u: Doer, {why, what, at}: Stuck): Point {
     // before the office all stand in one row, whatever it is that they wait for
     const placeOf = (o: Stuck) => `${o.what ?? (['full', 'goods'].includes(o.why) ? 'done' : ['data', 'hall'].includes(o.why) ? 'hall' : 'front')} ${o.at}`
-    const nth = team(g).filter(o => o.job === 'stuck' && o.stuck && placeOf(o.stuck) === placeOf({why, what, at}) || o === u).indexOf(u), side = (nth + 1 >> 1) * (nth % 2 ? 1 : -1)
+    const nth = team(g).filter(o => o.job === 'stuck' && o.stuck && placeOf(o.stuck) === placeOf({why, what, at}) || o === u).indexOf(u), side = (nth + 1 >> 1) * (nth % 2 ? 1 : -1), row = rowOf(g.offices[Math.min(at, g.offices.length - 1)])
     if (what) {
-        const p = beside(g, what, at * MOST[what] + nth % ROW[what])
-        return {x: p.x, y: p.y + Math.floor(nth / ROW[what]) * 900}
+        const p = beside(g, what, at * MOST[what] + nth % row[what])
+        return {x: p.x, y: p.y + Math.floor(nth / row[what]) * 900}
     }
     if (why === 'full' || why === 'goods') {
-        const p = beside(g, 'done', at * MOST.done + nth % ROW.done)
-        return {x: p.x + Math.floor(nth / ROW.done) * 700, y: p.y}
+        const p = beside(g, 'done', at * MOST.done + nth % row.done)
+        return {x: p.x + Math.floor(nth / row.done) * 700, y: p.y}
     }
     if (why === 'data' || why === 'hall') return beforeRack(g.halls[Math.min(at, g.halls.length - 1)], nth)
     const {office: o} = officeAt(g.offices[Math.min(at, g.offices.length - 1)])
-    return {x: o.x + (g.offices[at]?.level ? o.w / 2 : 3700) + side * 1500, y: o.y + o.h + 1500}
+    return {x: o.x + (g.offices[at]?.level ? o.w / 2 : 1700) + side * 1500, y: o.y + o.h + 1500}
 }
 /** What is missing, when somebody has a role and nothing to do: one sentence */
 export function waitsFor(g: Game, u: Doer): string {
