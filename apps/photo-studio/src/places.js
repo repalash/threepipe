@@ -2,10 +2,12 @@
 // draws it into one linear picture with depth; the product is drawn into that same picture, so both get the same contact shading, glow and film
 // curve. Lamp 1 is the sun of the room, and the product is lit by the room too: the environment `place:<id>` is what one sees from its stand.
 import * as T from 'threepipe'
+import {apartment} from './studios/apartment.js'
 import {automotive} from './studios/automotive.js'
 import {loft} from './studios/loft.js'
 import {black, white} from './studios/stages.js'
 import {villa} from './studios/villa.js'
+import {warehouse} from './studios/warehouse.js'
 
 const v = (...a) => new T.Vector3(...a)
 /** Of every room so far: the plinth in the middle of a floor of 9 by 12 metres, and how close to the back wall a photo is taken */
@@ -21,7 +23,7 @@ const hall = {
     walk: [0.42, 0.13, 3.3, 50, 0.12],
 }
 export const places = {
-    // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it. `room`: how large one can be
+    // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it, its height or a place. `room`: how large one can be
     // `key`: the first lamp, which is the sun or the main lamp of the room: [angle, elevation, distance, width, height, EV, colour]
     // `low`, `high`: the corners of the room. `front`: how close to the back wall a photo is taken. `cut`: the height of its plan, which shows
     // `plan` metres around the product; `walk`: how one first stands in the set view:
@@ -78,6 +80,46 @@ export const places = {
         light: [0, 88],
         power: 'key',
         bg: '#8f8a84',
+    },
+    apartment: {
+        ...hall,
+        name: 'Luxury Apartment',
+        short: 'Apartment',
+        config: apartment,
+        stand: [-0.181, 0.372, 0.101],
+        top: 0.36,
+        floor: [0, 0.0235, 0],
+        room: 1.5,
+        low: [-4.2, 0, -3.5],
+        high: [4.1, 3.15, 3.5],
+        front: -3.2,
+        cut: 2.3,
+        plan: 2.7,
+        walk: [0.25, 0.14, 2.7, 62, 0.35],
+        key: ['Arc lamp', -55.3, 50.7, 3, 0.47, 0.47, 1.5, '#ffb474'],
+        light: [-55.3, 50.7],
+        power: 'key',
+        bg: '#3a2a22',
+    },
+    warehouse: {
+        ...hall,
+        name: 'Creative Warehouse',
+        short: 'Warehouse',
+        config: warehouse,
+        stand: [0, 0.883, 0],
+        top: 0.55,
+        floor: 0.005,
+        room: 1.9,
+        low: [-6.8, 0, -7.7],
+        high: [6.7, 5.1, 7.7],
+        front: -1.5,
+        cut: 3,
+        plan: 4.2,
+        walk: [0.3, 0.1, 5, 55, 0.25],
+        key: ['Sun from the windows', -71.14862915855083, 23.71979339839476, 3.4, 0.8, 0.8, 4.3, '#fff3df'],
+        light: [-71.14862915855083, 23.71979339839476],
+        power: 'key',
+        bg: '#d8486a',
     },
     villa: {
         ...hall,
@@ -270,7 +312,7 @@ export async function openPlace(id, gl, samples = 4) {
                 shadow = true
                 scale = unit / d
                 origin.fromArray(spot.stand)
-                if (!small) origin.y = spot.floor
+                if (!small) typeof spot.floor === 'number' ? (origin.y = spot.floor) : origin.fromArray(spot.floor)
                 if (u.plinth.value !== +small) sun = '' // the shadows of the room are others without it
                 u.plinth.value = +small
                 for (const o of studio.plinth) o.visible = small

@@ -1,6 +1,7 @@
 // The Automotive Studio: from the set kit of Light Studio (README.md, Walk-in studios)
 import * as T from 'threepipe'
 import {pieces, pi, V} from './forms.js'
+import {mergePieces} from './hall-parts.js'
 import {surfaces} from './automotive-light.js'
 import {gear, hall} from './automotive-room.js'
 
@@ -8,7 +9,6 @@ const mipmapped = {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}
 export const automotive = {
     files: 'https://files.threepipe.org/a/44774a2b773c1df9/',
     film: [0.7, 0.518],
-    hidden: ['silk'],
     async build({scene, U, u, files}) {
         const numbers = {key: 1, fill: 1, coat: 1, stripL: 1, stripR: 1, bay: 1, high: 4.2, monitor: null, mirror: null, contact: null}
         for (const [k, value] of Object.entries(numbers)) U(k, value)
@@ -36,6 +36,7 @@ export const automotive = {
             line.position.y = (8.2 + stage.sky.position.y) * 0.5
             line.scale.y = 7.2 - stage.sky.position.y
         }
+        mergePieces(scene)
         // The dark below the equipment, from below
         const under = new T.OrthographicCamera(-10, 10, 10, -10, 0.0001, 0.97),
             contact = new T.WebGLRenderTarget(1024, 1024, mipmapped)
@@ -61,6 +62,7 @@ export const automotive = {
         return {
             gear: [stage.cart, ...stage.strips, ...scene.children.filter(o => o.name === 'Flight case')],
             camera: stage.tripod,
+            lamp: stage.sky.children.filter(o => o.name === 'silk'),
             open: o => ['silk', 'skirt', 'roof'].includes(o.name),
             refresh(gl, shoot, aim) {
                 if (!grounded) {

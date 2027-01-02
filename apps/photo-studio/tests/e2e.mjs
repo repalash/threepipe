@@ -313,7 +313,7 @@ const scenarios = {
         const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
-        equal(await page.$$eval('#setTiles button', b => b.length), 19, 'four studios, ten sets and five walk-in studios')
+        equal(await page.$$eval('#setTiles button', b => b.length), 21, 'four studios, ten sets and seven walk-in studios')
         // the note and the picture at once, the page not held up, and the view and the panel as they were
         const pick = async value => {
             await click(page, `[data-set="${value}"]`)
@@ -410,7 +410,7 @@ const scenarios = {
         })
         const settled = async () => { await page.waitForTimeout(1200); await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 90000}); await page.waitForTimeout(1500) }
         const seen = []
-        for (const [id, name] of [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa'], ['automotive', 'Automotive Studio']]) {
+        for (const [id, name] of [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa'], ['automotive', 'Automotive Studio'], ['apartment', 'Luxury Apartment'], ['warehouse', 'Creative Warehouse']]) {
             await page.$eval('#pickStage', (s, v) => { s.value = v; s.dispatchEvent(new Event('change')) }, 'place:' + id)
             await settled()
             equal(await page.$eval('#room', e => e.textContent), name, 'its name')

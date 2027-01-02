@@ -2,8 +2,8 @@
 import * as T from 'threepipe'
 import {lampGLSL} from './lamps.js'
 const keys='wall floor disc steel dark roof shutter silk skirt paint glass rubber carbon alloy rim caliper rotor led tail amber left right display finder chain'.split(' ')
-const vert=`varying vec3 P,N,O;
-void main(){O=position;P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`
+const vert=`varying vec3 P,N,O;attribute vec3 own;
+void main(){O=own;P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`
 const frag=`${lampGLSL}
 varying vec3 O;uniform float k,key,fill;
 uniform mat4 reflectPV;
@@ -138,6 +138,7 @@ void main(){
  if(k==9.||k==10.)c*=1.-.66*smoothstep(.65,1.,-r.y);
  if(k==1.||k==2.){float falloff=length(P.xz)/9.;c*=vec3(1.,.976,.95)*max(.58,1.08-.52*sq(falloff));}
  if(k==3.&&P.z>7.2)c+=amber*bay*.18*pool(6.*(ap-vec3(2.9,2.31,7.535)));
+ c*=mix(vec3(1.),sunTint,.7);
  if(k!=7.&&k<17.||k>23.)c=studioLamps(c,vec3(k==0.?.47:k==1.?.205:k==2.?.03:.08),n);
  gl_FragColor=vec4(c,1.);
 }`
