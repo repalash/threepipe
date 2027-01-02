@@ -880,6 +880,24 @@ test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     expect(result.camerasAfterRemove).toEqual([result.mainCamera])
 })
 
+test('automatic-landmarks', async({page}) => {
+    await expect(page.locator('#status')).toContainText('Ready')
+    await btnClick(page, 'Find matches')
+    await expect(page.locator('#status')).toContainText('Matched')
+    const [file] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+    const report = JSON.parse(await readFile(await file.path(), 'utf8'))
+    expect(report.landmarks.length).toBeGreaterThanOrEqual(12)
+    expect(report.after.degrees).toBeLessThan(0.5)
+    expect(report.after.position).toBeLessThan(0.25)
+    await page.selectOption('#preset', {label: 'Hall · Blank image'})
+    await expect(page.locator('#run')).toBeEnabled()
+    await btnClick(page, 'Find matches')
+    await expect(page.locator('#status')).toContainText('Not enough to go on')
+    await expect(page.locator('#fitted')).toBeDisabled()
+    const [failure] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+    expect(JSON.parse(await readFile(await failure.path(), 'utf8'))).not.toHaveProperty('pose')
+})
+
 test('generator-fit', async({page}) => {
     await expect(page.locator('#status')).toContainText('Ready')
     await btnClick(page, 'Fit generator')

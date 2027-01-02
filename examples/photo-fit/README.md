@@ -1,5 +1,8 @@
 # Photo fit
 
+**Good for** estimating the toy model’s framing and silhouette from an isolated product photo.<br>
+**Limit** It cannot calibrate arbitrary generators or assess visual quality.
+
 Open the example and choose **Run automatic fit**. The first example, [Reference fit](../reference-fit/README.md), uses known correspondences. Here the estimator gets only a raster. The sample generator returns a fresh RGBA image, with no reference landmarks, pose, G-buffer mask or material IDs.
 
 ## Local product shots
