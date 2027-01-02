@@ -56,6 +56,21 @@ float transmissionNoise(const in float seed) {
     return fract(magic.z * fract(dot(gl_FragCoord.xy + seed * vec2(2.083, 4.867), magic.xy)));
 }
 
+// Two uniform numbers per pixel and frame for a 2D sample, as EEVEE's blue noise and per-frame offset: the R2 sequence of
+// the frame (Roberts, "The Unreasonable Effectiveness of Quasirandom Sequences", 2018), so a pixel's frames cover the
+// square evenly and its accumulation converges fast, shifted per pixel by a random offset (pcg3d, Jarzynski and Olano,
+// "Hash Functions for GPU Rendering", JCGT 2020), so neighbouring pixels are independent (the ray reuse of the denoiser
+// takes their samples together). Two calls of transmissionNoise would be functions of one number (a curve).
+vec2 transmissionNoise2(const in float frame) {
+    uvec3 v = uvec3(uvec2(gl_FragCoord.xy), 7919u);
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    vec2 offset = vec2(v.xy) * (1. / 4294967296.);
+    return fract(offset + frame * vec2(0.7548776662466927, 0.5698402909980532));
+}
+
 // A GGX microfacet normal around n (Walter et al. 2007, "Microfacet Models for Refraction", eq. 35-36: importance
 // sampling of D), for the GGX alpha `a` and the random numbers xi.
 vec3 transmissionSampleGgx(const in vec3 n, const in float a, const in vec2 xi) {
@@ -71,6 +86,31 @@ vec3 transmissionSampleGgx(const in vec3 n, const in float a, const in vec2 xi) 
 // The GGX alpha of the sampled lobe (three's IOR remap of the roughness, squared, as the depth-aware blur uses it),
 // 0 when not sampling.
 float transmissionSampleAlpha = 0.;
+// The GGX alpha of the sampled exit over the material's (1: as EEVEE; 1.6: one sampled interface spreads as two, as the
+// accumulated glass of the plugin is calibrated, TransmissionPlugin.sampleRoughnessScale). Not for 'traced' and
+// 'peeled', which sample each interface they cross.
+uniform float transmissionExitAlphaScale;
+
+// The sampled ray of this pixel, for the ray reuse of TransmissionRayDenoiser (the raw pass writes it): view space.
+// transmissionRayPdf 0: no ray to share (a smooth or straight path, an opaque object inside, the surface behind
+// rejected, 'traced' and 'peeled', dispersion); the pixel keeps its own light. The lobe (transmissionRayLobeAlpha and
+// Eta) is written without a ray too: the denoiser filters rough glass by it.
+float transmissionRayPdf = 0.;
+vec3 transmissionRayDirection = vec3(0., 0., -1.); // the direction the ray leaves the glass in
+float transmissionRayDistance = 0.; // from the exit point to the surface it meets (1e4: none)
+vec3 transmissionRayExitOffset = vec3(0.); // the exit point minus the entry point (the pixel's surface)
+vec3 transmissionRayLobeV = vec3(0., 0., 1.); // the sampled interface: the inside direction back along the ray (world)
+vec3 transmissionRayLobeN = vec3(0., 0., 1.); // its normal facing into the glass (world)
+float transmissionRayLobeAlpha = 0.;
+float transmissionRayLobeEta = 1.; // the index ratio at it, inside over outside
+
+#if TRANSMISSION_OUTPUT_RAW == 1
+// the raw pass of TransmissionDenoisePass (TransmissionRayDenoiser reads them): location 0 is the light (rgb) and
+// transmissionRayLobeEta (a)
+layout(location = 1) out highp vec4 transmissionRawRay; // the direction (octahedral), the distance, log2 of the density (< -100: none)
+layout(location = 2) out highp vec4 transmissionRawExit; // the exit offset, the GGX alpha of the lobe (0: none)
+layout(location = 3) out highp vec4 transmissionRawLobe; // the lobe's v and n (octahedral), view space
+#endif
 
 // For debug views (see the transmission examples).
 float transmissionDebugExit = 0.; // the offset of the exit point from the entry point on the screen, in pixels
@@ -86,27 +126,37 @@ struct TransmissionExit {
     bool tir;
 };
 
-// Octahedral decoding (Cigolle et al. 2014, JCGT 3(2), listing 1); the encoding is in TransmissionBackfacePass.
-vec3 transmissionOctDecode(const in vec2 e) {
-    vec3 v = vec3(e.xy, 1. - abs(e.x) - abs(e.y));
-    if (v.z < 0.) v.xy = (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.);
-    return normalize(v);
-}
-
 // The refraction at the exit, from inside (ior) to the outside; nIn is the exit normal facing into the glass. On total
 // internal reflection: the direction of the critical angle, tangent to the exit surface (Wyman 2005, 3.3: angles above
 // the critical angle are clamped to it, "such rays refract tangent to the exitant surface").
 vec3 transmissionRefractOut(const in vec3 t1, const in vec3 nIn0, const in float ior, out bool tir) {
     vec3 nIn = nIn0;
-    if (transmissionSampleAlpha > 0.) {
-        // a sampled microfacet of the exit surface (kept facing against t1)
-        vec3 m = transmissionSampleGgx(nIn0, transmissionSampleAlpha, vec2(transmissionNoise(transmissionSampleFrame * 7.13 + 3.), transmissionNoise(transmissionSampleFrame * 11.7 + 5.)));
-        if (dot(m, t1) < 0.) nIn = m;
+    bool sampled = transmissionSampleAlpha > 0.;
+    if (sampled) {
+        // the sampled exit, as EEVEE: a visible GGX normal for the inside direction back along t1 (on the side of nIn0)
+        nIn = transmissionSampleVndf(-t1, nIn0, transmissionSampleAlpha, transmissionNoise2(transmissionSampleFrame));
+        transmissionRayLobeV = -t1;
+        transmissionRayLobeN = nIn0;
+        transmissionRayLobeAlpha = transmissionSampleAlpha;
+        transmissionRayLobeEta = ior;
     }
     vec3 t2 = refract(t1, nIn, ior);
     tir = dot(t2, t2) == 0.;
+    // the density of the sampled direction; none beyond the critical angle (that ray is not one of the lobe)
+    if (sampled) transmissionRayPdf = tir ? 0. : transmissionRefractionPdf(-t1, nIn0, normalize(t2), transmissionSampleAlpha, ior);
     return tir ? normalize(t1 - dot(t1, nIn) * nIn) : t2;
 }
+
+#if TRANSMISSION_OUTPUT_RAW == 1
+// The ray of this pixel for TransmissionRayDenoiser (see transmissionRawRay), in view space.
+void transmissionWriteRawRay(const in mat4 viewMatrix) {
+    bool ray = transmissionRayPdf > 0.;
+    transmissionRawRay = vec4(transmissionOctEncode(transmissionRayDirection), transmissionRayDistance, ray ? log2(transmissionRayPdf) : -1000.);
+    transmissionRawExit = vec4(transmissionRayExitOffset, transmissionRayLobeAlpha);
+    transmissionRawLobe = vec4(transmissionOctEncode(normalize((viewMatrix * vec4(transmissionRayLobeV, 0.)).xyz)),
+        transmissionOctEncode(normalize((viewMatrix * vec4(transmissionRayLobeN, 0.)).xyz)));
+}
+#endif
 
 // 'sphere': Filament refractedRaySolidSphere (surface_light_indirect.fs:482-499): the sphere of diameter `diameter`
 // tangent at the entry point. The chord along t1 is -dot(n, t1) * diameter, and n1 = normalize(NoR * t1 - n / 2) is
@@ -151,20 +201,17 @@ bool transmissionBackfaceAt(const in vec2 uv, out vec4 data) {
         uv.x >= 0. && uv.x <= 1. && uv.y >= 0. && uv.y <= 1.;
 }
 
-// Where and in which direction the ray leaves the glass, for the model of TRANSMISSION_MODEL (1-4).
-// position, n: entry point and outward normal (world); v: towards the camera along the view ray; t1 = refract(-v, n,
-// 1 / ior); thickness: the material's thickness in world units, along the normal (> 0); thinLength: three's path.
-TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
-        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix) {
-    transmissionDebugBackface = 0.;
-#if TRANSMISSION_MODEL == 3
-    return transmissionExitSlab(position, n, v, t1, ior, thickness);
-#else
 #if TRANSMISSION_MODEL == 4
+// The length of the path inside the glass along t1 for 'backface', from the back faces at the pixel (false: none of
+// this object there, the sphere proxy instead). transmissionExit and the trace to an object inside the glass use it.
+bool transmissionBackfaceInside(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
+        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix, out float inside) {
+    inside = 0.;
     // Chris Wyman 2005, "An Approximate Image-Space Approach for Interactive Refraction" (SIGGRAPH), 3.1-3.3.
     vec3 entryView = (viewMatrix * vec4(position, 1.)).xyz;
     vec4 back0;
-    if (transmissionBackfaceAt(transmissionViewToScreen(entryView, projMatrix), back0) && back0.b < entryView.z - 1e-5 * abs(entryView.z)) {
+    if (!(transmissionBackfaceAt(transmissionViewToScreen(entryView, projMatrix), back0) && back0.b < entryView.z - 1e-5 * abs(entryView.z))) return false;
+    {
         // dV: the distance from the entry point to the back face along the view ray of the pixel (3.1, "the
         // non-refracted distance between front and back facing geometry", from the depths of the two surfaces)
         vec3 backView = isPerspectiveMatrix(projMatrix) ? entryView * (back0.b / entryView.z) : vec3(entryView.xy, back0.b);
@@ -175,8 +222,7 @@ TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const
         float thetaI = acos(clamp(dot(n, v), 0., 1.));
         float thetaT = acos(clamp(dot(-n, t1), 0., 1.));
         float ratio = thetaI > 1e-3 ? thetaT / thetaI : 1. / ior; // the limit at normal incidence (Snell, small angles)
-        TransmissionExit e;
-        e.inside = ratio * dV + (1. - ratio) * dN; // 3.1: d = (theta_t / theta_i) dV + (1 - theta_t / theta_i) dN
+        inside = ratio * dV + (1. - ratio) * dN; // 3.1: d = (theta_t / theta_i) dV + (1 - theta_t / theta_i) dN
         // Davis and Wyman 2007, "Interactive Refractions with Total Internal Reflection" (GI), 3.1: the distance
         // along t1 itself to the back faces, by a search against their depth, instead of the blend above. Near the
         // silhouette of a thin wall the view ray runs along the wall (a long dV) while t1 crosses it: the blend put the
@@ -204,8 +250,44 @@ TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const
                 if (!transmissionBackfaceAt(transmissionViewToScreen(p, projMatrix), backS) || p.z <= backS.b) tFar = t;
                 else tNear = t;
             }
-            e.inside = tFar;
+            inside = tFar;
         }
+        return true;
+    }
+}
+#endif
+
+// The length of the path inside the glass along t1 for the model of TRANSMISSION_MODEL (1-4), the e.inside of
+// transmissionExit without its refraction at the exit: for a ray into the glass other than its t1 (a sampled entry).
+float transmissionInsideLength(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
+        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix) {
+#if TRANSMISSION_MODEL == 3
+    return thickness / max(-dot(n, t1), 0.001);
+#else
+#if TRANSMISSION_MODEL == 4
+    float inside;
+    if (transmissionBackfaceInside(position, n, v, t1, ior, thickness, viewMatrix, projMatrix, inside)) return inside;
+#endif
+    return thickness * -dot(n, t1);
+#endif
+}
+
+// Where and in which direction the ray leaves the glass, for the model of TRANSMISSION_MODEL (1-4).
+// position, n: entry point and outward normal (world); v: towards the camera along the view ray; t1 = refract(-v, n,
+// 1 / ior); thickness: the material's thickness in world units, along the normal (> 0); thinLength: three's path.
+TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
+        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix) {
+    transmissionDebugBackface = 0.;
+#if TRANSMISSION_MODEL == 3
+    return transmissionExitSlab(position, n, v, t1, ior, thickness);
+#else
+#if TRANSMISSION_MODEL == 4
+    // Chris Wyman 2005, "An Approximate Image-Space Approach for Interactive Refraction" (SIGGRAPH), 3.1-3.3, with the
+    // length inside from transmissionBackfaceInside
+    float inside;
+    if (transmissionBackfaceInside(position, n, v, t1, ior, thickness, viewMatrix, projMatrix, inside)) {
+        TransmissionExit e;
+        e.inside = inside;
         e.position = position + t1 * e.inside;
         // 3.2: the normal of the back face at the projection of the exit point
         vec4 back2;
@@ -781,14 +863,29 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     float worldThickness = thickness * length(n * modelScale);
     bool sampled = transmissionSampleFrame > 0.5 && roughness > 0.;
     float rIor = applyIorToRoughness(roughness, ior);
-    transmissionSampleAlpha = sampled ? rIor * rIor : 0.;
-    // the entry refraction, through a sampled microfacet when sampling (kept facing the camera)
+    transmissionRayPdf = 0.;
     vec3 nEntry = n;
+#if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
+    transmissionSampleAlpha = sampled ? rIor * rIor : 0.;
+    // no ray to share (the ray crosses many interfaces), but the lobe of the glass, for the bilateral pass of the
+    // denoiser; in the units of the sampled exit of the other models (see transmissionExitAlphaScale)
+    transmissionRayLobeAlpha = transmissionSampleAlpha * transmissionExitAlphaScale;
+    transmissionRayLobeEta = ior;
+    // the entry refraction, through a sampled microfacet when sampling (kept facing the camera); each interface the
+    // trace crosses after it samples its own
     if (sampled) {
         vec3 m = transmissionSampleGgx(n, transmissionSampleAlpha, vec2(transmissionNoise(transmissionSampleFrame * 3.17), transmissionNoise(transmissionSampleFrame * 5.31 + 1.)));
         if (dot(m, v) > 0.) nEntry = m;
     }
     vec3 t1 = refract(-v, nEntry, 1. / ior);
+#else
+    // as EEVEE: the entry refraction along the dominant direction of its lobe (a fixed direction), the exit sampled
+    // (transmissionRefractOut)
+    transmissionSampleAlpha = sampled ? rIor * rIor * transmissionExitAlphaScale : 0.;
+    vec3 t1 = sampled ? transmissionDominantDirection(n, v, 1. / ior, transmissionPerceivedRoughness(rIor, ior)) : refract(-v, n, 1. / ior);
+    // beyond the critical angle at the entry (refract gives none), as without sampling
+    if (sampled && dot(refract(-v, n, 1. / ior), refract(-v, n, 1. / ior)) < 1e-8) t1 = vec3(0.);
+#endif
     transmissionBlurScale = sampled ? transmissionSampleBlurScale : 1.;
     // the start of the traces, jittered per frame when sampling (as SSR jitters its rays), else the middle of a step
     float traceJitter = sampled ? transmissionNoise(transmissionSampleFrame * 13.1 + 7.) : 0.5;
@@ -860,11 +957,27 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     bool hitsInside = false;
     vec3 hitIn = vec3(0.);
     if (!straight && !entryTir && e.inside > 0.) {
-        vec3 t1View = normalize((viewMatrix * vec4(t1, 0.)).xyz);
+        // when sampling, along a refraction through a sampled microfacet of the entry (the rough interface in front of
+        // the object, as 'traced' and 'peeled' sample theirs), not the fixed dominant direction: the frames then move
+        // the hit and its silhouette, and add up to the blur of the entry
+        vec3 t1In = t1;
+        bool sampledIn = false;
+        if (sampled) {
+            vec3 m = transmissionSampleGgx(n, rIor * rIor, vec2(transmissionNoise(transmissionSampleFrame * 3.17), transmissionNoise(transmissionSampleFrame * 5.31 + 1.)));
+            vec3 t = refract(-v, m, 1. / ior);
+            if (dot(m, v) > 0. && dot(t, t) > 1e-8) {
+                t1In = t;
+                sampledIn = true;
+            }
+        }
+        // the path inside along that ray: an oblique one leaves the glass sooner (or later) than t1
+        float insideIn = sampledIn ? transmissionInsideLength(position, n, v, t1In, ior, worldThickness, viewMatrix, projMatrix) : e.inside;
+        vec3 t1View = normalize((viewMatrix * vec4(t1In, 0.)).xyz);
         float tIn;
-        hitIn = transmissionTraceRay(entryView, t1View * e.inside, transmissionRayThickness * e.inside / 16., traceJitter, 16, tIn);
+        hitIn = transmissionTraceRay(entryView, t1View * insideIn, transmissionRayThickness * insideIn / 16., traceJitter, 16, tIn);
         if (tIn <= 1.) {
             hitsInside = true;
+            transmissionRayPdf = 0.;
             transmissionDebugGap = distance(transmissionScreenToView(hitIn.xy, hitIn.z, projMatrix), entryView);
             transmissionPathLength = transmissionDebugGap;
             transmissionDebugInside = transmissionDebugGap;
@@ -973,6 +1086,9 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
                 transmissionDebugHit = -1.;
 #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
                 transmissionDebugLod = -1.;
+                transmissionRayDirection = dirView;
+                transmissionRayDistance = 1e4;
+                transmissionRayExitOffset = exitView - entryView;
                 return transmissionEnvironmentSample(e.direction, roughness, ior);
 #else
                 uv = clamp(hitScreen.xy, 0., 1.);
@@ -995,9 +1111,14 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         insideForBlur = 0.;
         // the same position every frame: the full prefiltered blur (the sampled rays do not move it)
         transmissionBlurScale = 1.;
+        transmissionRayPdf = 0.; // not where the sampled ray went
     }
 
     if (!background) transmissionDebugGap = distance(hitView, exitView);
+    // the ray of the denoiser: where it went and how far
+    transmissionRayDirection = dirView;
+    transmissionRayDistance = background ? 1e4 : distance(hitView, exitView);
+    transmissionRayExitOffset = exitView - entryView;
 
 #if TRANSMISSION_DEPTH_AWARE == 1
     // the gap is the distance the ray travels after the exit (the cone footprint of screen-space refraction in EEVEE
@@ -1009,8 +1130,11 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 
 #else
     // No depth: Filament's screen-space refraction (evaluateRefraction, REFRACTION_MODE_SCREEN_SPACE), the screen at
-    // the projection of the exit point.
+    // the projection of the exit point. No ray is traced, so the sampled exit direction is not used and the exit point
+    // is the same every frame: the full prefiltered blur, and no ray for the denoiser to share.
     transmissionDebugHit = -2.;
+    transmissionBlurScale = 1.;
+    transmissionRayPdf = 0.;
     return transmissionSampleRoughness(uvExit, roughness, ior);
 #endif
 }
@@ -1045,5 +1169,7 @@ vec4 getTransmissionSampleRefractionChannel(const in int channel, const in vec2 
     transmissionTraceChannel = -1;
     raw[channel] = transmissionRawSample[channel];
     transmissionRawSample = raw;
+    // each channel took its own path, the ray written is the last one's: not a ray of the whole sample, no reuse
+    transmissionRayPdf = 0.;
     return c;
 }

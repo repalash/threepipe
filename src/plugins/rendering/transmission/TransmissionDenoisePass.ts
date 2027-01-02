@@ -1,4 +1,5 @@
 import {
+    Blending,
     BufferGeometry,
     Camera,
     FrontSide,
@@ -7,6 +8,7 @@ import {
     LinearSRGBColorSpace,
     Material,
     NearestFilter,
+    NoBlending,
     NoColorSpace,
     Object3D,
     RGBAFormat,
@@ -17,9 +19,9 @@ import {
     WebGLRenderTarget,
 } from 'three'
 import {RenderManager} from '../../../rendering'
-import {ICamera, IWebGLRenderer} from '../../../core'
+import {ICamera} from '../../../core'
 import {GBufferMaterial} from '../../pipeline/GBufferMaterial'
-import {SpatioTemporalDenoiser} from '../../../postprocessing/SpatioTemporalDenoiser'
+import {TransmissionRayDenoiser} from './TransmissionRayDenoiser'
 import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
 
 /**
@@ -42,16 +44,17 @@ class TransmissionNormalDepthMaterial extends GBufferMaterial {
 }
 
 /**
- * Sampled rough glass in real time (as the trace pass of screen-space reflections):
- * every frame, moving or not, the transmitted light of the glass is sampled with one GGX microfacet ray per pixel and
- * denoised over time and space by {@link SpatioTemporalDenoiser}, following the glass surfaces.
+ * Sampled rough glass in real time (as EEVEE's ray-traced refraction): every frame, moving or not, the transmitted light
+ * of the glass is sampled with one ray of its lobe per pixel and denoised by {@link TransmissionRayDenoiser} (the rays of
+ * the neighbours reused, then over time and along the glass surfaces).
  *
  * Per frame, before the transmission render of ExtendedRenderPass (after the Gaussian chain, which the glass samples):
  * 1. the front faces of the glass objects, with the G-buffer's depth-normal material (its packing) and the local
  *    clipping planes of their materials, into {@link normalDepth}: the surfaces the denoiser reprojects and filters on
  *    (the G-buffer has only opaque objects);
  * 2. the raw transmission: the glass objects with their own materials, in the variant of TransmissionPlugin's
- *    material extension that writes only the sampled transmitted light ({@link rawActive}), into {@link raw};
+ *    material extension that writes only the sampled ray: its transmitted light, direction, distance and density, the
+ *    exit point and the lobe ({@link rawActive}), into the four textures of {@link raw};
  * 3. the denoiser, into {@link output}, which the transmission render of the glass then reads at its pixel.
  * Skipped when no glass object of {@link isDenoisedMaterial} is visible.
  */
@@ -77,7 +80,12 @@ export class TransmissionDenoisePass {
      */
     outputReady = false
 
-    readonly denoiser: SpatioTemporalDenoiser
+    readonly denoiser: TransmissionRayDenoiser
+
+    /**
+     * TransmissionPlugin.sampleRoughnessScale, set by the plugin: the alpha of the raw pass's lobe over the material's.
+     */
+    sampleRoughnessScale = 1
     private readonly _normalDepthMaterial: TransmissionNormalDepthMaterial
     private _normalDepth?: WebGLRenderTarget
     private _raw?: WebGLRenderTarget
@@ -90,9 +98,7 @@ export class TransmissionDenoisePass {
     private readonly _cameraCycles = new Map<string, number>()
 
     constructor(private readonly _renderer: RenderManager) {
-        this.denoiser = new SpatioTemporalDenoiser()
-        // the glass is sampled at every pixel: the per-channel anti-lag catches a change of color behind it
-        this.denoiser.channelAntiLag = true
+        this.denoiser = new TransmissionRayDenoiser(_renderer)
         this._normalDepthMaterial = new TransmissionNormalDepthMaterial()
     }
 
@@ -110,9 +116,11 @@ export class TransmissionDenoisePass {
 
     /**
      * Renders steps 1-3 for this frame. `chain` is the target the glass samples (the Gaussian chain, already rendered,
-     * set as renderer.userData.transmissionRenderTarget for the raw render). Returns false when nothing was done.
+     * set as renderer.userData.transmissionRenderTarget for the raw render). `mainCamera`: the scene's main camera, whose
+     * renders count the cycles that free the history of a camera that stopped rendering (see _cycle). Returns false
+     * when nothing was done.
      */
-    render(renderer: IWebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean, mainCamera?: ICamera): boolean {
+    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean, mainCamera?: ICamera): boolean {
         this.outputReady = false
         this._objects.length = 0
         this._collect(scene, camera)
@@ -133,9 +141,17 @@ export class TransmissionDenoisePass {
             const lastTransmissionTarget = ud.transmissionRenderTarget
             ud.transmissionRenderTarget = chain
             this.rawActive = true
-            renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
-            this.rawActive = false
-            ud.transmissionRenderTarget = lastTransmissionTarget
+            // the raw render writes data, not colour: the alpha of each target is a value (the index ratio, the
+            // density, the alpha of the lobe, a normal), so no blending, whatever the material's (transparent glass
+            // blends with its alpha, which would scale each target by that value)
+            const blended = this._withoutBlending()
+            try {
+                renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
+            } finally {
+                for (const [m, blending] of blended) m.blending = blending
+                this.rawActive = false
+                ud.transmissionRenderTarget = lastTransmissionTarget
+            }
         } finally {
             for (const m of hidden) m.visible = true
             this._hidden = []
@@ -143,7 +159,7 @@ export class TransmissionDenoisePass {
 
         // 3. denoise
         this._updateViews(iCamera, mainCamera)
-        this.denoiser.render(renderer, this._raw!, this._output!, this._normalDepth!.texture, iCamera, staticFrame)
+        this.denoiser.render(renderer, this._raw!, this._output!, this._normalDepth!.texture, iCamera, staticFrame, this.sampleRoughnessScale)
         this.outputReady = true
         return true
     }
@@ -191,6 +207,20 @@ export class TransmissionDenoisePass {
         return hidden
     }
 
+    // Sets NoBlending on the denoised materials of the collected objects; returns them with their blending.
+    private _withoutBlending(): [Material, Blending][] {
+        const blended: [Material, Blending][] = []
+        for (const o of this._objects) {
+            const material = (o as any).material as Material | Material[]
+            for (const m of Array.isArray(material) ? material : [material]) {
+                if (!m || !this._denoises(m) || m.blending === NoBlending || blended.some(b => b[0] === m)) continue
+                blended.push([m, m.blending])
+                m.blending = NoBlending
+            }
+        }
+        return blended
+    }
+
     private _denoises(material: Material) {
         return material.visible && (material as any).transmission > 0 && this.isDenoisedMaterial(material)
     }
@@ -215,6 +245,8 @@ export class TransmissionDenoisePass {
                 format: RGBAFormat,
                 colorSpace: LinearSRGBColorSpace,
                 depthBuffer: name === 'raw', // the nearest glass surface per pixel
+                // the raw pass: the light, the ray, the exit and the lobe (TransmissionRayDenoiser)
+                textureCount: name === 'raw' ? 4 : 1,
                 generateMipmaps: false,
                 minFilter: NearestFilter,
                 magFilter: NearestFilter,
@@ -232,7 +264,7 @@ export class TransmissionDenoisePass {
             for (const [uuid, cycle] of this._cameraCycles) {
                 if (cycle >= this._cycle - 1) continue
                 this._cameraCycles.delete(uuid)
-                this.denoiser.disposeView(uuid, this._renderer)
+                this.denoiser.disposeView(uuid)
             }
         }
         const last = this._cameraCycles.get(camera.uuid)
@@ -251,7 +283,7 @@ export class TransmissionDenoisePass {
         const r = this._renderer
         for (const t of [this._normalDepth, this._raw, this._output]) if (t) r.disposeTarget(t as any)
         this._normalDepth = this._raw = this._output = undefined
-        this.denoiser.dispose(this._renderer)
+        this.denoiser.dispose()
         this._cameraCycles.clear()
         this._normalDepthMaterial.dispose()
     }
