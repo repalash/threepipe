@@ -20,7 +20,7 @@ function key() {
     return m ? m[1] : undefined
 }
 /** One request. `quiet`: statuses that are returned, not an end */
-async function api(p, method = 'GET', body, type, quiet = []) {
+async function api(p, method = 'GET', body = undefined, type = undefined, quiet = []) {
     let k = key()
     if (method !== 'GET' && !k) fail('No TP_CLOUD_KEY in the environment or in ~/.config/threepipe-cloud/.env. The person gives you an access link; its agents.md says how to get the key.')
     for (let i = 0; ; i++) {
@@ -116,7 +116,7 @@ const run = {
     },
     async confirm() {
         // a person said yes to a line that an agent filled in: its number, from 1
-        await change(n => ({decided: (n.decided?.[third - 1] ? n.decided : fail(`${id} has ${n.decided?.length ?? 0} lines`)).map((l, i) => { if (i !== third - 1) return l; const {by, date, ...rest} = l; return {...rest, who: 'person', ...text('name') ? {name: text('name')} : {}} })}))
+        await change(n => ({decided: (n.decided?.[third - 1] ? n.decided : fail(`${id} has ${n.decided?.length ?? 0} lines`)).map((l, i) => { if (i !== third - 1) return l; return {...l, by: undefined, date: undefined, who: 'person', ...text('name') ? {name: text('name')} : {}} })}))
         said(`${id}: line ${third} confirmed`)
     },
     async learned() {
@@ -157,7 +157,7 @@ const run = {
         const list = json(id ?? fail('fill <nodes.json>'))
         for (let i = 0; i < 8; i++) {
             const {nodes} = await api(`/factory/${project}`), rev = new Map(nodes.map(n => [n.id, n.rev]))
-            const r = await api(`/factory/${project}/nodes`, 'PUT', {nodes: list.map(({id, ...set}) => ({id, rev: rev.get(id) ?? 0, set})), as}, undefined, [409])
+            const r = await api(`/factory/${project}/nodes`, 'PUT', {nodes: list.map(({id: node, ...set}) => ({id: node, rev: rev.get(node) ?? 0, set})), as}, undefined, [409])
             if (r.status !== 409) return console.log(`${list.length} nodes. ${page(project)}`)
         }
         fail('Others kept changing them. Nothing was saved, run it again.')
@@ -172,7 +172,7 @@ const run = {
     async new() {
         if (!text('name') || !text('says')) fail('new --type game|app --name "Age of Internet" --says "one sentence" [--look "..."] [--minute "..."] [--for "..."] [--limits "..."] [--private] --by "you"')
         // what the person answered to the first questions; the others stay open on their branches
-        const answers = Object.fromEntries([['look', 'look'], ['minute', opt.type === 'app' ? 'actions' : 'play'], ['for', 'running'], ['limits', 'idea']].filter(([k]) => text(k)).map(([k, id]) => [id, text(k)]))
+        const answers = Object.fromEntries([['look', 'look'], ['minute', opt.type === 'app' ? 'actions' : 'play'], ['for', 'running'], ['limits', 'idea']].filter(([k]) => text(k)).map(([k, branch]) => [branch, text(k)]))
         await api('/factory', 'POST', {slug: project, name: text('name'), says: text('says'), type: opt.type ?? 'game', graph: opt.private ? 'private' : 'public', answers, as})
         console.log(`An empty ${opt.type ?? 'game'}: ${page(project)}`)
     },

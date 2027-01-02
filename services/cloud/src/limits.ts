@@ -136,6 +136,10 @@ export const FACTORY_NODES_MAX = 3000
 /** One node's data, and the body of one change (many nodes). */
 export const FACTORY_NODE_BYTES = 100 * 1024
 export const FACTORY_BODY_BYTES = MB
+/** Changes of one project in 24 hours, as they are kept. Moving in Everytown, 394 nodes, is 1 MB. */
+export const FACTORY_DAILY_BYTES = 50 * MB
+/** Lessons of a workflow or a tool: the newest stay (the older ones are in its history). Agents are told to keep ten. */
+export const FACTORY_LESSONS = 50
 /** A picture sent from the page. */
 export const FACTORY_PICTURE_BYTES = 20 * MB
 /** Rows of a list: projects, events of a node, events of a project per page, links that lead to one thing. */

@@ -32,6 +32,8 @@ import {LABEL_MAX, projectsMax, REPORT_BODY_MAX, REPORT_FILES_MAX, REPORT_MAX, R
  *   PATCH  /api/v1/projects/<slug>/reports/<id> {status?, note?}   manager → {row} (GET has the files and the report)
  *   DELETE /api/v1/projects/<slug>/reports/<id>                    manager; the row stays as a tombstone
  */
+/** The project all workflows and tools are in (src/factory.ts): only staff can make it */
+export const WORKFLOWS = 'workflows'
 const SLUG = /^[a-z][a-z0-9-]{1,39}$/
 /** In their order: each may do what the ones before it may */
 const ROLES = ['reader', 'member', 'manager'] as const
@@ -107,7 +109,8 @@ const out = (c: Context<CloudEnv>, r: Response | {status: number, body: unknown}
 export async function createProject(c: Context<CloudEnv>, user: CloudUser, body: {slug?: string, name?: string}, graph?: 'public' | 'private') {
     const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
     if (!SLUG.test(slug)) throw new HTTPException(400, {message: 'slug: 2 to 40 lower-case letters, digits and -, starting with a letter'})
-    if (slug.startsWith('threepipe') && !isStaff(user)) throw new HTTPException(403, {message: 'slugs starting with threepipe are for threepipe apps'})
+    // `workflows` is what the agents of every project are told to follow (src/factory.ts)
+    if ((slug.startsWith('threepipe') || slug === WORKFLOWS) && !isStaff(user)) throw new HTTPException(403, {message: `${slug} is for threepipe`})
     const name = (typeof body.name === 'string' && body.name.trim() ? body.name.trim() : slug).slice(0, LABEL_MAX)
     const max = projectsMax(user), id = crypto.randomUUID()
     let added: D1Result
