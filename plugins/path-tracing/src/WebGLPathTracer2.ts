@@ -12,6 +12,20 @@ import {
 } from 'threepipe'
 import {WebGLPathTracer} from 'three-gpu-pathtracer'
 
+/**
+ * three-gpu-pathtracer (0.0.23, and 0.0.24) looks for the lamps from the point where the next bounce starts. When a rough surface
+ * bounces a ray into itself, that point is below the surface, and the surface shadows itself: up to a quarter of the light of every
+ * lamp was lost. A lamp below the surface does not count, so the rays to the lamps always start above it.
+ */
+function keepLampLight(material: {fragmentShader: string}) {
+    const there = 'directLightContribution( - ray.direction, surf, state, hitPoint )'
+    if (material.fragmentShader.split(there).length !== 2) throw new Error('three-gpu-pathtracer changed: its direct light is not where it was')
+    material.fragmentShader = material.fragmentShader.replace(
+        there,
+        'directLightContribution( - ray.direction, surf, state, stepRayOrigin( ray.origin, ray.direction, surf.faceNormal, surfaceHit.dist ) )'
+    )
+}
+
 @uiFolderContainer('Path Tracer')
 export class WebGLPathTracer2 extends WebGLPathTracer {
     constructor(renderer: WebGLRenderer) {
@@ -19,6 +33,8 @@ export class WebGLPathTracer2 extends WebGLPathTracer {
         this.rasterizeScene = false
         this.renderToCanvas = false
         // this.tiles.set(1, 1)
+        const self = this as any
+        for (const tracer of [self._pathTracer, self._lowResPathTracer]) if (tracer) keepLampLight(tracer.material)
     }
 
     @uiNumber(undefined, {readOnly: true})
