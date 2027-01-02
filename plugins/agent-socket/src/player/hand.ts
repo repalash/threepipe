@@ -90,9 +90,13 @@ export class AgentHand {
         if (on) return
         // it goes: nobody waits for an answer, or for it to arrive
         this._asks?.()
+        this.halt()
+        this._at = {x: innerWidth + 60, y: innerHeight * 0.4}
+    }
+    /** Ends the way that it is on, and the one of the view. No frame comes to a page that nobody looks at, so they would never end */
+    halt() {
         this._view?.done(false)
         this._way?.done()
-        this._at = {x: innerWidth + 60, y: innerHeight * 0.4}
     }
     /** Where it is on the page */
     get at(): Point { return {...this._at} }

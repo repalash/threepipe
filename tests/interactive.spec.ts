@@ -2837,7 +2837,28 @@ test('agent-player', async({page}) => {
         expect(await page.evaluate(() => (window as any).pressedName)).toBe(name)
     }
     expect((await tool('/do', {steps: [{tap: '☂'}]})).did[0]).toMatch(/^Not done: there is no "☂"/)
+    // what the person cannot press it cannot either, also not by a point of the page
+    await page.evaluate(() => { document.querySelectorAll<HTMLButtonElement>('.named')[0].disabled = true })
+    const shut = (await page.locator('.named').first().boundingBox())!
+    expect((await tool('/do', {steps: [{tap: [shut.x + 10, shut.y + 10]}]})).did[0]).toMatch(/^Not done: .* cannot be pressed now/)
+    expect(await page.evaluate(() => (window as any).pressedName)).toBe('♥')
     await page.evaluate(() => document.querySelectorAll('.named').forEach(o => o.remove()))
+    // fields of every kind, one of them watched as React does it
+    await page.evaluate(() => {
+        document.getElementById('hud')!.insertAdjacentHTML('beforeend', '<div id="fields" style="pointer-events: auto"><label><input type="checkbox">Sound</label><label>Level<select><option>Easy</option><option>Hard</option></select></label>' +
+            '<input id="watched" placeholder="Your name"><button type="button" title="Help"><svg width="20" height="20"></svg></button></div>')
+        const input = document.getElementById('watched') as HTMLInputElement, own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!
+        let last = ''
+        Object.defineProperty(input, 'value', {get: () => own.get!.call(input), set: v => { last = v; own.set!.call(input, v) }})
+        input.addEventListener('input', () => { if (input.value !== last) (window as any).typed = input.value })
+    })
+    const fields = async() => (await tool('/look')).buttons.filter((o: any) => ['Sound', 'Level', 'Your name', 'Help'].includes(o.id)).map(({id, kind, on, value}: any) => ({id, kind, on, value}))
+    expect(await fields()).toEqual([{id: 'Sound', kind: 'switch'}, {id: 'Level', kind: 'list', value: 'Easy'}, {id: 'Your name', kind: 'text field', value: ''}, {id: 'Help'}])
+    expect((await tool('/do', {steps: [{tap: 'Sound'}, {tap: 'Level', write: 'hard'}, {tap: 'Your name', write: 'Ann'}]})).did).toHaveLength(3)
+    expect(await fields()).toMatchObject([{on: true}, {value: 'Hard'}, {value: 'Ann'}, {}])
+    expect(await page.evaluate(() => (window as any).typed)).toBe('Ann')
+    expect((await tool('/do', {steps: [{tap: 'Level'}]})).did[0]).toBe('Not done: "Level" is a list: give `write` with one of: Easy / Hard.')
+    await page.evaluate(() => document.getElementById('fields')!.remove())
     // the picture has the canvas where it is on the page
     await page.evaluate(() => { document.getElementById('canvas-container')!.style.width = '50%' })
     await page.waitForTimeout(500)
@@ -2903,6 +2924,22 @@ test('agent-player', async({page}) => {
     expect((await stopped({point: 'lamp A1'}, 200) as any).did[0]).toBe('Not done: the person ended this.')
     expect((await stopped({drag: ['lamp A1', 'lamp C1', 'lamp C3', 'lamp A3']}, 2200) as any).did[0]).toBe('Not done: the person ended this.')
     expect(await page.evaluate(() => (window as any).ends)).toEqual(['pointercancel'])
+    // a line ends also when the person goes to another tab, where no frame comes any more
+    expect(await page.evaluate(async() => {
+        const w = window as any, viewer = w.threeViewers[0], {player} = viewer.getPlugin('AgentPlayerPlugin'), draw = player.draw.bind(player)
+        await player.connect()
+        w.ends.length = 0
+        const called = w.agentTools.find((t: any) => t.path === '/do').handler({body: JSON.stringify({steps: [{drag: ['lamp A1', 'lamp C1', 'lamp C3', 'lamp A3']}]})})
+        await new Promise<void>(resolve => { document.getElementById('mcanvas')!.addEventListener('pointerdown', () => resolve(), {once: true}) })
+        player.draw = () => undefined
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => true})
+        document.dispatchEvent(new Event('visibilitychange'))
+        const {did} = await Promise.race([called, new Promise(resolve => setTimeout(() => resolve({did: ['it never ended']}), 3000))]) as any
+        delete (document as any).hidden
+        player.draw = draw
+        player.stop()
+        return [did[0].slice(0, 42), ...w.ends]
+    })).toEqual(['Not done: the person does not look at the ', 'pointercancel'])
     expect((await stopped({wait: 40}, 500) as any).did[0]).not.toBe('it never ended')
     // while one reads what it says, before it explains: nothing is held, and nothing is asked
     const reading = await page.evaluate(async() => {

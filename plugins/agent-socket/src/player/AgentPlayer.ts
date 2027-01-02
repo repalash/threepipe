@@ -94,6 +94,7 @@ export class AgentPlayer {
             if (isKey ? /^(Arrow|[wasdh]$)/.test((e as KeyboardEvent).key) : e.target === _game.field.canvas) p.view = p.did
         }
         for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(type, sees, {capture: true, passive: true, signal: this._gone.signal})
+        document.addEventListener('visibilitychange', () => { if (isHidden()) this._hand.halt() }, {signal: this._gone.signal})
         document.documentElement.addEventListener('pointerleave', () => p.mouse = undefined, {signal: this._gone.signal})
     }
     /** Takes the link back, and everything of it off the page */
@@ -226,7 +227,7 @@ export class AgentPlayer {
                     type: 'array', minItems: 1, maxItems: 8, items: {
                         type: 'object', properties: {
                             say: {...words, description: 'A short sentence beside your cursor, in the language of the person. It is said before the step is done'}, why: {type: 'string', maxLength: 200, description: 'Why you do this now, in one or two short sentences. It stands in the explanation'},
-                            tap: {...where, description: 'A click: the name of a button or a thing as `look` tells it, or a point [x, y] of the page'}, right: {type: 'boolean', description: 'With `tap`: the right button. It sends those who are selected there'}, write: {type: 'string', description: 'With `tap` on a text field or a slider: what to put in'},
+                            tap: {...where, description: 'A click: the name of a button or a thing as `look` tells it, or a point [x, y] of the page'}, right: {type: 'boolean', description: 'With `tap`: the right button. It sends those who are selected there'}, write: {type: 'string', description: 'With `tap` on a text field, a slider or a list: what to put in, or what to choose'},
                             look: {...where, description: 'Moves the view: to a thing by its name, also one from `elsewhere`, or to a point of the page'}, far: {type: 'number', description: `With \`look\`: from how many metres (${this._game.field.range.join(' to ')})`}, point: {...where, description: 'Your cursor goes there and presses nothing: to show something'},
                             drag: {type: 'array', items: where, minItems: 2, maxItems: 24, description: 'Presses at the first, goes along all of them and lets go at the last: names, or points [x, y] of the page'},
                             follow: {type: 'string', description: 'The view goes along with somebody, for `wait` seconds'}, wait: {type: 'number', description: 'So many seconds (45 at most)'}, until: {type: 'string', enum: ['news', 'next'], description: 'With `wait`: ends it as soon as something is said, or as soon as the game wants something else'},
@@ -237,7 +238,7 @@ export class AgentPlayer {
             tool('/ask', 'Asks the person something beside your cursor, with two to four answers to click. Returns the answer, or none after `seconds` (60).', {text: words, options: {type: 'array', items: {type: 'string'}, minItems: 2, maxItems: 4}, seconds: {type: 'number'}}, async({text = '', options = ['Yes', 'No'], seconds = 60}) => this._inTurn(async() => {
                 if (!await this._looks()) return {answer: null, why: AWAY}
                 this._notes(String(text))
-                return {answer: await this._hand.ask(String(text), options.map(String), Math.max(5, Math.min(120, seconds))) ?? null}
+                return {answer: await this._hand.ask(String(text), options.map(String), Math.max(5, Math.min(120, Number(seconds) || 60))) ?? null}
             })),
             tool('/state', 'How the game stands, in numbers and in full. For when they ask how things are, or why. Only what the player can know.', {}, () => this._game.screen().menu ? {note: 'A menu is open: the game is not on the screen now.'} : {...this._game.state() as object, ...this._since()}),
             tool('/screenshot', 'A picture of the screen, as a data URL: the field as it is, and a plain drawing of the windows and buttons over it. `look` is faster and says more: use this to see how something looks.', {max: {type: 'number', description: 'Longest side in pixels (900)'}}, o => this._shot(o)),
@@ -345,7 +346,7 @@ export class AgentPlayer {
                 try {
                     did.push(await this._step(step, spent))
                     // a step may do something and then wait for what comes of it
-                    if ((step.wait !== undefined || step.until !== undefined) && (step.tap ?? step.point ?? step.look) !== undefined) did.push(await this._waits(step))
+                    if ((step.wait !== undefined || step.until !== undefined) && (step.tap ?? step.drag ?? step.point ?? step.look) !== undefined) did.push(await this._waits(step))
                 } catch (e: any) {
                     did.push(`Not done: ${e?.message ?? e}`)
                     // what comes after it counted on it
@@ -423,9 +424,13 @@ export class AgentPlayer {
             await this._hand.bring(to.bring, far)
         }
         await this._hand.to(to.page)
-        const p = to.page(), {el, name, mine} = inFront(p)
+        this._reaches(to)
+    }
+    /** A press at this moment gets it, and the person could press it too */
+    protected _reaches(to: Target) {
+        const p = to.page(), {el, name, no} = inFront(p)
         this._goesOn()
-        if (mine) throw new Error(`what is at "${to.id}" is only for the person to press.`)
+        if (no) throw new Error(`what is at "${to.id}" ${no}.`)
         if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) throw new Error(`"${to.id}" is not on the screen: the person moves the view just now.`)
         if (!to.isAt(el)) throw new Error(`"${to.id}" is behind "${name || 'something'}". ${windows().length ? 'Close that window first, if the person does not need it.' : 'Move the view, or tap another point.'}`)
     }
@@ -458,6 +463,9 @@ export class AgentPlayer {
         if (o.tap !== undefined) {
             const to = await this._awaits(o.tap), {pointer} = table.screen()
             await this._goes(to)
+            const kind = to.control?.kind
+            if (o.write !== undefined && kind !== 'text field' && kind !== 'slider' && kind !== 'list') throw new Error(`one cannot write into "${to.id}".`)
+            if (kind === 'list' && o.write === undefined) throw new Error(`"${to.id}" is a list: give \`write\` with one of: ${to.control!.text}.`)
             const about = to.control ? this._aboutControl(to.control.el) : to.thing && table.about?.({thing: to.thing})
             // what the game itself shows there, before one clicks
             const leave = pointer === 'mouse' ? hover(to.page()) : () => undefined
@@ -468,12 +476,11 @@ export class AgentPlayer {
                 // the person had time to do something else
                 await this._goes(to)
                 await hand.click()
-                this._goesOn()
+                this._reaches(to)
                 press(to.page(), {pointer, right: o.right && pointer === 'mouse'})
                 if (o.write !== undefined) {
-                    const c = to.control
-                    if (!c || c.kind !== 'text field' && c.kind !== 'slider') throw new Error(`one cannot write into "${to.id}".`)
-                    fill(c.el, String(o.write).slice(0, 60))
+                    // it may be drawn again after the press
+                    fill(controls().find(c => c.id === to.id)?.el ?? to.control!.el, String(o.write).slice(0, 60))
                 }
             } finally {
                 leave()
@@ -488,7 +495,7 @@ export class AgentPlayer {
             for (const at of o.drag.slice(0, 24)) all.push(await this._awaits(at))
             await this._goes(all[0])
             await this._isRead()
-            this._goesOn()
+            this._reaches(all[0])
             await drag(all.slice(1).map(to => async() => hand.to(to.page).then(() => this._goesOn())), () => hand.at, pointer)
             await this._sleep(0.45)
             return `Drew from "${all[0].id}" to "${all[all.length - 1].id}".`
