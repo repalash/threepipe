@@ -3138,7 +3138,12 @@ async function start({resume, choice}) {
                 png,
                 hasSet: hasSet(),
                 capture,
-                placeCamera,
+                // for a picture of the scene as it is now: in a walk-in studio the camera stays in the room, as `setup` keeps it
+                placeCamera: (c, ar) => {
+                    const target = placeCamera(c, ar)
+                    placeNow()?.keepCamera(camera, center)
+                    return target
+                },
                 rig,
                 cam,
                 rot,
