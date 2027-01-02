@@ -245,17 +245,19 @@ await test('the workflows: only staff make them, only their people write in them
     const {nodes} = is(await call('', 'GET', W), 200), rev = id => nodes.find(n => n.id === id)?.rev ?? 0
     const tool = (id, kinds) => ({id, rev: rev(id), set: {kind: 'tool', name: id, says: 'x', in: 'workflows', for: kinds, learned: []}})
     is(await call(boss.key, 'PUT', W + '/nodes', {nodes: [{id: 'model', rev: rev('model'), set: {kind: 'way', name: 'A model', says: 'x', in: 'workflows', for: ['thing'], steps: ['Look.'], learned: []}}, tool('fit', ['thing', 'part']), tool('tone', ['sound'])]}), 200)
+    // also when the real workflows are in this database already (the move, tried here)
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev: (await get('', 'log')).node.rev, set: {way: 'model'}}]}), 200)
     const lesson = (k, b, id = 'log') => ev(k, id, {type: 'lesson', says: 'Strips ' + R, ...b})
     is(await lesson(bens.key), 403) // Ben works in the game, and not in the workflows
     is(await call(boss.key, 'POST', '/projects/workflows/members', {username: ben.name, role: 'member'}), 200)
     is(await lesson(bens.key), 200)
     is(await lesson(bens.key, {tool: 'fit'}), 200)
     const d = await get('', 'log'), said = l => [l.says, l.from, l.by.user]
-    assert.deepEqual([said(d.way.learned.at(-1)), said(d.tools[0].learned[0]), d.tools.map(t => t.id)], [['Strips ' + R, G + '/log', ben.name], ['Strips ' + R, G + '/log', ben.name], ['fit']])
+    assert.deepEqual([said(d.way.learned.at(-1)), said(d.tools.find(t => t.id === 'fit').learned[0]), d.tools.some(t => t.id === 'tone')], [['Strips ' + R, G + '/log', ben.name], ['Strips ' + R, G + '/log', ben.name], false])
     is(await lesson(bens.key, {}, 'hero'), 404) // no workflow for a branch
     for (const t of ['none', 'model']) is(await lesson(bens.key, {tool: t}), 404)
     // the newest fifty stay
-    is(await call(boss.key, 'PUT', W + '/nodes', {nodes: [{id: 'tone', rev: rev('tone') + 1, set: {learned: Array.from({length: 50}, (_, i) => ({says: 'old ' + i}))}}]}), 200)
+    is(await call(boss.key, 'PUT', W + '/nodes', {nodes: [{id: 'tone', rev: (await call('', 'GET', W + '/nodes/tone')).node.rev, set: {learned: Array.from({length: 50}, (_, i) => ({says: 'old ' + i}))}}]}), 200)
     is(await lesson(bens.key, {tool: 'tone'}), 200)
     const {learned} = is(await call('', 'GET', W + '/nodes/tone'), 200).node
     assert.deepEqual([learned.length, learned[0].says, learned[49].says], [50, 'old 1', 'Strips ' + R])
