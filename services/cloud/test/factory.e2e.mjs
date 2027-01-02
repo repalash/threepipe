@@ -288,6 +288,9 @@ await test('a wrong number is refused, and a project that changes too much in a 
     // a small request that changes them all would keep all of them once more
     is(await put(big.map(({id}) => ({id, rev: 1, set: {keep: 'x'}}))), 429)
     is(await put([{id: 'big0', rev: 1, set: {keep: 'x'}}]), 200)
+    // nor many at the same moment, each on its own node: together they would be over it
+    const many = await Promise.all(big.slice(1).map(({id}) => put([{id, rev: 1, set: {keep: 'x'}}])))
+    assert.ok(many.some(r => r.status === 429) && many.every(r => [200, 429].includes(r.status)), many.map(r => r.status).join())
     is(await history(25), 200)
     is(await note(), 429)
     is(await call('', 'GET', '/factory/' + H), 200)

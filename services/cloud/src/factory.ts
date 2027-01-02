@@ -142,11 +142,10 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
     const db = c.env.PRIMARY_DB
     for (let go = 0; go < 8; go++) {
         const wanted = JSON.stringify(ids)
-        const [rows, heads, tree, today] = await db.batch<Row & {up: string | null, v: number | null, bytes: number | null}>([
+        const [rows, heads, tree] = await db.batch<Row & {up: string | null, v: number | null}>([
             db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node IN (SELECT value FROM json_each(?))').bind(p.id, wanted),
             db.prepare('SELECT node, MAX(rev) AS rev, MAX(data ->> \'$.version.v\') AS v FROM graph_events WHERE project_id = ? AND node IN (SELECT value FROM json_each(?)) GROUP BY node').bind(p.id, wanted),
             db.prepare('SELECT node, data ->> \'$.in\' AS up FROM graph_nodes WHERE project_id = ?').bind(p.id),
-            db.prepare('SELECT SUM(LENGTH(CAST(data AS BLOB))) AS bytes FROM graph_events WHERE project_id = ? AND at > ?').bind(p.id, Date.now() - 86_400_000),
         ])
         const now = new Map(rows.results.map(r => [r.node, {...JSON.parse(r.data) as Data, rev: r.rev}]))
         const head = new Map(heads.results.map(r => [r.node, r.rev])), made = new Map(heads.results.map(r => [r.node, r.v ?? 0])), up = new Map(tree.results.map(r => [r.node, r.up]))
@@ -198,15 +197,16 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
             for (let steps = 0; x && x !== p.slug; x = up.get(x)) if (x === id || ++steps > 100) throw bad(`${id} is inside itself`)
         }
         if (!events.length) return c.json({at, nodes: out})
-        // every change is kept whole, in the database that the whole cloud shares: what this one adds counts too
-        if ((today.results[0]?.bytes ?? 0) + new TextEncoder().encode(JSON.stringify(events)).length > FACTORY_DAILY_BYTES)
-            throw new HTTPException(429, {message: `more than ${sizeText(FACTORY_DAILY_BYTES)} of changes in this project in 24 hours: try again tomorrow`})
         const touched = packs([...nodes.map(n => (n as {n: string}).n), ...gone])
         try {
             await db.batch([
                 // first: somebody saved the same rev meanwhile → UNIQUE fails, and nothing of the batch stays
                 ...packs(events).map(j => db.prepare(`INSERT INTO graph_events (id, project_id, node, rev, at, data)
                     SELECT lower(hex(randomblob(16))), ?1, value ->> 'n', value ->> 'r', ?2, value -> 'd' FROM json_each(?3)`).bind(p.id, at, j)),
+                // every change is kept whole, in the database that the whole cloud shares: too much in a day, with this one and all that are saved
+                // at the same moment → the row without a project fails, and nothing of the batch stays
+                db.prepare(`INSERT INTO graph_nodes (id, project_id, node, rev, data) SELECT '', NULL, '', 0, '{}'
+                    WHERE (SELECT SUM(LENGTH(CAST(data AS BLOB))) FROM graph_events WHERE project_id = ? AND at > ?) > ?`).bind(p.id, at - 86_400_000, FACTORY_DAILY_BYTES),
                 ...packs(nodes).map(j => db.prepare(`INSERT INTO graph_nodes (id, project_id, node, rev, data)
                     SELECT lower(hex(randomblob(16))), ?1, value ->> 'n', value ->> 'r', value -> 'd' FROM json_each(?2) WHERE true
                     ON CONFLICT (project_id, node) DO UPDATE SET rev = excluded.rev, data = excluded.data`).bind(p.id, j)),
@@ -223,6 +223,7 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
             ])
             return c.json({at, nodes: out})
         } catch (e) {
+            if (/NOT NULL constraint failed: graph_nodes\.project_id/.test(String(e))) throw new HTTPException(429, {message: `more than ${sizeText(FACTORY_DAILY_BYTES)} of changes in this project in 24 hours: try again tomorrow`})
             if (!/UNIQUE|NOT NULL constraint failed: graph_nodes\.id/.test(String(e))) throw e // else: look at it again as it is now
             await new Promise(r => setTimeout(r, 20 + Math.random() * 80 * (go + 1)))
         }
