@@ -20,3 +20,5 @@ In the store each is an app of its own, with the version it was last submitted w
 
 Server: saves are kept by gablecrown.app.teenyapp.com for every stage and version. A change there must keep the versions
 that are out working (the save format has a number: SAVE_VERSION in sim/save.ts).
+
+Before a release that changes how things are drawn: `node examples/grammar-rts/tools/sweep.mjs <name> <address>/ laptop`, and `phone`: 0 wrong. It looks from ten distances and changes the sharpness and the window at each.

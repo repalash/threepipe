@@ -1,5 +1,5 @@
 import {DepthOfFieldPlugin} from '@threepipe/webgi-plugins'
-import {Color, GBufferPlugin, SSAOPlugin, type WebGLRenderer} from 'threepipe'
+import {Color, GBufferPlugin, SSAOPlugin, type WebGLRenderer, type WebGLRenderTarget} from 'threepipe'
 import type {Field} from '../field/field.js'
 import type {Made} from '../review/look.js'
 
@@ -18,6 +18,25 @@ export const TOUCHED = typeof matchMedia !== 'undefined' && matchMedia('(pointer
 
 /** how much of the fine shade and the blur is there from so far off */
 export const fineAt = (metres: number) => { const k = Math.min(1, Math.max(0, (360 - metres) / 120)); return k * k * (3 - 2 * k) }
+
+interface Drawn {render(r: WebGLRenderer, ...more: unknown[]): void}
+/** A pass that only wipes its picture white while `left` gives one (null: it has none yet), and draws as ever while it gives nothing. Each time
+ * anew: with another sharpness the picture is another one and empty, and by an empty picture of the depths all there is counts as background,
+ * and is not shown. (A wipe costs next to nothing) */
+export function whitened(pass: Drawn, left: () => WebGLRenderTarget | null | undefined) {
+    const render = pass.render.bind(pass)
+    pass.render = (r, ...more) => {
+        const target = left()
+        if (target === undefined) { render(r, ...more); return }
+        if (!target) return
+        const was = r.getRenderTarget(), colour = r.getClearColor(new Color()), alpha = r.getClearAlpha()
+        r.setRenderTarget(target)
+        r.setClearColor(0xffffff, 1)
+        r.clear(true, true, false)
+        r.setClearColor(colour, alpha)
+        r.setRenderTarget(was)
+    }
+}
 
 export class Strength {
     level: Level = 0
@@ -69,21 +88,8 @@ export class Strength {
         if (this._hung || light) return
         this._hung = true
         for (const o of [ssao, depths] as const) {
-            const pass = o?.pass as {render(r: WebGLRenderer, ...more: unknown[]): void} | undefined
-            if (!pass) continue
-            const render = pass.render.bind(pass)
-            let white = false
-            pass.render = (r, ...more) => {
-                if (!this._off) { white = false; render(r, ...more); return }
-                if (white || !o?.target) return
-                white = true
-                const was = r.getRenderTarget(), colour = r.getClearColor(new Color()), alpha = r.getClearAlpha()
-                r.setRenderTarget(o.target)
-                r.setClearColor(0xffffff, 1)
-                r.clear(true, true, false)
-                r.setClearColor(colour, alpha)
-                r.setRenderTarget(was)
-            }
+            const pass = o?.pass as Drawn | undefined
+            if (pass) whitened(pass, () => this._off ? o!.target as WebGLRenderTarget | undefined ?? null : undefined)
         }
     }
     private _off = false
