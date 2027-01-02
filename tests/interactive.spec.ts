@@ -880,6 +880,50 @@ test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     expect(result.camerasAfterRemove).toEqual([result.mainCamera])
 })
 
+test('visual-validation', async({page}) => {
+    const status = page.locator('#status')
+    const report = async() => {
+        const [download] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+        return JSON.parse(await readFile(await download.path(), 'utf8'))
+    }
+    await expect(status).toHaveText('Failed views — Side, Back')
+    const rear = await report()
+    expect(rear.passed).toBe(false)
+    expect(rear.views[0]).toMatchObject({name: 'Front', changedPixels: 0})
+    expect(rear.views[2].missing).toBeGreaterThan(0)
+    expect(rear.views[3].depthPixels).toBeGreaterThan(0)
+    expect(rear.views[3].normalPixels).toBeGreaterThan(0)
+
+    await btnClick(page, 'Material ID only')
+    await expect(status).toHaveText('Failed views — Front, 45°, Side, Back')
+    for (const view of (await report()).views) {
+        expect(view).toMatchObject({iou: 1, colorPixels: 0, depthPixels: 0, normalPixels: 0})
+        expect(view.materialPixels).toBeGreaterThan(0)
+        expect(view.changedPixels).toBe(view.materialPixels)
+    }
+
+    await btnClick(page, 'Identical')
+    await expect(status).toHaveText('All four views passed')
+    for (const view of (await report()).views) expect(view.changedPixels).toBe(0)
+
+    // An installed pass stays enabled even when a manual pipeline omits it.
+    const capture = await page.evaluate(async() => {
+        const {captureVisualFrame} = await import('threepipe')
+        const viewer = (window as any).threeViewers[0]
+        const rm = viewer.renderManager
+        rm.autoBuildPipeline = false
+        rm.pipeline = ['render', 'screen']
+        const color = await captureVisualFrame(viewer)
+        try {
+            await captureVisualFrame(viewer, {gbuffer: true})
+            return 'accepted stale attachments'
+        } catch (error) {
+            return [color.width, (error as Error).message]
+        }
+    })
+    expect(capture).toEqual([320, 'The active pipeline must render into the G-buffer'])
+})
+
 test('gbuffer-plugin', async({page}, testInfo) => {
     await expect(page).toHaveTitle('GBuffer Plugin')
 

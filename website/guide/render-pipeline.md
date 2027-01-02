@@ -97,3 +97,49 @@ Check [NormalBufferPlugin](https://threepipe.org/docs/classes/NormalBufferPlugin
 All effects in post-processing or material extension need not be a separate pass in the pipeline.
 Most effects can be achieved with either extending the scene object material shaders or the Screen Pass material shader using [Material extension](./material-extension) system
 :::
+
+## Visual validation
+
+A change can be invisible from the front or leave the silhouette intact. In the
+[visual validation example](https://threepipe.org/examples/#visual-validation/), remove the rear switch,
+then select **Material ID only**. The first change appears in two views. The second changes no visible
+colour, but the material labels differ in all four views. Save the contact sheet as PNG or the measurements as JSON.
+
+For a fixed view, capture the scene before and after an edit. Wait for assets to load, pause animation
+and camera controls, and keep the resolution, camera, clipping planes and lights fixed.
+
+```ts
+import {captureVisualFrame, compareVisualFrames, GBufferPlugin} from 'threepipe'
+
+viewer.addPluginSync(new GBufferPlugin()) // once, if not already installed
+viewer.renderManager.stableNoise = true
+viewer.scene.mainCamera.autoNearFar = false
+const before = await captureVisualFrame(viewer, {gbuffer: true})
+// Edit the scene here.
+const after = await captureVisualFrame(viewer, {gbuffer: true})
+const {metrics, heatmap} = compareVisualFrames(before, after, {
+    color: 2, depth: 0.0001, normalDegrees: 1,
+    maxChangedFraction: 0.0005, minIoU: 0.999,
+})
+console.log(metrics.passed, metrics.regions)
+```
+
+- The default comparison is exact. A change in any RGBA byte above `color`, in depth above `depth`
+  (fraction of the near-to-far range), in normal angle above `normalDegrees`, in material ID or in
+  foreground coverage counts once per pixel. RGB is ignored where both alpha values are zero.
+- `maxChangedFraction` limits changed pixels as a fraction of the entire frame. `minIoU` sets a lower bound
+  on silhouette intersection divided by union (1 for two empty masks). Both conditions must pass.
+  Use `compareVisualViews({front, back}, {front: newFront, back: newBack}, options)` to require every view to pass.
+- `heatmap` is top-down RGBA8. Pink marks missing foreground, cyan marks added foreground, yellow to red
+  shows colour changes and violet marks geometry or ID changes alone. `metrics.regions` gives the bounds
+  of the three largest groups of changed pixels connected along edges.
+
+Capture with `gbuffer: true` reads back a matching, single-sampled RGBA8 G-buffer. Its mask covers only
+surfaces drawn in that pass. Depth, view-space normals and IDs are compared where both masks have foreground.
+For repeatable IDs, enable the flags attachment and assign stable byte values such as
+`material.userData.gBufferData = {materialId: 7}`. Readback can stall the GPU, so capture on demand.
+
+For colour alone, omit `gbuffer`. The comparison functions also accept `ImageData` or plain
+`{width, height, data}` frames in Node.js. Align a photo with its render first. Supply a one-byte-per-pixel
+`mask` on both frames for opaque backgrounds, otherwise nonzero alpha defines foreground.
+Frame dimensions, optional channels and view names must match. Captures also check the view and projection matrices.
