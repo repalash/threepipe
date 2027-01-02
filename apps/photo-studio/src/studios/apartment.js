@@ -6,7 +6,6 @@ import {contactBelow, mergePieces, mirrorAt} from './hall-parts.js'
 import {pieces, V} from './forms.js'
 
 export const apartment = {
-    files: 'https://files.threepipe.org/a/79ed2964e48c8745/',
     film: [0.72, 0.46],
     async build({scene, U, u, files}) {
         for (const k of ['key', 'fill', 'readLamp', 'shelf']) U(k, 1)

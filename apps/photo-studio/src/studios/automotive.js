@@ -7,7 +7,6 @@ import {gear, hall} from './automotive-room.js'
 
 const mipmapped = {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}
 export const automotive = {
-    files: 'https://files.threepipe.org/a/44774a2b773c1df9/',
     film: [0.7, 0.518],
     async build({scene, U, u, files}) {
         const numbers = {key: 1, fill: 1, coat: 1, stripL: 1, stripR: 1, bay: 1, high: 4.2, monitor: null, mirror: null, contact: null}

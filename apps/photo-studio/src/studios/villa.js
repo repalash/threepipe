@@ -45,7 +45,7 @@ export function architecture({T,pi,buckets,box,rod,zone,sheet,add}){
  zone('Set')
  add(new T.SphereGeometry(43,40,24),'ocean',4.5,1,4)
 }
-const c=indoor(false,'https://files.threepipe.org/a/52b55c7b8f06efcf/')
+const c=indoor(false)
 export const villa={...c,villa:true,noMirror:true,softbox:null,hidden:[],exposure:1.04,lightField:loadField,
  placement:{0:[4.02,7.35,0],1:[1.79,3.05,-17],2:[7.35,2.64,36],3:[6.1,6.96,4]},
  palette:{...c.palette,...finishes},kinds:{...c.kinds,lime:22,paving:23,ocean:24,wood:25,linen:26,clay:27,rock:28,leaf:29,sage:29,leafDark:29,sand:30,cream:30,skyBlue:30,bark:31},

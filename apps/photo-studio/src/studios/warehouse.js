@@ -10,7 +10,6 @@ const STAND = V(0, 0.95, 0) // the product on the podium
 const far = V(2.99, 1.957, 0.635).distanceTo(STAND),
     BEAM = 8 / (0.81 + far * far) / (0.15 / (0.8 * far)) ** 2
 export const warehouse = {
-    files: 'https://files.threepipe.org/a/65194a03721d9d4a/',
     film: [0.59, 0.47],
     async build({scene, U, u, files}) {
         for (const k of ['key', 'fill', 'readLamp', 'shelf']) U(k, 1)
