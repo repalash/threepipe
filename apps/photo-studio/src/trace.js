@@ -128,10 +128,15 @@ function sceneFor({scene, root, camera, d, rig, rawRoom, renderer, place}) {
     const shot = new T.Scene(),
         eye = camera.clone(),
         raw = rawRoom()
-    eye.position.divideScalar(d)
-    eye.near /= d
-    eye.far /= d
-    eye.updateProjectionMatrix()
+    /** The camera of the photo, in lengths of the product */
+    const follow = () => {
+        eye.copy(camera, false)
+        eye.position.divideScalar(d)
+        eye.near /= d
+        eye.far /= d
+        eye.updateProjectionMatrix()
+    }
+    follow()
     shot.background = new T.Color(rig.bg)
     shot.environment = new T.DataTexture(raw.data, raw.width, raw.height, T.RGBAFormat, T.FloatType)
     shot.environment.mapping = T.EquirectangularReflectionMapping
@@ -267,6 +272,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom, renderer, place}) {
         shot,
         eye,
         set: !!set,
+        follow,
         rotate(angle, orbit) {
             if (orbit) {
                 eye.position.copy(initial).applyAxisAngle(y, angle)
@@ -418,6 +424,7 @@ export async function trace(input, width, height, samples, bounces, stale, progr
             if (frame) {
                 data.rotate((2 * Math.PI * frame) / frames, orbit)
                 input.pose(frame / frames) // the shadow turns with the subject
+                if (input.place) data.follow() // the walls of the room can hold the camera back, each time by another step
                 renderer.setSize(width, height, false)
             }
             takePlate()
