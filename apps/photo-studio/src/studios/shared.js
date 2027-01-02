@@ -18,13 +18,16 @@ export function lampUniforms(gl, U, tint = [1, 1, 1]) {
     U('lampSize', Array.from({length: 8}, () => new T.Vector2()))
     U('lampDepth', shadows.depthTexture)
     U('under', under.texture)
-    return {tile, shadows, under}
+    const own = new T.WebGLRenderTarget(1024, 1024, {depthTexture: new T.DepthTexture(1024, 1024, T.UnsignedIntType)})
+    U('ownShadow', own.depthTexture)
+    U('ownPV', new T.Matrix4())
+    return {tile, shadows, under, own}
 }
 /**
  * `subject`: the group with the meshes of the product, for its shadows. `open`: what light goes through, without a shadow. `reflect`: draws the
- * mirrors of the room for a camera. `own`: the meshes that the first lamp stands for, and the product does not see as part of the room.
+ * mirrors of the room for a camera, or for a look all around. `own`: the meshes that the first lamp stands for, and the product does not see as part of the room.
  */
-export function shared(gl, scene, u, {tile, shadows, under}, {subject, open, reflect, own}) {
+export function shared(gl, scene, u, {tile, shadows, under, own: ownTarget}, {subject, open, reflect, own}) {
     const depth = new T.MeshBasicMaterial({side: T.DoubleSide})
     // The product: where it is, and who draws the product itself into a picture of the room (places.js)
     const aim = {center: V(4.5, 0.91, 2.7), half: 0.24, draw: null}
@@ -102,6 +105,30 @@ export function shared(gl, scene, u, {tile, shadows, under}, {subject, open, ref
         subject.visible = shown
         for (const o of hidden) o.visible = true
     }
+    // The product alone, seen from a sun in this direction (`pastProduct` in lamps.js)
+    const sunEye = new T.OrthographicCamera()
+    function ownShadow(toSun) {
+        const {half} = aim,
+            shown = subject.visible,
+            before = gl.getRenderTarget()
+        Object.assign(sunEye, {left: -half, right: half, top: half, bottom: -half, near: 0, far: half * 8})
+        sunEye.updateProjectionMatrix()
+        sunEye.position.copy(aim.center).addScaledVector(toSun, half * 4)
+        sunEye.lookAt(aim.center)
+        sunEye.updateMatrixWorld()
+        u.ownPV.value.multiplyMatrices(sunEye.projectionMatrix, sunEye.matrixWorldInverse)
+        subject.visible = true
+        subject.traverse(o => {
+            if (o.isMesh) o.material = depth
+        })
+        u.ownShadow.value = null
+        gl.setRenderTarget(ownTarget)
+        gl.clear()
+        gl.render(subject, sunEye)
+        u.ownShadow.value = ownTarget.depthTexture
+        gl.setRenderTarget(before)
+        subject.visible = shown
+    }
     /** What one sees from a point, all around: 512 × 256 pixels of light, the first row at the bottom */
     function surroundings(at) {
         const cube = new T.WebGLCubeRenderTarget(512, {type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}),
@@ -132,7 +159,7 @@ export function shared(gl, scene, u, {tile, shadows, under}, {subject, open, ref
             six.children.forEach((face, i) => {
                 face.position.copy(at)
                 face.updateMatrixWorld()
-                reflect(face)
+                reflect(face, true)
                 gl.setRenderTarget(cube, i)
                 gl.render(scene, face)
             })
@@ -148,5 +175,5 @@ export function shared(gl, scene, u, {tile, shadows, under}, {subject, open, ref
         }
         return data
     }
-    return {aim, aimProduct, lampShadows, surroundings}
+    return {aim, aimProduct, lampShadows, surroundings, ownShadow}
 }

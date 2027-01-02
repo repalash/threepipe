@@ -42,16 +42,17 @@ export async function create(gl, config, samples = 4) {
         aim.draw?.(camera, draft)
         put(draft.texture, config.exposure ?? 1, rt)
     }
-    const {aim, aimProduct, lampShadows, surroundings} = shared(gl, scene, u, lit, {
+    const {aim, aimProduct, lampShadows, surroundings, ownShadow} = shared(gl, scene, u, lit, {
         subject,
         open: o => room.open?.(o),
-        own: o => !!config.hidden?.includes(o.name),
-        reflect: camera => room.reflect?.(camera, shoot),
+        own: o => !!room.lamp?.includes(o),
+        reflect: (camera, around) => room.reflect?.(camera, shoot, around),
     })
     function refresh() {
         const shown = subject.visible
         subject.visible = false // the product draws itself into the pictures
         room.refresh?.(gl, shoot, aim)
+        if (room.sun) ownShadow(u.L.value)
         subject.visible = shown
     }
     return {
@@ -61,7 +62,7 @@ export async function create(gl, config, samples = 4) {
         camera: room.camera,
         refresh,
         productShadow: refresh,
-        sunSeen: () => 1,
+        sunSeen: length => room.sunSeen?.(gl, aim.center, length) ?? 1,
         expose(camera, w, h, turn = 0, aside = []) {
             const n = turn ? 0 : samples
             if (main.samples !== n) {
@@ -70,7 +71,7 @@ export async function create(gl, config, samples = 4) {
             }
             if (w !== main.width || h !== main.height) main.setSize(w, h)
             u.seed.value.set((turn * 37.3) % 101, (turn * 61.7) % 97)
-            room.reflect?.(camera, shoot)
+            room.reflect?.(camera, shoot, false)
             for (const o of aside) o.visible = false
             gl.setRenderTarget(main)
             gl.clear()

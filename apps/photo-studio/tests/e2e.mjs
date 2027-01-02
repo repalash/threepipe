@@ -64,6 +64,34 @@ async function login(page, user) {
 const context = browser => browser.newContext({viewport: {width: 1000, height: 420}})
 const newUser = () => 'ps' + Math.random().toString(36).slice(2, 10)
 
+/** Walk-in studios one after the other: each opens, is a picture of its own, and its main lamp drives the room */
+async function visitPlaces(browser, places) {
+    const ctx = await browser.newContext({viewport: {width: 900, height: 420}}), page = await open(ctx)
+    const mean = () => page.evaluate(() => {
+        const c = document.createElement('canvas')
+        c.width = c.height = 64
+        const draw = c.getContext('2d'), sum = [0, 0, 0]
+        draw.imageSmoothingQuality = 'high'
+        draw.drawImage(document.getElementById('beauty'), 0, 0, 64, 64)
+        draw.getImageData(0, 0, 64, 64).data.forEach((x, i) => { if (i % 4 < 3) sum[i % 4] += x / 4096 })
+        return sum
+    })
+    const settled = async () => { await page.waitForTimeout(1200); await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 90000}); await page.waitForTimeout(1500) }
+    const seen = []
+    for (const [id, name] of places) {
+        await page.$eval('#pickStage', (s, v) => { s.value = v; s.dispatchEvent(new Event('change')) }, 'place:' + id)
+        await settled()
+        equal(await page.$eval('#room', e => e.textContent), name, 'its name')
+        const bright = await mean()
+        assert(seen.every(other => other.some((x, i) => Math.abs(x - bright[i]) > 5)), name + ' is a picture of its own')
+        seen.push(bright)
+        await setPower(page, -5)
+        await settled()
+        const all = rgb => rgb.reduce((a, x) => a + x), dim = await mean()
+        assert(all(dim) < all(bright) * .98, `${name}: darker without its main lamp: ${all(dim).toFixed(1)} after ${all(bright).toFixed(1)}`)
+    }
+    return [page]
+}
 const scenarios = {
     // a plain address: the first page, Quick edit, the full studio. A reload stays there, and Continue goes back to it
     async start(browser) {
@@ -313,7 +341,7 @@ const scenarios = {
         const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
-        equal(await page.$$eval('#setTiles button', b => b.length), 19, 'four studios, ten sets and five walk-in studios')
+        equal(await page.$$eval('#setTiles button', b => b.length), 21, 'four studios, ten sets and seven walk-in studios')
         // the note and the picture at once, the page not held up, and the view and the panel as they were
         const pick = async value => {
             await click(page, `[data-set="${value}"]`)
@@ -398,31 +426,8 @@ const scenarios = {
         return [page]
     },
     // every other walk-in studio: it opens, each is another picture, and its main lamp drives the room
-    async places(browser) {
-        const ctx = await browser.newContext({viewport: {width: 900, height: 420}}), page = await open(ctx)
-        const mean = () => page.evaluate(() => {
-            const c = document.createElement('canvas')
-            c.width = c.height = 1
-            const draw = c.getContext('2d')
-            draw.imageSmoothingQuality = 'high'
-            draw.drawImage(document.getElementById('beauty'), 0, 0, 1, 1)
-            return [...draw.getImageData(0, 0, 1, 1).data].slice(0, 3)
-        })
-        const settled = async () => { await page.waitForTimeout(1200); await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 90000}); await page.waitForTimeout(1500) }
-        const seen = []
-        for (const [id, name] of [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa'], ['automotive', 'Automotive Studio']]) {
-            await page.$eval('#pickStage', (s, v) => { s.value = v; s.dispatchEvent(new Event('change')) }, 'place:' + id)
-            await settled()
-            equal(await page.$eval('#room', e => e.textContent), name, 'its name')
-            const bright = await mean()
-            assert(seen.every(other => other.some((x, i) => Math.abs(x - bright[i]) > 5)), name + ' is a picture of its own')
-            seen.push(bright)
-            await setPower(page, -5)
-            await settled()
-            assert((await mean()).reduce((a, x) => a + x) < bright.reduce((a, x) => a + x) - 6, name + ': darker without its main lamp')
-        }
-        return [page]
-    },
+    places: browser => visitPlaces(browser, [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa']]),
+    halls: browser => visitPlaces(browser, [['automotive', 'Automotive Studio'], ['apartment', 'Luxury Apartment'], ['warehouse', 'Creative Warehouse']]),
     // a film is part of the project; a preset opens from a link of the catalog
     async film(browser) {
         const ctx = await context(browser)

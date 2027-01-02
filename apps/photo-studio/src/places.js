@@ -2,10 +2,6 @@
 // draws it into one linear picture with depth; the product is drawn into that same picture, so both get the same contact shading, glow and film
 // curve. Lamp 1 is the sun of the room, and the product is lit by the room too: the environment `place:<id>` is what one sees from its stand.
 import * as T from 'threepipe'
-import {automotive} from './studios/automotive.js'
-import {loft} from './studios/loft.js'
-import {black, white} from './studios/stages.js'
-import {villa} from './studios/villa.js'
 
 const v = (...a) => new T.Vector3(...a)
 /** Of every room so far: the plinth in the middle of a floor of 9 by 12 metres, and how close to the back wall a photo is taken */
@@ -21,7 +17,8 @@ const hall = {
     walk: [0.42, 0.13, 3.3, 50, 0.12],
 }
 export const places = {
-    // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it. `room`: how large one can be
+    // `files`: its textures, light data and picture. `load`: its room, when it is opened (studios/)
+    // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it, its height or a place. `room`: how large one can be
     // `key`: the first lamp, which is the sun or the main lamp of the room: [angle, elevation, distance, width, height, EV, colour]
     // `low`, `high`: the corners of the room. `front`: how close to the back wall a photo is taken. `cut`: the height of its plan, which shows
     // `plan` metres around the product; `walk`: how one first stands in the set view:
@@ -31,7 +28,8 @@ export const places = {
         ...hall,
         name: 'Daylight Loft',
         short: 'Daylight loft',
-        config: loft,
+        files: 'https://files.threepipe.org/a/31391826294e1e85/',
+        load: async () => (await import('./studios/loft.js')).loft,
         floor: 0.006,
         key: ['Afternoon sun', -68.6942, 17, 3.4, 0.8, 0.8, 5, '#ffd8ab'],
         light: [-68.6942, 17],
@@ -41,7 +39,8 @@ export const places = {
         ...hall,
         name: 'White Cyclorama',
         short: 'White cyclorama',
-        config: white,
+        files: 'https://files.threepipe.org/a/0f53e03d9d118844/',
+        load: async () => (await import('./studios/stages.js')).white,
         floor: 0.006,
         key: ['Overhead softbox', 0, 78.3, 6, 6.6, 4.4, -1.7, '#ffffff'],
         light: [-68.7, 60.6],
@@ -52,7 +51,8 @@ export const places = {
         ...hall,
         name: 'Black Stage',
         short: 'Black stage',
-        config: black,
+        files: 'https://files.threepipe.org/a/f8568b331d1497f1/',
+        load: async () => (await import('./studios/stages.js')).black,
         floor: 0.006,
         key: ['Overhead softbox', 0, 78.3, 6, 6.6, 4.4, -1.7, '#fff1e0'],
         light: [-68.7, 60.6],
@@ -63,7 +63,8 @@ export const places = {
         ...hall,
         name: 'Automotive Studio',
         short: 'Automotive studio',
-        config: automotive,
+        files: 'https://files.threepipe.org/a/44774a2b773c1df9/',
+        load: async () => (await import('./studios/automotive.js')).automotive,
         stand: [0, 0.0067, 0],
         top: 0,
         floor: 0.0067,
@@ -79,11 +80,54 @@ export const places = {
         power: 'key',
         bg: '#8f8a84',
     },
+    apartment: {
+        ...hall,
+        name: 'Luxury Apartment',
+        short: 'Apartment',
+        files: 'https://files.threepipe.org/a/79ed2964e48c8745/',
+        load: async () => (await import('./studios/apartment.js')).apartment,
+        stand: [-0.181, 0.372, 0.101],
+        top: 0.36,
+        floor: [0, 0.0235, 0],
+        room: 1.5,
+        low: [-4.2, 0, -3.5],
+        high: [4.1, 3.15, 3.5],
+        front: -3.2,
+        cut: 2.3,
+        plan: 2.7,
+        walk: [0.25, 0.14, 2.7, 62, 0.35],
+        key: ['Arc lamp', -55.3, 50.7, 3, 0.47, 0.47, 1.5, '#ffb474'],
+        light: [-55.3, 50.7],
+        power: 'key',
+        bg: '#3a2a22',
+    },
+    warehouse: {
+        ...hall,
+        name: 'Creative Warehouse',
+        short: 'Warehouse',
+        files: 'https://files.threepipe.org/a/65194a03721d9d4a/',
+        load: async () => (await import('./studios/warehouse.js')).warehouse,
+        stand: [0, 0.883, 0],
+        top: 0.55,
+        floor: 0.005,
+        room: 1.9,
+        low: [-6.8, 0, -7.7],
+        high: [6.7, 5.1, 7.7],
+        front: -1.5,
+        cut: 3,
+        plan: 4.2,
+        walk: [0.3, 0.1, 5, 55, 0.25],
+        key: ['Sun from the windows', -71.14862915855083, 23.71979339839476, 3.4, 0.8, 0.8, 4.3, '#fff3df'],
+        light: [-71.14862915855083, 23.71979339839476],
+        power: 'key',
+        bg: '#d8486a',
+    },
     villa: {
         ...hall,
         name: 'Mediterranean Villa',
         short: 'Seaside villa',
-        config: villa,
+        files: 'https://files.threepipe.org/a/52b55c7b8f06efcf/',
+        load: async () => (await import('./studios/villa.js')).villa,
         floor: 0.002,
         key: ['Sun over the sea', 167.8, 17, 3.4, 0.8, 0.8, 3.7, '#ffebd9'],
         light: [167.8, 17],
@@ -93,7 +137,7 @@ export const places = {
     },
 }
 export const placeIDs = Object.keys(places)
-export const placePicture = id => places[id].config.files + 'picture.webp'
+export const placePicture = id => places[id].files + 'picture.webp'
 /** The place of this lighting, as the environment it needs */
 export const placeRoom = id => 'place:' + id
 
@@ -103,8 +147,9 @@ export const unitIn = (id, d) => Math.min(d, places[id].room)
 /** A studio for this renderer. The photo and the set view have one each. */
 export async function openPlace(id, gl, samples = 4) {
     const spot = places[id],
-        {create} = await (spot.config.film ? import('./studios/hall.js') : import('./studios/render.js')),
-        studio = await create(gl, spot.config, samples),
+        config = {...(await spot.load()), files: spot.files},
+        {create} = await (config.film ? import('./studios/hall.js') : import('./studios/render.js')),
+        studio = await create(gl, config, samples),
         {scene: room, subject, u} = studio
     subject.clear()
     subject.visible = false
@@ -270,12 +315,12 @@ export async function openPlace(id, gl, samples = 4) {
                 shadow = true
                 scale = unit / d
                 origin.fromArray(spot.stand)
-                if (!small) origin.y = spot.floor
+                if (!small) typeof spot.floor === 'number' ? (origin.y = spot.floor) : origin.fromArray(spot.floor)
                 if (u.plinth.value !== +small) sun = '' // the shadows of the room are others without it
                 u.plinth.value = +small
                 for (const o of studio.plinth) o.visible = small
                 this.setProduct(root)
-                const {softbox} = spot.config
+                const {softbox} = config
                 if (softbox) {
                     u.lampSize.value[7].set(...softbox.size)
                     studio.lampShadows(7, v(...softbox.at), v(0, -1, 0))

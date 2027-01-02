@@ -2,8 +2,8 @@
 import * as T from 'threepipe'
 import {lampGLSL} from './lamps.js'
 const keys='wall floor disc steel dark roof shutter silk skirt paint glass rubber carbon alloy rim caliper rotor led tail amber left right display finder chain'.split(' ')
-const vert=`varying vec3 P,N,O;
-void main(){O=position;P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`
+const vert=`varying vec3 P,N,O;attribute vec3 own;
+void main(){O=own;P=(modelMatrix*vec4(position,1.)).xyz;N=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`
 const frag=`${lampGLSL}
 varying vec3 O;uniform float k,key,fill;
 uniform mat4 reflectPV;

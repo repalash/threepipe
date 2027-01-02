@@ -56,5 +56,19 @@ float belowProduct(){
  if(any(greaterThan(abs(f-.5),vec2(.5))))return 1.;
  return exp(-dot(textureLod(under,f,2.6).rgb,vec3(.95,.5,.2)));
 }
+// 1 in the sun, 0 in the shadow of the product: for a room whose own shadows are too coarse for it
+uniform sampler2D ownShadow;uniform mat4 ownPV;
+float pastProduct(vec3 p,vec3 n){
+ vec3 q=(ownPV*vec4(p+n*.0006,1.)).xyz*.5+.5;
+ if(any(greaterThan(abs(q-.5),vec3(.5))))return 1.;
+ float open=0.,a=lampHash(floor(gl_FragCoord.xy)+seed+3.)*6.283;
+ for(int i=0;i<16;i++){
+  float t=float(i)*2.39996+a;
+  open+=step(q.z-.0012,textureLod(ownShadow,q.xy+.0045*sqrt((float(i)+.5)/16.)*vec2(sin(t),cos(t)),0.).r)/16.;
+ }
+ return open;
+}
+// A colour that is on film already, as the light that gives it: the film of hall.js turned around
+vec3 unfilm(vec3 d,float knee,float gamma){vec3 x=min(pow(max(d,0.),vec3(1./gamma)),.996);return knee*x/(1.-x);}
 vec3 studioLamps(vec3 c,vec3 base,vec3 n){return c*belowProduct()+lampLight(base,n);}
 `
