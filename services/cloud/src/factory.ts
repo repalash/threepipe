@@ -2,9 +2,9 @@ import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {type CloudEnv, fileUrl, jsonBody, randomCode} from './env'
 import {assertProjects, type CloudUser, hasSession, isPerson, isStaff, requireUser} from './auth'
-import {createProject, type Role} from './projects'
+import {createProject, type Role, WORKFLOWS} from './projects'
 import {BRANCHES} from './factoryStart'
-import {FACTORY_BODY_BYTES, FACTORY_LIST_MAX, FACTORY_NODE_BYTES, FACTORY_NODES_MAX, FACTORY_PICTURE_BYTES, LABEL_MAX, sizeText} from './limits'
+import {FACTORY_BODY_BYTES, FACTORY_DAILY_BYTES, FACTORY_LESSONS, FACTORY_LIST_MAX, FACTORY_NODE_BYTES, FACTORY_NODES_MAX, FACTORY_PICTURE_BYTES, LABEL_MAX, sizeText} from './limits'
 
 /**
  * Threepipe factory (factory.threepipe.org, apps/factory): games and apps made by people and their agents together. A project
@@ -35,8 +35,6 @@ interface Who {user: string, agent?: string, as?: string}
 interface Change {id: string, rev?: number, set?: Data, remove?: boolean, /** the whole node is replaced by `set` */ whole?: boolean}
 interface Opened {id: string, slug: string, name: string, graph: 'public' | 'private', role: Role | 'owner' | null, user?: CloudUser, person: boolean}
 
-/** The project all workflows are in: how each kind of node is made, and what was learned. Shared by every project. */
-const WORKFLOWS = 'workflows'
 const RANK = {reader: 1, member: 2, manager: 3, owner: 4}
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/
 const STATES = ['scratch', 'not-ready', 'final']
@@ -57,12 +55,12 @@ async function asker(c: Context<CloudEnv>): Promise<CloudUser | undefined> {
     return user
 }
 
-/** The project in the URL for someone with at least the role `need` (none: may see it). A private one does not exist for others. */
-async function open(c: Context<CloudEnv>, need?: keyof typeof RANK, onlyPerson = false): Promise<Opened> {
+/** The project in the URL (or `slug`) for someone with at least the role `need` (none: may see it). A private one does not exist for others. */
+async function open(c: Context<CloudEnv>, need?: keyof typeof RANK, onlyPerson = false, slug = c.req.param('project')!): Promise<Opened> {
     const user = await asker(c)
     const p = await c.env.PRIMARY_DB.prepare(`SELECT p.id, p.slug, p.name, p.graph, CASE WHEN p.owner_id = ?2 THEN 'owner' WHEN ?3 THEN 'manager' ELSE m.role END AS role
             FROM projects p LEFT JOIN project_members m ON m.project_id = p.id AND m.user_id = ?2 WHERE p.slug = ?1 AND p.graph IS NOT NULL`)
-        .bind(c.req.param('project')!, user?.id ?? null, user && isStaff(user) ? 1 : 0).first<Omit<Opened, 'user' | 'person'>>()
+        .bind(slug, user?.id ?? null, user && isStaff(user) ? 1 : 0).first<Omit<Opened, 'user' | 'person'>>()
     if (!p || !p.role && p.graph !== 'public') throw new HTTPException(404, {message: 'no such project'})
     if (need && !user) throw new HTTPException(401, {message: 'sign in, or send an access key (Authorization: Bearer <key>)'})
     if (need && (!p.role || RANK[p.role] < RANK[need])) throw new HTTPException(403, {message: `for a ${need} of ${p.slug}: ask one of its managers`})
@@ -144,11 +142,14 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
     const db = c.env.PRIMARY_DB
     for (let go = 0; go < 8; go++) {
         const wanted = JSON.stringify(ids)
-        const [rows, heads, tree] = await db.batch<Row & {up: string | null, v: number | null}>([
+        const [rows, heads, tree, today] = await db.batch<Row & {up: string | null, v: number | null, bytes: number | null}>([
             db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node IN (SELECT value FROM json_each(?))').bind(p.id, wanted),
             db.prepare('SELECT node, MAX(rev) AS rev, MAX(data ->> \'$.version.v\') AS v FROM graph_events WHERE project_id = ? AND node IN (SELECT value FROM json_each(?)) GROUP BY node').bind(p.id, wanted),
             db.prepare('SELECT node, data ->> \'$.in\' AS up FROM graph_nodes WHERE project_id = ?').bind(p.id),
+            db.prepare('SELECT SUM(LENGTH(data)) AS bytes FROM graph_events WHERE project_id = ? AND at > ?').bind(p.id, Date.now() - 86_400_000),
         ])
+        // every change is kept whole, in the database that the whole cloud shares
+        if ((today.results[0]?.bytes ?? 0) > FACTORY_DAILY_BYTES) throw new HTTPException(429, {message: `more than ${sizeText(FACTORY_DAILY_BYTES)} of changes in this project in 24 hours: try again tomorrow`})
         const now = new Map(rows.results.map(r => [r.node, {...JSON.parse(r.data) as Data, rev: r.rev}]))
         const head = new Map(heads.results.map(r => [r.node, r.rev])), made = new Map(heads.results.map(r => [r.node, r.v ?? 0])), up = new Map(tree.results.map(r => [r.node, r.up]))
         const changes = make(now)
@@ -246,7 +247,8 @@ async function helpFor(c: Context<CloudEnv>, user: CloudUser | undefined, d: Dat
  *   use     {v}                                                version v is in use again
  *   state   {state}                                            scratch, not-ready, final
  *   note    {says}
- *   lesson  {says, tool?}                                      goes to the workflow of this node, or to a tool, for every project
+ *   lesson  {says, tool?}                                      goes to the workflow of this node, or to a tool, for every project. Agents
+ *                                                              follow these, so it takes a member of the project `workflows`
  *   restore {rev}                                              the whole node as it was after the change `rev`, also one taken out
  *   look    {}                                                 one look, of the person or of their agents
  */
@@ -255,52 +257,53 @@ async function event(c: Context<CloudEnv>) {
     const by = who(p, b.as), says = text(b.says)
     const the = (now: Map<string, Data & {rev: number}>) => now.get(id) ?? (() => { throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`}) })()
     const needs = () => { if (!says) throw bad(`${b.type}: needs says`) }
-    const past = async(where: string, value: unknown) => (await db.prepare(`SELECT node, rev, data FROM graph_events WHERE project_id = ? AND node = ? AND ${where} ORDER BY rev DESC LIMIT 1`)
+    const whole = (v: unknown, name: string) => Number.isInteger(v) ? v as number : (() => { throw bad(`${name} is a whole number`) })()
+    const past = async(where: string, value: number) => (await db.prepare(`SELECT node, rev, data FROM graph_events WHERE project_id = ? AND node = ? AND ${where} ORDER BY rev DESC LIMIT 1`)
         .bind(p.id, id, value).first<Row>()) ?? (() => { throw new HTTPException(404, {message: `${id} has no such version`}) })()
 
     switch (b.type) {
-        case 'look': {
-            const row = await db.prepare(`INSERT INTO graph_looks (id, project_id, node, viewer, count, last)
+    case 'look': {
+        const row = await db.prepare(`INSERT INTO graph_looks (id, project_id, node, viewer, count, last)
                     SELECT ?1, ?2, ?3, ?4, 1, ?5 WHERE EXISTS (SELECT 1 FROM graph_nodes WHERE project_id = ?2 AND node = ?3)
                     ON CONFLICT (project_id, node, viewer) DO UPDATE SET count = count + 1, last = excluded.last RETURNING count, last`)
-                .bind(crypto.randomUUID(), p.id, id, p.user!.id + (p.person ? '' : '/agent'), Date.now()).first()
-            if (!row) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
-            return c.json(row)
-        }
-        case 'version': {
-            needs()
-            const version: Data = {says, ...Object.fromEntries(['picture', 'model', 'missing', 'where', 'with', 'date'].filter(k => b[k] !== undefined).map(k => [k, b[k]]))}
-            const more: Data = {}
-            return save(c, p, by, [id], now => {
-                const v = (the(now).versions as number ?? 0) + 1
-                more.version = {v, ...version, ...b.used === false ? {used: false} : {}}
-                return [{id, set: {versions: v, ...b.used === false ? {} : {now: {v, ...version}}}}]
-            }, more)
-        }
-        case 'use': {
-            const {used: _, ...version} = JSON.parse((await past('data ->> \'$.version.v\' = ?', Number(b.v))).data).version
-            return save(c, p, by, [id], now => { the(now); return [{id, set: {now: version}}] })
-        }
-        case 'state':
-            if (!STATES.includes(b.state as string)) throw bad(`state is ${STATES.join(', ')}`)
-            return save(c, p, by, [id], now => { the(now); return [{id, set: {state: b.state}}] })
-        case 'note':
-            needs()
-            return save(c, p, by, [id], now => [{id, set: {notes: [...list(the(now).notes), {says}]}}])
-        case 'restore': {
-            const old = JSON.parse((await past('rev = ?', Number(b.rev))).data).node
-            return save(c, p, by, [id], () => [{id, set: old, whole: true}])
-        }
-        case 'lesson': {
-            needs()
-            const node = await db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node = ?').bind(p.id, id).first<Row>()
-            if (!node) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
-            // whoever works anywhere may add a lesson, without being in the project of the workflows: it is for all
-            const help = await helpFor(c, p.user, JSON.parse(node.data)), way = b.tool ? help.all.find(x => x.kind === 'tool' && x.id === b.tool) : help.way, home = way && await db.prepare('SELECT id, slug FROM projects WHERE slug = ?').bind(WORKFLOWS).first<{id: string, slug: string}>()
-            if (!way || !home) throw new HTTPException(404, {message: b.tool ? `no tool ${b.tool}` : 'there is no workflow for this kind of node yet'})
-            return save(c, home, by, [way.id], now => [{id: way.id, set: {learned: [...list(now.get(way.id)?.learned), {says, from: `${p.slug}/${id}`}]}}])
-        }
-        default: throw bad('type is version, use, state, note, lesson, restore or look')
+            .bind(crypto.randomUUID(), p.id, id, p.user!.id + (p.person ? '' : '/agent'), Date.now()).first()
+        if (!row) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
+        return c.json(row)
+    }
+    case 'version': {
+        needs()
+        const version: Data = {says, ...Object.fromEntries(['picture', 'model', 'missing', 'where', 'with', 'date'].filter(k => b[k] !== undefined).map(k => [k, b[k]]))}
+        const more: Data = {}
+        return save(c, p, by, [id], now => {
+            const v = (the(now).versions as number ?? 0) + 1
+            more.version = {v, ...version, ...b.used === false ? {used: false} : {}}
+            return [{id, set: {versions: v, ...b.used === false ? {} : {now: {v, ...version}}}}]
+        }, more)
+    }
+    case 'use': {
+        const {version} = JSON.parse((await past('data ->> \'$.version.v\' = ?', whole(b.v, 'v'))).data) as {version: Data}
+        delete version.used
+        return save(c, p, by, [id], now => { the(now); return [{id, set: {now: version}}] })
+    }
+    case 'state':
+        if (!STATES.includes(b.state as string)) throw bad(`state is ${STATES.join(', ')}`)
+        return save(c, p, by, [id], now => { the(now); return [{id, set: {state: b.state}}] })
+    case 'note':
+        needs()
+        return save(c, p, by, [id], now => [{id, set: {notes: [...list(the(now).notes), {says}]}}])
+    case 'restore': {
+        const old = JSON.parse((await past('rev = ?', whole(b.rev, 'rev'))).data).node
+        return save(c, p, by, [id], () => [{id, set: old, whole: true}])
+    }
+    case 'lesson': {
+        needs()
+        const node = await db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node = ?').bind(p.id, id).first<Row>()
+        if (!node) throw new HTTPException(404, {message: `no node ${id} in ${p.slug}`})
+        const help = await helpFor(c, p.user, JSON.parse(node.data)), way = b.tool ? help.all.find(x => x.kind === 'tool' && x.id === b.tool) : help.way, home = way && await open(c, 'member', false, WORKFLOWS)
+        if (!way || !home) throw new HTTPException(404, {message: b.tool ? `no tool ${b.tool}` : 'there is no workflow for this kind of node yet'})
+        return save(c, home, by, [way.id], now => [{id: way.id, set: {learned: [...list(now.get(way.id)?.learned), {says, from: `${p.slug}/${id}`}].slice(-FACTORY_LESSONS)}}])
+    }
+    default: throw bad('type is version, use, state, note, lesson, restore or look')
     }
 }
 

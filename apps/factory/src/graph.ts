@@ -82,7 +82,7 @@ export function path(n: Node) {
 /** Everything below a node: what is in it and what it uses, at any depth */
 export function below(n: Node) {
     const seen = new Set<Node>(), todo = [n]
-    for (let x; x = todo.pop();) for (const k of [...parts(x), ...usesOf(x)]) if (!seen.has(k)) { seen.add(k); todo.push(k) }
+    for (let x; (x = todo.pop());) for (const k of [...parts(x), ...usesOf(x)]) if (!seen.has(k)) { seen.add(k); todo.push(k) }
     seen.delete(n)
     return seen
 }

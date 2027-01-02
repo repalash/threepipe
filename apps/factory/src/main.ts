@@ -32,8 +32,8 @@ async function again() {
 
 function tabs(): Record<string, string> {
     if (!SLUG) return {games: 'Projects', start: 'Start a project', ways: 'Workflows'}
-    const all = [...N.values()]
-    return {home: 'All projects', all: `Whole ${top().kind === 'app' ? 'app' : 'game'}`, one: 'One node', ...all.some(n => n.decided?.length || n.ask) ? {decisions: 'Decisions'} : {}, ...all.some(n => n.when !== undefined) || top().next?.length ? {course: 'Course'} : {}, news: 'What is new', ...me && project.role ? {people: 'People'} : {}}
+    const nodes = [...N.values()]
+    return {home: 'All projects', all: `Whole ${top().kind === 'app' ? 'app' : 'game'}`, one: 'One node', ...nodes.some(n => n.decided?.length || n.ask) ? {decisions: 'Decisions'} : {}, ...nodes.some(n => n.when !== undefined) || top().next?.length ? {course: 'Course'} : {}, news: 'What is new', ...me && project.role ? {people: 'People'} : {}}
 }
 function show(keep = false) {
     const h = new URLSearchParams(location.hash.slice(1)), n = SLUG ? N.get(h.get('node') ?? '') : undefined, t = tabs()
@@ -50,27 +50,27 @@ function show(keep = false) {
     shown = tab
     clearTimeout(looking)
     switch (tab) {
-        case 'one':
-            lastNode = n!.id
-            one(n!)
-            counts([...N.values()])
-            // a look counts when the node was there to see for two seconds
-            if (!keep && me && project.role) looking = setTimeout(() => { if (!document.hidden) look(n!).catch(() => {}) }, 2000)
-            break
-        case 'all':
-            filter.only = h.get('show') ?? ''
-            if (document.activeElement !== $('find')) $<HTMLInputElement>('find').value = h.get('q') ?? ''
-            all()
-            // the first visit: what changes from now on is new
-            if (!keep && me && !me.first && project.role) look(top()).then(() => counts([...N.values()])).catch(() => {})
-            break
-        case 'decisions': decisions(h.get('decisions')); break
-        case 'course': course(); break
-        case 'news': news().catch(fail); break
-        case 'people': people().catch(fail); break
-        case 'start': start(); break
-        case 'ways': ways(h.get('way')).catch(fail); break
-        default: projects().catch(fail)
+    case 'one':
+        lastNode = n!.id
+        one(n!)
+        counts([...N.values()])
+        // a look counts when the node was there to see for two seconds
+        if (!keep && me && project.role) looking = setTimeout(() => { if (!document.hidden) look(n!).catch(() => {}) }, 2000)
+        break
+    case 'all':
+        filter.only = h.get('show') ?? ''
+        if (document.activeElement !== $('find')) $<HTMLInputElement>('find').value = h.get('q') ?? ''
+        all()
+        // the first visit: what changes from now on is new
+        if (!keep && me && !me.first && project.role) look(top()).then(() => counts([...N.values()])).catch(() => {})
+        break
+    case 'decisions': decisions(h.get('decisions')); break
+    case 'course': course(); break
+    case 'news': news().catch(fail); break
+    case 'people': people().catch(fail); break
+    case 'start': start(); break
+    case 'ways': ways(h.get('way')).catch(fail); break
+    default: projects().catch(fail)
     }
 }
 function go(hash: string, replace = false) {
@@ -99,11 +99,11 @@ document.addEventListener('click', e => {
         go(a.getAttribute('href')!)
         if (!location.hash.startsWith('#way=')) scrollTo(0, 0)
     } else if (big) {
-        const p = JSON.parse(big.dataset.big!), b = document.querySelector<HTMLElement>('#big .box')!, d = $<HTMLDialogElement>('big'), at = p.at?.map(Number)
+        const p = JSON.parse(big.dataset.big!), b = document.querySelector<HTMLElement>('#big .box')!, d = $<HTMLDialogElement>('big'), cut = p.at?.map(Number)
         d.querySelector('img')!.src = p.url
         $('bigname').textContent = p.title ?? ''
-        b.hidden = !at
-        if (at) Object.assign(b.style, {left: at[0] * 100 + '%', top: at[1] * 100 + '%', width: (at[2] - at[0]) * 100 + '%', height: (at[3] - at[1]) * 100 + '%'})
+        b.hidden = !cut
+        if (cut) Object.assign(b.style, {left: cut[0] * 100 + '%', top: cut[1] * 100 + '%', width: (cut[2] - cut[0]) * 100 + '%', height: (cut[3] - cut[1]) * 100 + '%'})
         d.showModal()
     } else if (copy) {
         const card = copy.closest('.card')!, say = card.querySelector('.done')!, box = card.querySelector<HTMLTextAreaElement>('.wish')!, wish = 'begin' in copy.dataset ? '' : box.value.trim(), n = shown === 'all' ? top() : N.get(lastNode)

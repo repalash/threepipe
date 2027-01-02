@@ -24,7 +24,7 @@ await test('a project, filled from a file, and read without a key', async() => {
     put('n.json', [{id: 'log', kind: 'thing', name: 'Log', says: 'A log.', in: 'world', uses: ['bark'], now: {says: 'A tube'}}, {id: 'bark', kind: 'surface', name: 'Bark', says: 'Bark.', in: 'look', now: {says: 'Flat'}}, {id: 'moss', kind: 'surface', name: 'Moss', says: 'Moss.', in: 'look'}])
     assert.match(await t(G, 'fill', 'n.json'), /3 nodes/)
     const r = await run('', G)
-    assert.ok(r.ok && /Tool, 12 nodes\. You are not in it/.test(r.out) && /    log  Log  \n|log  Log/.test(r.out), r.out)
+    assert.ok(r.ok && /Tool, 12 nodes\. You are not in it/.test(r.out) && /log {2}Log/.test(r.out), r.out)
     assert.deepEqual([(await show('look')).decided[0].says, (await show('play')).decided[0].who, (await show('running')).ask.slice(0, 13)], ['Like clay.', 'person', 'Who is it for'])
     await no(/There is|taken/, G, 'new', '--name', 'x', '--says', 'x')
     assert.ok((await run('not-a-key', G, 'show', 'log')).ok, 'a bad key keeps nobody from reading')

@@ -11,7 +11,7 @@ import fs from 'node:fs'
 const API = process.env.FACTORY_API ?? 'https://cloud.threepipe.org/api/v1', KEY = process.env.TP_CLOUD_KEY, AS = 'Claude, moving in', FILES = process.env.FACTORY_FILES ?? 'https://files.threepipe.org/p'
 const CLOSE = process.argv.includes('--close'), only = process.argv.slice(2).filter(a => !a.startsWith('--')), PAGE = 'https://factory.threepipe.org/'
 if (!KEY) { console.error('TP_CLOUD_KEY: the key of who owns the projects'); process.exit(1) }
-async function api(path, method = 'GET', body, quiet = []) {
+async function api(path, method = 'GET', body = undefined, quiet = []) {
     const r = await fetch(API + path, {method, headers: {authorization: 'Bearer ' + KEY, 'content-type': 'application/json'}, body: body && JSON.stringify(body)}), d = await r.json().catch(() => ({}))
     if (!r.ok && !quiet.includes(r.status)) throw new Error(`${method} ${path}: ${r.status} ${d.message ?? ''}`)
     return {...d, status: r.status}
@@ -106,14 +106,14 @@ async function move({slug, name, type, nodes, keepBranches}) {
         // `uses` may name a node of a later part: it is not checked. `in` is, and is there by then
         for (let i = 0; i < changes.length; i += 250) await api(`/factory/${slug}/nodes`, 'PUT', {nodes: changes.slice(i, i + 250), as: AS})
         for (const n of nodes.filter(x => x.versions && changes.some(c => c.id === x.id))) {
-            for (const {v, by, used, ...x} of n.versions.slice(1)) await api(`/factory/${slug}/nodes/${n.id}/events`, 'POST', {type: 'version', ...x, used: used !== false, as: by ?? AS})
+            for (const x of n.versions.slice(1)) await api(`/factory/${slug}/nodes/${n.id}/events`, 'POST', {type: 'version', ...x, used: x.used !== false, as: x.by ?? AS})
             const use = n.versions.find(x => x.used)
             if (use && use !== n.versions.findLast(x => x.used !== false)) await api(`/factory/${slug}/nodes/${n.id}/events`, 'POST', {type: 'use', v: use.v})
         }
     }
     // everything is there, as it was
     const now = new Map((await api(`/factory/${slug}`)).nodes.map(n => [n.id, n])), lost = []
-    for (const {versions, ...n} of nodes) for (const [k, v] of Object.entries(clean(n))) {
+    for (const n of nodes) for (const [k, v] of Object.entries(clean({...n, versions: undefined}))) {
         const is = now.get(n.id)?.[k], here = k === 'now' ? (({v: _, ...x}) => x)(is ?? {}) : is, want = k === 'now' ? (({v: _, used: __, date: ___, ...x}) => x)(v) : v
         if (k === 'now') delete here.date
         try { assert.deepEqual(here, want) } catch { lost.push(`${n.id}.${k}`) }

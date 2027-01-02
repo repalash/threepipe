@@ -137,8 +137,8 @@ await test('anything can be undone: an old state of a node, and one that was tak
     const before = (await get('', 'log')).node
     is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev: before.rev, set: {says: 'Broken', notes: null, mine: {a: 1}}}]}), 200)
     is(await ev(annPage, 'log', {type: 'restore', rev: before.rev}), 200)
-    const {changed: _, rev: __, ...now} = (await get('', 'log')).node, {changed: ___, rev: ____, ...was} = before
-    assert.deepEqual(now, was)
+    const same = n => ({...n, changed: 0, rev: 0})
+    assert.deepEqual(same((await get('', 'log')).node), same(before))
     const cur = (await get('', 'log')).node.rev
     is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev: cur, remove: true}]}), 200)
     is(await call('', 'GET', `${P}/nodes/log`), 404)
@@ -234,32 +234,54 @@ await test('links lead to the same kind of thing in other projects, and never in
     is(await call(benPage, 'PATCH', '/factory/' + H, {graph: 'public'}), 200)
     is(await call('', 'GET', '/factory/' + H), 200)
 })
-await test('a lesson goes to the workflow of the node, from any project', async() => {
-    const made = await call(ann.key, 'POST', '/factory', {slug: 'workflows', name: 'Workflows', says: 'How things are made.', type: 'app'})
-    const now = is(await call('', 'GET', '/factory/workflows'), 200)
-    const mine = made.status === 201 ? ann.key : null // another run of the test made it
-    if (mine && !now.nodes.some(n => n.id === 'model')) is(await call(mine, 'PUT', '/factory/workflows/nodes', {nodes: [{id: 'model', rev: 0, set: {kind: 'way', name: 'A model', says: 'x', in: 'workflows', for: ['thing'], steps: ['Look.'], learned: []}}]}), 200)
-    is(await ev(bens.key, 'log', {type: 'lesson', says: 'Strips, not a tube ' + R}), 200)
-    const {way} = await get('', 'log'), l = way.learned.at(-1)
-    assert.deepEqual([l.says, l.from, l.by.user], ['Strips, not a tube ' + R, G + '/log', ben.name])
-    is(await ev(bens.key, 'hero', {type: 'lesson', says: 'x'}), 404) // no workflow for a branch
-    if (!mine) return
-    // tools: the ones for this kind of node, what was made with one, and lessons about one
-    const tool = (id, kinds) => ({id, rev: 0, set: {kind: 'tool', name: id, says: 'x', in: 'workflows', for: kinds, learned: []}})
-    is(await call(mine, 'PUT', '/factory/workflows/nodes', {nodes: [tool('fit', ['thing', 'part']), tool('tone', ['sound'])]}), 200)
-    assert.deepEqual((await get('', 'log')).tools.map(t => t.id), ['fit'])
+await test('the workflows: only staff make them, only their people write in them, and every node gets its own', async() => {
+    const W = '/factory/workflows', make = k => call(k, 'POST', '/factory', {slug: 'workflows', name: 'Workflows', says: 'How things are made.', type: 'app'})
+    is(await make(eve.key), 403) // every agent is told to follow what stands there
+    is(await call(eve.key, 'POST', '/projects', {slug: 'workflows'}), 403)
+    const boss = await person('boss')
+    is(await admin('users/update', {where: `username == '${boss.name}'`, setValues: {role: 'staff'}}), 200)
+    const made = await make(boss.key)
+    assert.ok([201, 409].includes(made.status)) // another run of the test made it
+    const {nodes} = is(await call('', 'GET', W), 200), rev = id => nodes.find(n => n.id === id)?.rev ?? 0
+    const tool = (id, kinds) => ({id, rev: rev(id), set: {kind: 'tool', name: id, says: 'x', in: 'workflows', for: kinds, learned: []}})
+    is(await call(boss.key, 'PUT', W + '/nodes', {nodes: [{id: 'model', rev: rev('model'), set: {kind: 'way', name: 'A model', says: 'x', in: 'workflows', for: ['thing'], steps: ['Look.'], learned: []}}, tool('fit', ['thing', 'part']), tool('tone', ['sound'])]}), 200)
+    const lesson = (k, b, id = 'log') => ev(k, id, {type: 'lesson', says: 'Strips ' + R, ...b})
+    is(await lesson(bens.key), 403) // Ben works in the game, and not in the workflows
+    is(await call(boss.key, 'POST', '/projects/workflows/members', {username: ben.name, role: 'member'}), 200)
+    is(await lesson(bens.key), 200)
+    is(await lesson(bens.key, {tool: 'fit'}), 200)
+    const d = await get('', 'log'), said = l => [l.says, l.from, l.by.user]
+    assert.deepEqual([said(d.way.learned.at(-1)), said(d.tools[0].learned[0]), d.tools.map(t => t.id)], [['Strips ' + R, G + '/log', ben.name], ['Strips ' + R, G + '/log', ben.name], ['fit']])
+    is(await lesson(bens.key, {}, 'hero'), 404) // no workflow for a branch
+    for (const t of ['none', 'model']) is(await lesson(bens.key, {tool: t}), 404)
+    // the newest fifty stay
+    is(await call(boss.key, 'PUT', W + '/nodes', {nodes: [{id: 'tone', rev: rev('tone') + 1, set: {learned: Array.from({length: 50}, (_, i) => ({says: 'old ' + i}))}}]}), 200)
+    is(await lesson(bens.key, {tool: 'tone'}), 200)
+    const {learned} = is(await call('', 'GET', W + '/nodes/tone'), 200).node
+    assert.deepEqual([learned.length, learned[0].says, learned[49].says], [50, 'old 1', 'Strips ' + R])
+    // what was made with a tool, as long as it is in use
+    const stays = async() => is(await call('', 'GET', '/factory/links?type=with&target=workflows/fit'), 200).links.map(x => x.project + '/' + x.node).filter(x => x.startsWith(G))
     is(await ev(bens.key, 'log', {type: 'version', says: 'Fitted', with: ['fit']}), 200)
-    const stays = async() => is(await call('', 'GET', '/factory/links?type=with&target=workflows/fit'), 200).links.map(l => l.project + '/' + l.node)
     assert.deepEqual([(await get('', 'log')).versions[0].with, await stays()], [['fit'], [G + '/log']])
-    is(await ev(bens.key, 'log', {type: 'use', v: 1}), 200) // that version did not stay
+    is(await ev(bens.key, 'log', {type: 'use', v: 1}), 200)
     assert.deepEqual(await stays(), [])
-    is(await ev(bens.key, 'log', {type: 'lesson', says: 'Mark six points.', tool: 'fit'}), 200)
-    assert.deepEqual((await get('', 'log')).tools[0].learned.map(l => [l.says, l.by.user]), [['Mark six points.', ben.name]])
-    for (const t of ['none', 'model']) is(await ev(bens.key, 'log', {type: 'lesson', says: 'x', tool: t}), 404)
-    is(await call(annPage, 'PATCH', '/factory/workflows', {graph: 'private'}), 200)
-    assert.deepEqual([(await get('', 'log')).way, (await get(eve.key, 'log')).way, (await get(annPage, 'log')).way.id], [null, null, 'model'])
-    is(await ev(bens.key, 'log', {type: 'lesson', says: 'x'}), 404)
-    is(await call(annPage, 'PATCH', '/factory/workflows', {graph: 'public'}), 200)
+    // private: only for its people
+    const page = await pageKey(boss)
+    is(await call(page, 'PATCH', W, {graph: 'private'}), 200)
+    assert.deepEqual([(await get('', 'log')).way, (await get(eve.key, 'log')).way, (await get(ben.key, 'log')).way.id], [null, null, 'model'])
+    is(await call(page, 'PATCH', W, {graph: 'public'}), 200)
+})
+await test('a wrong number is refused, and a project that changes too much in a day waits', async() => {
+    for (const b of [{type: 'use', v: 'x'}, {type: 'use'}, {type: 'restore', rev: 1.5}, {type: 'restore', rev: null}]) is(await ev(annPage, 'log', b), 400)
+    const H = 'busy' + R
+    is(await call(ann.key, 'POST', '/factory', {slug: H, name: 'Busy', says: 'x'}), 201)
+    const note = () => call(ann.key, 'POST', `/factory/${H}/nodes/world/events`, {type: 'note', says: 'x'})
+    is(await note(), 200)
+    const project_id = is(await admin('projects/select', {where: `slug == "${H}"`, select: 'id'}), 200)[0].id
+    for (let i = 0; i < 27; i++) is(await admin('graph_events/insert', {values: {project_id, node: 'x' + i, rev: 1, at: Date.now(), data: JSON.stringify({x: 'x'.repeat(1_950_000)})}}), 200)
+    is(await note(), 429)
+    is(await call('', 'GET', '/factory/' + H), 200)
+    is(await call(ann.key, 'DELETE', '/factory/' + H), 200)
 })
 await test('pictures: from a member, at an address nobody can guess', async() => {
     const r = is(await call(benPage, 'POST', P + '/files', PNG, {'content-type': 'image/png'}), 201)
