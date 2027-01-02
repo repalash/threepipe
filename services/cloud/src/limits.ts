@@ -130,6 +130,17 @@ export const REPORTS_DAILY = {
     fileBytes: 20 * GB,
 }
 
+// ---- the factory (src/factory.ts) ----
+/** Nodes in one project: it is loaded whole. Peaks has 238, Everytown 367. */
+export const FACTORY_NODES_MAX = 3000
+/** One node's data, and the body of one change (many nodes). */
+export const FACTORY_NODE_BYTES = 100 * 1024
+export const FACTORY_BODY_BYTES = MB
+/** A picture sent from the page. */
+export const FACTORY_PICTURE_BYTES = 20 * MB
+/** Rows of a list: projects, events of a node, events of a project per page, links that lead to one thing. */
+export const FACTORY_LIST_MAX = 200
+
 // ---- votes on the catalog's assets (src/votes.ts) ----
 /** Votes in 24 hours, by who votes: anonymous ones per IP address (a school or an office shares one). */
 export const VOTES_DAILY: Record<'staff' | 'user' | 'anon', number> = {staff: 5000, user: 1000, anon: 300}

@@ -269,8 +269,9 @@ export default {
             {name: 'name', type: 'text', sqlType: 'text', notNull: true},
             {name: 'owner_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
             {name: 'discord_webhook', type: 'text', sqlType: 'text', noSelect: true},
+            {name: 'graph', type: 'text', sqlType: 'text'}, // a project of the factory (src/factory.ts): public | private; empty: none
         ],
-        indexes: [{fields: ['owner_id']}],
+        indexes: [{fields: ['owner_id']}, {fields: ['graph']}],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
@@ -287,9 +288,97 @@ export default {
             ...baseFields,
             {name: 'project_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'projects', column: 'id'}},
             {name: 'user_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
-            {name: 'role', type: 'text', sqlType: 'text', notNull: true}, // reader | manager (the owner is projects.owner_id)
+            {name: 'role', type: 'text', sqlType: 'text', notNull: true}, // reader | member (works on its graph) | manager (the owner is projects.owner_id)
         ],
         indexes: [{fields: ['project_id', 'user_id'], unique: true}, {fields: ['user_id']}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // Threepipe factory (src/factory.ts): the graph of a project (projects.graph). A node is one thing that can be made better by itself.
+        // A column is here only when the database looks things up by it; what a node is stands in `data`, so a new kind of project needs no change.
+        name: 'graph_nodes',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'project_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'projects', column: 'id'}},
+            {name: 'node', type: 'text', sqlType: 'text', notNull: true}, // its name in the project: bark,
+            {name: 'rev', type: 'integer', sqlType: 'integer', notNull: true}, // goes up with each change,
+            {name: 'data', type: 'json', sqlType: 'json', notNull: true},
+        ],
+        indexes: [{fields: ['project_id', 'node'], unique: true}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The lines from a node to what it is in, uses, is a kind of, is responsible for it: made from its data on each save, so that they can be read backwards.
+        name: 'graph_links',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'project_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'projects', column: 'id'}},
+            {name: 'node', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'type', type: 'text', sqlType: 'text', notNull: true}, // in | uses | next | family | model | lead | with,
+            {name: 'target', type: 'text', sqlType: 'text', notNull: true}, // <project>/<node>, or what the type names: a family, a model, a person,
+        ],
+        indexes: [{fields: ['project_id', 'node', 'type', 'target'], unique: true}, {fields: ['target', 'type']}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // What happened to a node: never changed. `data` has who did it, what, and the whole node afterwards. The unique rev also keeps two changes from
+        // being saved over each other: the second insert fails, and its whole batch with it.
+        name: 'graph_events',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'project_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'projects', column: 'id'}},
+            {name: 'node', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'rev', type: 'integer', sqlType: 'integer', notNull: true}, // the node's rev afterwards,
+            {name: 'at', type: 'integer', sqlType: 'integer', notNull: true}, // ms,
+            {name: 'data', type: 'json', sqlType: 'json', notNull: true},
+        ],
+        indexes: [{fields: ['project_id', 'node', 'rev'], unique: true}, {fields: ['project_id', 'at']}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // How often a person, or that person's agents, looked at a node.
+        name: 'graph_looks',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'project_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'projects', column: 'id'}},
+            {name: 'node', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'viewer', type: 'text', sqlType: 'text', notNull: true}, // <user id>, or <user id>/agent,
+            {name: 'count', type: 'integer', sqlType: 'integer', notNull: true},
+            {name: 'last', type: 'integer', sqlType: 'integer', notNull: true}, // ms,
+        ],
+        indexes: [{fields: ['project_id', 'node', 'viewer'], unique: true}],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',

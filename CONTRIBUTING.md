@@ -93,7 +93,7 @@ link, and follow it. See `services/cloud/README.md`.
 ## Branches and sites
 
 - `master` is the one branch: pull requests are based on it and squash merged into it. `lane/rNNN` is a three.js
-  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org and studio.threepipe.org
+  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org, studio.threepipe.org and factory.threepipe.org
   (`git push origin master:cloud`). These three are never merged back into `master`.
 - A `version` in a `package.json` changes only in a release pull request (see Publishing): a push to `master` publishes
   every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each

@@ -1,7 +1,7 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {apiOrigin, CloudEnv, jsonBody} from './env'
-import {CloudUser, hasSession, isStaff, requireUser} from './auth'
+import {assertProjects, CloudUser, hasSession, isPerson, isStaff, requireUser} from './auth'
 import {checkTurnstile} from './turnstile'
 import {
     createReport, deleteReport, getFile, getImage, getReport, listReports, normalizeReportId, Project, SentFile, STATUSES, TYPES, updateReport,
@@ -11,14 +11,15 @@ import {LABEL_MAX, projectsMax, REPORT_BODY_MAX, REPORT_FILES_MAX, REPORT_MAX, R
 /**
  * Projects: where an app's reports go. Any member creates up to PROJECTS_MAX and adds members; our own apps report
  * to `threepipe` (slugs starting with `threepipe` are for staff). Staff manage every project (abuse, support).
+ * A project with a graph is one of the factory (src/factory.ts); a `member` works on that graph and reads the reports.
  *
  *   POST   /api/v1/projects {slug, name}                           signed in (not an app key)
  *   GET    /api/v1/projects                                        mine → {projects: [{slug, name, role}]}
  *   GET    /api/v1/projects/<slug>                                 reader → {slug, name, role, owner, discord_webhook: bool}
  *   PATCH  /api/v1/projects/<slug> {name?, discord_webhook?}       manager
  *   GET    /api/v1/projects/<slug>/members                         reader
- *   POST   /api/v1/projects/<slug>/members {username, role}        manager; role: reader, manager
- *   DELETE /api/v1/projects/<slug>/members/<username>              manager (never the owner)
+ *   POST   /api/v1/projects/<slug>/members {username, role}        manager, a person; role: reader, member, manager
+ *   DELETE /api/v1/projects/<slug>/members/<username>              manager, a person (never the owner)
  *
  *   POST   /api/v1/projects/<slug>/reports                         anyone: signed in (cookie, access or app key), or a
  *                                                                  Turnstile pass (cf-turnstile-response). Idempotency-Key:
@@ -32,9 +33,9 @@ import {LABEL_MAX, projectsMax, REPORT_BODY_MAX, REPORT_FILES_MAX, REPORT_MAX, R
  *   DELETE /api/v1/projects/<slug>/reports/<id>                    manager; the row stays as a tombstone
  */
 const SLUG = /^[a-z][a-z0-9-]{1,39}$/
-const ROLES = ['reader', 'manager'] as const
-type Role = typeof ROLES[number]
-
+/** In their order: each may do what the ones before it may */
+const ROLES = ['reader', 'member', 'manager'] as const
+export type Role = typeof ROLES[number]
 
 async function projectBySlug(c: Context<CloudEnv>, slug: string): Promise<Project & {owner_id: string}> {
     const p = await c.env.PRIMARY_DB.prepare('SELECT id, slug, name, owner_id, discord_webhook FROM projects WHERE slug = ?').bind(slug)
@@ -47,6 +48,18 @@ async function projectBySlug(c: Context<CloudEnv>, slug: string): Promise<Projec
 async function member(c: Context<CloudEnv>, need: Role): Promise<{user: CloudUser, project: Project & {owner_id: string}, role: Role}> {
     const user = await requireUser(c)
     if (user.scope) throw new HTTPException(403, {message: 'an app key cannot read reports'})
+    return roleOf(c, user, need)
+}
+
+/** {@link member} for who is in a project: the factory's page too, and only a person changes it. */
+async function people(c: Context<CloudEnv>, need: Role) {
+    const user = await requireUser(c)
+    assertProjects(c, user)
+    if (need === 'manager' && !isPerson(c, user)) throw new HTTPException(403, {message: 'a person adds and removes people, not an agent'})
+    return roleOf(c, user, need)
+}
+
+async function roleOf(c: Context<CloudEnv>, user: CloudUser, need: Role) {
     const project = await projectBySlug(c, c.req.param('slug')!)
     let role: Role | undefined = isStaff(user) || project.owner_id === user.id ? 'manager' : undefined
     if (!role) {
@@ -90,27 +103,33 @@ const reportId = (c: Context<CloudEnv>) => {
 const out = (c: Context<CloudEnv>, r: Response | {status: number, body: unknown}) =>
     r instanceof Response ? r : c.json(r.body as object, r.status as 200)
 
+/** A new project of the user. `graph`: one of the factory (src/factory.ts). */
+export async function createProject(c: Context<CloudEnv>, user: CloudUser, body: {slug?: string, name?: string}, graph?: 'public' | 'private') {
+    const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
+    if (!SLUG.test(slug)) throw new HTTPException(400, {message: 'slug: 2 to 40 lower-case letters, digits and -, starting with a letter'})
+    if (slug.startsWith('threepipe') && !isStaff(user)) throw new HTTPException(403, {message: 'slugs starting with threepipe are for threepipe apps'})
+    const name = (typeof body.name === 'string' && body.name.trim() ? body.name.trim() : slug).slice(0, LABEL_MAX)
+    const max = projectsMax(user), id = crypto.randomUUID()
+    let added: D1Result
+    try {
+        // only while the user owns fewer than `max`: two requests at the same time cannot both pass
+        added = await c.env.PRIMARY_DB.prepare(`INSERT INTO projects (id, slug, name, owner_id, graph) SELECT ?1, ?2, ?3, ?4, ?6
+                WHERE (SELECT COUNT(*) FROM projects WHERE owner_id = ?4) < ?5`)
+            .bind(id, slug, name, user.id, Number.isFinite(max) ? max : Number.MAX_SAFE_INTEGER, graph ?? null).run()
+    } catch (e) {
+        if (/UNIQUE/.test(String(e))) throw new HTTPException(409, {message: `${slug} is taken`})
+        throw e
+    }
+    if (!added.meta.changes) throw new HTTPException(403, {message: `at most ${max} projects`})
+    return {id, slug, name}
+}
+
 export function projectRoutes(app: Hono<CloudEnv>) {
     app.post('/api/v1/projects', async(c) => {
         const user = await requireUser(c)
         if (user.scope) throw new HTTPException(403, {message: 'an app key cannot create projects'})
         const body = await jsonBody<{slug?: string, name?: string}>(c)
-        const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
-        if (!SLUG.test(slug)) throw new HTTPException(400, {message: 'slug: 2 to 40 lower-case letters, digits and -, starting with a letter'})
-        if (slug.startsWith('threepipe') && !isStaff(user)) throw new HTTPException(403, {message: 'slugs starting with threepipe are for threepipe apps'})
-        const name = (typeof body.name === 'string' && body.name.trim() ? body.name.trim() : slug).slice(0, LABEL_MAX)
-        const max = projectsMax(user)
-        let added: D1Result
-        try {
-            // only while the user owns fewer than `max`: two requests at the same time cannot both pass
-            added = await c.env.PRIMARY_DB.prepare(`INSERT INTO projects (id, slug, name, owner_id) SELECT ?1, ?2, ?3, ?4
-                    WHERE (SELECT COUNT(*) FROM projects WHERE owner_id = ?4) < ?5`)
-                .bind(crypto.randomUUID(), slug, name, user.id, Number.isFinite(max) ? max : Number.MAX_SAFE_INTEGER).run()
-        } catch (e) {
-            if (/UNIQUE/.test(String(e))) throw new HTTPException(409, {message: `${slug} is taken`})
-            throw e
-        }
-        if (!added.meta.changes) throw new HTTPException(403, {message: `at most ${max} projects`})
+        const {slug, name} = await createProject(c, user, body)
         return c.json({slug, name, role: 'manager'}, 201)
     })
 
@@ -146,7 +165,7 @@ export function projectRoutes(app: Hono<CloudEnv>) {
     })
 
     app.get('/api/v1/projects/:slug/members', async(c) => {
-        const {project} = await member(c, 'reader')
+        const {project} = await people(c, 'reader')
         const {results} = await c.env.PRIMARY_DB.prepare(`SELECT u.username, 'owner' AS role FROM users u WHERE u.id = ?1
                 UNION ALL SELECT u.username, m.role FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = ?2`)
             .bind(project.owner_id, project.id).all()
@@ -154,7 +173,7 @@ export function projectRoutes(app: Hono<CloudEnv>) {
     })
 
     app.post('/api/v1/projects/:slug/members', async(c) => {
-        const {project} = await member(c, 'manager')
+        const {project} = await people(c, 'manager')
         const body = await jsonBody<{username?: string, role?: Role}>(c)
         if (!ROLES.includes(body.role as Role)) throw new HTTPException(400, {message: `role is one of ${ROLES.join(', ')}`})
         const u = await c.env.PRIMARY_DB.prepare('SELECT id FROM users WHERE username = ?').bind(String(body.username || '')).first<{id: string}>()
@@ -166,7 +185,7 @@ export function projectRoutes(app: Hono<CloudEnv>) {
     })
 
     app.delete('/api/v1/projects/:slug/members/:username', async(c) => {
-        const {project} = await member(c, 'manager')
+        const {project} = await people(c, 'manager')
         const u = await c.env.PRIMARY_DB.prepare('SELECT id FROM users WHERE username = ?').bind(c.req.param('username')).first<{id: string}>()
         if (!u) throw new HTTPException(404, {message: 'no such user'})
         await c.env.PRIMARY_DB.prepare('DELETE FROM project_members WHERE project_id = ? AND user_id = ?').bind(project.id, u.id).run()
