@@ -300,7 +300,9 @@ export class Sandbox {
         this._goes = [x, z]
         if (at.t.sort === 'building') {
             const b = at.t.it, first = this._edit.first(b), rot = this._rot(at)!, f = first ? this._edit.firstFit(b, first.key, x, z, rot * -Math.PI / 2) : this._edit.fit(b.type, x, z, rot, b.owner, b)
+            const [id, k] = first?.key.split(':') ?? [], of = id ? this._d.game.one(id, +k!) : null
             this._d.game.town.own = isHome(b.look) ? b.look! : null
+            this._d.game.town.stood = of && {of, x: Math.round(x) - f.x, z: Math.round(z) - f.z}
             this._d.game.site(b.type, f, rot)
             this._marks.visible = false
         } else {
@@ -449,6 +451,7 @@ export class Sandbox {
         game.town.colour = game.play.colourOf(this._owner)
         const own = this._ownAt(x, z)
         game.town.own = own?.look ?? null
+        game.town.stood = null
         game.site(type, this._edit.fit(type, x, z, this._turn, this._owner, undefined, false, own?.size), this._turn)
     }
     /** trees and the like are painted, not put down one by one */

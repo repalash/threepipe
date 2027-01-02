@@ -58,3 +58,4 @@ How it works: [BETWEEN.md](BETWEEN.md).
 - **A finger** (or a pen): a drag moves the land, whatever it came down on. A tap chooses a thing; only the chosen thing goes along with a drag, its knob turns it. Two fingers always move the view, and are never a tap. Tapped twice, the view flies down to it.
 - **The mouse** takes a thing and moves it in one go, as before; beside the things it moves the land.
 - With something from the bar in the hand, one finger places it and two move the view.
+- **What hangs from the hand is the thing itself.** The hall and the homes a map starts with are models of their own; while one is moved, that very model hangs there (`Buildings.stood`), not the usual one of its kind.

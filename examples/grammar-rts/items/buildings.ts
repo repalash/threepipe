@@ -202,6 +202,9 @@ export class Buildings {
     now: (type: BuildingType) => Record<string, number> = () => ({})
     /** what is in the hand has numbers of its own (own-home.ts) */
     own: Record<string, number> | null = null
+    /** one of the first buildings of a place is moved: it is as it stands there, no other of its kind; `x, z`: where it stands on its lot, from the lot's middle */
+    stood: {of: Object3D, x: number, z: number} | null = null
+    private _stood = new WeakMap<Object3D, Model>()
     /** one that is not drawn for now: its grips are being pulled, and blocks stand in for it */
     without: number | null = null
     /** one that is another now where it stood: it does not fall out of the hand */
@@ -509,9 +512,13 @@ export class Buildings {
     ghost(type: BuildingType | null, fit?: Fit, rot = 0) {
         const g = this._held
         this._again = type && fit ? () => this.ghost(type, fit, rot) : undefined
-        if (!type || !fit) { this._first = ''; if (g.state === 'held') { this._empty = true; this.changed() } return }
+        if (!type || !fit) { this._first = ''; this.stood = null; if (g.state === 'held') { this._empty = true; this.changed() } return }
         this._empty = false
-        const item = ITEM_OF[type], {key, make} = this._look({item, looks: {...this.now(type), ...this.own}, health: 1, seed: this.seed, colour: this.colour}), model = (this._models.has(key) || (this._first = key), this._model(key, make)), how = this._paper(item) ? 'paper' : 'near', of = key + how + !!model
+        const {stood} = this
+        // (as it is when it is lifted: its garden may be another since the last time)
+        if (stood && (g.state !== 'held' || !this._stood.has(stood.of))) { this._stood.set(stood.of, inPieces(stood.of)); this._ghostOf = '' }
+        const item = ITEM_OF[type], {key, make} = stood ? {key: 'stood ' + stood.of.uuid, make: null} : this._look({item, looks: {...this.now(type), ...this.own}, health: 1, seed: this.seed, colour: this.colour})
+        const model = stood ? this._stood.get(stood.of) : (this._models.has(key) || (this._first = key), this._model(key, make!)), how = !stood && this._paper(item) ? 'paper' : 'near', of = key + how + !!model
         if (this._ghostOf !== of) {
             this._ghostOf = of
             this._ghostItem = item
@@ -519,11 +526,13 @@ export class Buildings {
             if (model) for (const p of stage(model, STEPS, how)) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = true; m.userData.__keepShadowDef = true; m.name = 'Ghost'; g.root.add(m) }
         }
         // (what is needed once it is let go of is made while it hangs there: the pieces it goes up by; the one after it)
-        if (model && !this.whole) this._parts(model, how)
+        if (stood) { /* (it is there already) */ } else if (model && !this.whole) this._parts(model, how)
         else if (model) { const n = this._look({item, looks: {...this.now(type), ...this.own}, health: 1, seed: this._next, colour: this.colour}); this._model(n.key, n.make, true) }
         if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
         for (const c of g.root.children as Mesh[]) {
             c.rotation.y = -rot * Math.PI / 2
+            c.position.x = stood?.x ?? 0
+            c.position.z = stood?.z ?? 0
             c.userData.own ??= c.material
         }
         this._no = fit.no ? this._no || performance.now() : 0
