@@ -2878,6 +2878,21 @@ test('agent-player', async({page}) => {
     expect((await stopped({drag: ['lamp A1', 'lamp C1', 'lamp C3', 'lamp A3']}, 2200) as any).did[0]).toBe('Not done: the person ended this.')
     expect(await page.evaluate(() => (window as any).ends)).toEqual(['pointercancel'])
     expect((await stopped({wait: 40}, 500) as any).did[0]).not.toBe('it never ended')
+    // while one reads what it says, before it explains: nothing is held, and nothing is asked
+    const reading = await page.evaluate(async() => {
+        const w = window as any, {player} = w.threeViewers[0].getPlugin('AgentPlayerPlugin'), until = async(f: () => boolean) => { while (!f()) await new Promise(resolve => setTimeout(resolve, 20)) }
+        await player.connect()
+        w.held.length = 0
+        const called = w.agentTools.find((t: any) => t.path === '/do').handler({body: JSON.stringify({steps: [{say: 'This one turns five', tap: 'lamp B2'}]})})
+        await until(() => player._hand._way)
+        player._readAt = performance.now() + 20000 // long to read, so the cursor is there first
+        await until(() => !player._hand._way)
+        await new Promise(resolve => setTimeout(resolve, 200))
+        player.stop()
+        return Promise.race([called, new Promise(resolve => setTimeout(() => resolve({did: ['it never ended']}), 4000))])
+    }) as any
+    expect(reading.did[0]).toBe('Not done: the person ended this.')
+    expect(await page.evaluate(() => (window as any).held)).not.toContain(true)
     // and nothing of it stays when the plugin goes
     await page.evaluate(() => { const v = (window as any).threeViewers[0]; v.removePluginSync(v.getPlugin('AgentPlayerPlugin')) })
     await expect(page.locator('#agent-hand, #agent-player')).toHaveCount(0)

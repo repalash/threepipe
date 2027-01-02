@@ -107,6 +107,7 @@ export class AgentHand {
     }
     /** A question with answers to click */
     ask(text: string, options: string[], seconds: number, longest = 140): Promise<string | undefined> {
+        if (this._el.hidden) return Promise.resolve(undefined)
         this.say(text, longest)
         this._said.lasts = seconds
         return new Promise(resolve => {

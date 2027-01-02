@@ -433,6 +433,7 @@ export class AgentPlayer {
      */
     protected async _explains({kind, title, text}: AgentAbout, why: string | undefined, el?: Element): Promise<number> {
         if (this._isQuiet || this._explained.has(kind)) return 0
+        this._goesOn()
         this._game.hold(true)
         el?.classList.add('agent-shown')
         const from = performance.now(), answer = await this._hand.explain(title, `${text}${why ? ` ${String(why).slice(0, 200)}` : ''}`)
@@ -480,6 +481,7 @@ export class AgentPlayer {
             for (const at of o.drag.slice(0, 24)) all.push(await this._awaits(at))
             await this._goes(all[0])
             await this._isRead()
+            this._goesOn()
             await drag(all.slice(1).map(to => async() => hand.to(to.page).then(() => this._goesOn())), () => hand.at, pointer)
             await this._sleep(0.45)
             return `Drew from "${all[0].id}" to "${all[all.length - 1].id}".`
@@ -490,6 +492,7 @@ export class AgentPlayer {
             // a point of the page is a place of the land: the one that is there now
             const spot = to && !to.bring ? field.ground(to.page()) ?? field.view : field.view, there = to?.bring ?? (() => spot)
             const went = await hand.bring(there, o.far ?? (to?.bring ? undefined : field.view.far))
+            this._goesOn()
             table.looked()
             if (to) void hand.to(() => field.page(there(), to.thing?.high ?? 0))
             if (o.follow !== undefined) {
