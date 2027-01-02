@@ -387,14 +387,14 @@ export async function trace(input, width, height, samples, bounces, stale, progr
     const takePlate = () => {
         const {scene, camera, root, d} = input
         root.visible = false
-        if (input.place) input.place.expose(scene, camera, plate)
+        if (input.place) input.place.expose(scene, camera, plate, true)
         else {
             renderer.setRenderTarget(plate)
             renderer.render(scene, camera)
         }
         renderer.setRenderTarget(null)
         root.visible = true
-        if (input.place) input.place.expose(scene, camera) // the film (develop) asks how deep the product is
+        if (input.place) input.place.expose(scene, camera, null, true) // the film (develop) asks how deep the product is
         pt.setPlate(plate.texture, data.eye, data.set, input.place ? input.place.far / d : 0)
     }
     try {

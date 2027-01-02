@@ -447,6 +447,7 @@ export async function createOptics(canvas) {
         if (place) {
             // a room that is not as it was looks another way from the product: drawn when nothing moves
             if (place.sync(scene, root, d, lamps, solo, pose, center, changed).moved) stale.add(place.id)
+            place.keepCamera(camera, center)
             if (!moving && stale.delete(place.id)) setEnvironment(placeRoom(place.id), place.surroundings())
         }
         locations.hide()
@@ -590,7 +591,7 @@ export async function createOptics(canvas) {
     }
     /** Draws what `setup` put in the scene on the canvas: the photo */
     function paint() {
-        if (place) place.paint(scene, camera, renderer.toneMappingExposure)
+        if (place) place.paint(scene, camera, renderer.toneMappingExposure, true)
         else renderer.render(scene, camera)
     }
     function exportMap(settings, d, center, w = 2048) {

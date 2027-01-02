@@ -7,7 +7,7 @@ import {loft} from './studios/loft.js'
 const v = (...a) => new T.Vector3(...a)
 export const places = {
     // `stand`: the middle of the plinth's top, in metres. `floor`: where a product too large for the plinth stands, and how large it can be
-    loft: {name: 'Daylight Loft', short: 'Daylight loft', config: loft, stand: [4.5, 0.856, 2.7], top: 0.4, floor: [4.5, 0.006, 2.7], room: 2.2, size: [9, 4.8, 12]},
+    loft: {name: 'Daylight Loft', short: 'Daylight loft', config: loft, stand: [4.5, 0.856, 2.7], top: 0.4, floor: [4.5, 0.006, 2.7], room: 2.2, size: [9, 4.8, 12], cut: 3.2, front: 0.95},
 }
 export const placeIDs = Object.keys(places)
 export const placePicture = id => places[id].config.files + 'picture.webp'
@@ -45,6 +45,7 @@ export async function openPlace(id, gl, samples = 4) {
     view.frustumCulled = false
     view.renderOrder = -1000
     const copy = new T.FullScreenQuad(picture(null))
+    const seenFrom = [] // where each lamp was when its shadows were drawn
     let scale = 1,
         unit = 1,
         glass = false,
@@ -79,6 +80,32 @@ export async function openPlace(id, gl, samples = 4) {
         products.background = back
         gl.autoClear = clears
     }
+    /** The plan of the room: from far above, without what hangs below the ceiling */
+    function fromAbove(camera) {
+        const height = 60,
+            tall = camera.top * scale
+        eye.copy(new T.PerspectiveCamera(), false)
+        eye.up.copy(camera.up)
+        eye.position.copy(camera.position).multiplyScalar(scale).add(origin).setY(height)
+        eye.quaternion.copy(camera.quaternion)
+        eye.fov = T.MathUtils.radToDeg(2 * Math.atan(tall / (height - origin.y)))
+        eye.aspect = camera.right / camera.top
+        eye.near = height - spot.cut
+        eye.far = height + spot.size[1] + 1
+    }
+    const gear = ['Grip', 'Flag', 'Cart', ...Array.from({length: 8}, (_, i) => 'Stand' + i)].map(name => layers[name]).filter(o => o?.children.length)
+    const boxes = new Map(gear.map(o => [o, new T.Box3().setFromObject(o)]))
+    /** The equipment between the camera and the product */
+    function inTheWay() {
+        const product = origin.clone().add(v(0, unit / 2, 0)),
+            sight = new T.Ray(eye.position.clone(), product.clone().sub(eye.position).normalize()),
+            far = eye.position.distanceTo(product) - unit * 0.5,
+            at = v()
+        return gear.filter(o => {
+            const box = boxes.get(o).clone().expandByScalar(unit * 0.3)
+            return o.visible && (box.containsPoint(eye.position) || (sight.intersectBox(box, at) && at.distanceTo(eye.position) < far))
+        })
+    }
     const withSubject = fn => {
         layers.Subject.visible = true
         fn()
@@ -109,6 +136,28 @@ export async function openPlace(id, gl, samples = 4) {
             const at = p.multiplyScalar(scale).add(origin)
             for (const [i, axis] of ['x', 'y', 'z'].entries()) at[axis] = T.MathUtils.clamp(at[axis], 0.12, spot.size[i] - 0.3)
             return at.sub(origin).divideScalar(scale)
+        },
+        /**
+         * A camera of the photo stays in the room, in front of the paper. It comes closer on its line of sight, with a wider lens: the product
+         * keeps its place and its size in the picture.
+         */
+        keepCamera(camera, center) {
+            const at = v().copy(camera.position).multiplyScalar(scale).add(origin),
+                ahead = camera.getWorldDirection(v()),
+                far = v().copy(center).sub(camera.position).dot(ahead) * scale
+            const low = [0.15, 0.04, spot.front],
+                high = [spot.size[0] - 0.15, spot.size[1] - 0.25, spot.size[2] - 0.15]
+            let step = 0
+            for (const [i, axis] of ['x', 'y', 'z'].entries()) {
+                const over = at[axis] < low[i] ? low[i] - at[axis] : at[axis] > high[i] ? high[i] - at[axis] : 0
+                if (over && over * ahead[axis] > 0) step = Math.max(step, over / ahead[axis])
+            }
+            step = Math.min(step, far - unit * 0.75)
+            if (step <= 0) return
+            camera.position.addScaledVector(ahead, step / scale)
+            camera.fov = T.MathUtils.radToDeg(2 * Math.atan((Math.tan(T.MathUtils.degToRad(camera.fov) / 2) * far) / (far - step)))
+            camera.updateProjectionMatrix()
+            camera.updateMatrixWorld()
         },
         /** How much of the sun reaches the product, 0 to 1 */
         get reached() {
@@ -145,7 +194,11 @@ export async function openPlace(id, gl, samples = 4) {
                 const light = new T.Color(l.color),
                     power = (19 * 2 ** l.ev * l.w * l.h * unit * unit) / Math.PI
                 u.lampTint.value[n].set(light.r, light.g, light.b).multiplyScalar(power)
-                lit += [u.lampAt, u.lampTo, u.lampTint].map(({value}) => value[n].toArray()).join()
+                u.lampSize.value[n].set(l.w, l.h).multiplyScalar(unit)
+                const place = [u.lampAt, u.lampTo].map(({value}) => value[n].toArray()).join()
+                if (shadow || seenFrom[n] !== place) studio.lampShadows(n, u.lampAt.value[n], u.lampTo.value[n])
+                seenFrom[n] = place
+                lit += [place, u.lampTint.value[n].toArray(), u.lampSize.value[n].toArray()].join()
                 n++
             }
             u.lamps.value = n
@@ -192,26 +245,29 @@ export async function openPlace(id, gl, samples = 4) {
                 }
             })
         },
-        /** The photo: the room with the product in it, on film */
-        paint(scene, camera, exposure = 1) {
-            this.expose(scene, camera)
+        /** The photo: the room with the product in it, on film. `free`: without equipment between the camera and the product. */
+        paint(scene, camera, exposure = 1, free = false) {
+            this.expose(scene, camera, null, free)
             studio.develop(eye, exposure)
         },
         /** Another picture of this room, as light, on the same film: a path traced one. It needs mipmaps, for the glow. */
         develop: (light, exposure) => studio.develop(eye, exposure, light),
         /** The picture before the film, as light; `copyTo`: also there */
-        expose(scene, camera, copyTo) {
+        expose(scene, camera, copyTo, free) {
             const {width, height} = gl.getDrawingBufferSize(drawing)
             products = scene
-            eye.copy(camera, false)
-            eye.position.multiplyScalar(scale).add(origin)
-            eye.near = T.MathUtils.clamp(camera.position.length() * scale * 0.1, 0.002, 0.025)
-            eye.far = 120
+            if (camera.isOrthographicCamera) fromAbove(camera)
+            else {
+                eye.copy(camera, false)
+                eye.position.multiplyScalar(scale).add(origin)
+                eye.near = T.MathUtils.clamp(camera.position.length() * scale * 0.1, 0.002, 0.025)
+                eye.far = 120
+            }
             eye.updateProjectionMatrix()
             eye.updateMatrixWorld()
             // A photo for a file is made of many, each a fraction of a pixel beside the last (smooth.js): that is its smoothing
             turn = camera.view?.enabled ? turn + 1 : 0
-            const picture = studio.expose(eye, width, height, turn)
+            const picture = studio.expose(eye, width, height, turn, free ? inTheWay() : [])
             if (!copyTo) return
             copy.material.uniforms.image.value = picture.texture
             gl.setRenderTarget(copyTo)

@@ -45,7 +45,8 @@ export function buildSet(onEdit, select, roomData) {
     // The walk-in studios (places.js), once more for this canvas. Opened when this view first shows one
     const opened = {},
         plainRoom = world.environment
-    let place = null
+    let place = null,
+        turned = 0 // as the product was when its shadows in the room were drawn
     const openRoom = id =>
         (opened[id] ??= openPlace(id, gl).then(
             it => {
@@ -406,7 +407,8 @@ export function buildSet(onEdit, select, roomData) {
         const k = place ? 1 : table || macro ? Math.max(1, 0.165 / d) : Math.max(1, 1.3 / d)
         world.environment = plainRoom
         if (place) {
-            const {moved} = place.sync(world, group, d, state.lamps, state.solo, pose, ctr, group !== model)
+            const {moved} = place.sync(world, group, d, state.lamps, state.solo, pose, ctr, group !== model || turned !== group.rotation.y)
+            turned = group.rotation.y
             if (moved || !place.env) lightRoom()
             world.environment = place.env.texture
         }
@@ -730,7 +732,7 @@ export function buildSet(onEdit, select, roomData) {
             for (const [i, light] of bank.entries())
                 light.intensity *= i === 0 ? (furnished === 'foliage' ? 0.012 : furnished === 'blinds' ? 0.082 : 0.39) : 0.18
         }
-        s.extent = furnished ? 6.9 * d : Math.max(0.165, extent)
+        s.extent = place ? 3.4 / place.scale : furnished ? 6.9 * d : Math.max(0.165, extent)
         dirty = true
     }
     /** The light of the walk-in studio, for the equipment and the product in it */
@@ -774,7 +776,7 @@ export function buildSet(onEdit, select, roomData) {
             view.dataset.res = w + 'x' + h
             gl.setSize(w, h, false)
         }
-        grid.visible = top
+        grid.visible = top && !place
         hardware.visible = !top && (s.stage === 'Soundstage' || (s.stage === 'auto' && distance >= 3))
         const small = $('rigSlot').contains($('set'))
         // Give wide views enough vertical detail while retaining the camera handle.
@@ -902,7 +904,7 @@ export function buildSet(onEdit, select, roomData) {
             labels.push({x, y})
         }
         lcd.needsUpdate = true
-        if (place && !top) place.paint(world, eye)
+        if (place) place.paint(world, eye)
         else gl.render(world, eye)
     }
     function hit(e) {

@@ -87,7 +87,8 @@ sheets they were made from, the first mock-ups and the ideas not built yet are i
 A walk-in studio (`src/places.js`, a lighting's `place`) is a whole room around the product: in the photo, the set view, films and traced
 pictures. `src/studios/` has the renderer and the rooms of the [set kit](https://files.threepipe.org/p/photo-studio-lab/kit/index.html);
 their textures and light data are in a sealed folder on the files host. The product is drawn into the room's own picture, before its film.
-Lamp 1 is the sun. The other lamps light the product and the room, where they cast no shadows yet. A product stands on the plinth at its
+Lamp 1 is the sun. The other lamps light the product and the room, with soft shadows by their
+size. The camera of the photo stays in the room, and equipment between it and the product is left out of the picture. A product stands on the plinth at its
 real size, a larger one on the floor, and one too large for the room is made smaller.
 
 A room has to be the same as in the kit: with the original film (`AS_MADE`), one sample and the same camera, no pixel differs.
