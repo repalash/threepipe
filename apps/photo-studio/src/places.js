@@ -2,16 +2,30 @@
 // draws it into one linear picture with depth; the product is drawn into that same picture, so both get the same contact shading, glow and film
 // curve. Lamp 1 is the sun of the room, and the product is lit by the room too: the environment `place:<id>` is what one sees from its stand.
 import * as T from 'threepipe'
+import {automotive} from './studios/automotive.js'
 import {loft} from './studios/loft.js'
 import {black, white} from './studios/stages.js'
 import {villa} from './studios/villa.js'
 
 const v = (...a) => new T.Vector3(...a)
 /** Of every room so far: the plinth in the middle of a floor of 9 by 12 metres, and how close to the back wall a photo is taken */
-const hall = {stand: [4.5, 0.856, 2.7], top: 0.4, room: 2.2, size: [9, 4.8, 12], cut: 3.2, front: 0.95}
+const hall = {
+    stand: [4.5, 0.856, 2.7],
+    top: 0.4,
+    room: 2.2,
+    low: [0, 0, 0],
+    high: [9, 4.8, 12],
+    front: 0.95,
+    cut: 3.2,
+    plan: 3.4,
+    walk: [0.42, 0.13, 3.3, 50, 0.12],
+}
 export const places = {
     // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it. `room`: how large one can be
     // `key`: the first lamp, which is the sun or the main lamp of the room: [angle, elevation, distance, width, height, EV, colour]
+    // `low`, `high`: the corners of the room. `front`: how close to the back wall a photo is taken. `cut`: the height of its plan, which shows
+    // `plan` metres around the product; `walk`: how one first stands in the set view:
+    // the angle around the product and above it, metres from it, the field of view, and the height looked at, above the ground of the product
     // `light`: where that light comes from in the room, when the lamp is there; `power`: what it drives
     loft: {
         ...hall,
@@ -45,6 +59,26 @@ export const places = {
         power: 'overhead',
         bg: '#17171a',
     },
+    automotive: {
+        ...hall,
+        name: 'Automotive Studio',
+        short: 'Automotive studio',
+        config: automotive,
+        stand: [0, 0.0067, 0],
+        top: 0,
+        floor: 0.0067,
+        room: 5.2,
+        low: [-11.6, 0, -9.4],
+        high: [11.6, 8, 11.6],
+        front: -7.4,
+        cut: 3.9,
+        plan: 8,
+        walk: [-0.5, 0.14, 6.4, 60, 0.7],
+        key: ['Overhead silk', 0, 88, 2.4, 6.7, 3.4, -1.2, '#fff8f2'],
+        light: [0, 88],
+        power: 'key',
+        bg: '#8f8a84',
+    },
     villa: {
         ...hall,
         name: 'Mediterranean Villa',
@@ -68,14 +102,13 @@ export const unitIn = (id, d) => Math.min(d, places[id].room)
 
 /** A studio for this renderer. The photo and the set view have one each. */
 export async function openPlace(id, gl, samples = 4) {
-    const {create} = await import('./studios/render.js'),
-        spot = places[id],
+    const spot = places[id],
+        {create} = await (spot.config.film ? import('./studios/hall.js') : import('./studios/render.js')),
         studio = await create(gl, spot.config, samples),
-        {scene: room, layers, u} = studio
-    for (const name of ['Camera', 'Head', 'Lead']) layers[name].visible = false // the camera is the person's
-    const plinth = layers.Shoot.children.filter(o => o.userData.finish === 'stone')
-    layers.Subject.clear()
-    layers.Subject.visible = false
+        {scene: room, subject, u} = studio
+    subject.clear()
+    subject.visible = false
+    if (studio.camera) studio.camera.visible = false // the camera is the person's
     const noon = {power: u[spot.power].value, tint: u.sunTint.value.clone(), lamp: new T.Color(spot.key[7])}
     const eye = new T.PerspectiveCamera(), // the camera in metres of the room
         seen = new T.PerspectiveCamera(), // a camera of the room in metres of the product: the same picture, the same depths
@@ -109,6 +142,7 @@ export async function openPlace(id, gl, samples = 4) {
         if (!products) return
         seen.copy(camera, false)
         seen.position.sub(origin).divideScalar(scale)
+        seen.layers.set(0) // a mirror looks at a layer of its own
         seen.near = camera.near / scale
         seen.far = camera.far / scale
         seen.updateProjectionMatrix()
@@ -141,25 +175,24 @@ export async function openPlace(id, gl, samples = 4) {
         eye.fov = T.MathUtils.radToDeg(2 * Math.atan(tall / (height - origin.y)))
         eye.aspect = camera.right / camera.top
         eye.near = height - spot.cut
-        eye.far = height + spot.size[1] + 1
+        eye.far = height + spot.high[1] + 1
     }
-    const gear = ['Grip', 'Flag', 'Cart', ...Array.from({length: 8}, (_, i) => 'Stand' + i)].map(name => layers[name]).filter(o => o?.children.length)
-    const boxes = new Map(gear.map(o => [o, new T.Box3().setFromObject(o)]))
+    const boxes = new Map(studio.gear.map(o => [o, new T.Box3().setFromObject(o)]))
     /** The equipment between the camera and the product */
     function inTheWay() {
         const product = origin.clone().add(v(0, unit / 2, 0)),
             sight = new T.Ray(eye.position.clone(), product.clone().sub(eye.position).normalize()),
             far = eye.position.distanceTo(product) - unit * 0.5,
             at = v()
-        return gear.filter(o => {
+        return studio.gear.filter(o => {
             const box = boxes.get(o).clone().expandByScalar(unit * 0.3)
             return o.visible && (box.containsPoint(eye.position) || (sight.intersectBox(box, at) && at.distanceTo(eye.position) < far))
         })
     }
     const withSubject = fn => {
-        layers.Subject.visible = true
+        subject.visible = true
         fn()
-        layers.Subject.visible = false
+        subject.visible = false
         reached = studio.sunSeen(unit)
     }
     return {
@@ -171,11 +204,19 @@ export async function openPlace(id, gl, samples = 4) {
         },
         /** The plinth or the floor below the product, in metres of the product: [width, height] */
         get stand() {
-            return [origin.y > 0.1 ? 0.46 : spot.size[0], Math.max(origin.y, 0.05)].map(size => size / scale)
+            return [origin.y > 0.1 ? 0.46 : spot.high[0] - spot.low[0], Math.max(origin.y, 0.05)].map(size => size / scale)
+        },
+        /** How much of the room the plan shows, and from where one sees it first, in metres of the product */
+        get plan() {
+            return spot.plan / scale
+        },
+        get walk() {
+            const [around, above, far, fov, height] = spot.walk
+            return [around, above, far / scale, fov, height / scale]
         },
         /** About how far the walls are from the product, in its metres */
         get far() {
-            return 2.2 / scale
+            return (spot.stand[2] - spot.front + 0.4) / scale
         },
         /** Metres of the room in one of the product's */
         get scale() {
@@ -184,7 +225,7 @@ export async function openPlace(id, gl, samples = 4) {
         /** Keeps a camera inside the walls */
         keepInside(p) {
             const at = p.multiplyScalar(scale).add(origin)
-            for (const [i, axis] of ['x', 'y', 'z'].entries()) at[axis] = T.MathUtils.clamp(at[axis], 0.12, spot.size[i] - 0.3)
+            for (const [i, axis] of ['x', 'y', 'z'].entries()) at[axis] = T.MathUtils.clamp(at[axis], spot.low[i] + 0.12, spot.high[i] - 0.3)
             return at.sub(origin).divideScalar(scale)
         },
         /**
@@ -195,8 +236,8 @@ export async function openPlace(id, gl, samples = 4) {
             const at = v().copy(camera.position).multiplyScalar(scale).add(origin),
                 ahead = camera.getWorldDirection(v()),
                 far = v().copy(center).sub(camera.position).dot(ahead) * scale
-            const low = [0.15, 0.04, spot.front],
-                high = [spot.size[0] - 0.15, spot.size[1] - 0.25, spot.size[2] - 0.15]
+            const low = [spot.low[0] + 0.15, spot.low[1] + 0.04, spot.front],
+                high = [spot.high[0] - 0.15, spot.high[1] - 0.25, spot.high[2] - 0.15]
             let step = 0
             for (const [i, axis] of ['x', 'y', 'z'].entries()) {
                 const over = at[axis] < low[i] ? low[i] - at[axis] : at[axis] > high[i] ? high[i] - at[axis] : 0
@@ -232,7 +273,7 @@ export async function openPlace(id, gl, samples = 4) {
                 if (!small) origin.y = spot.floor
                 if (u.plinth.value !== +small) sun = '' // the shadows of the room are others without it
                 u.plinth.value = +small
-                for (const o of plinth) o.visible = small
+                for (const o of studio.plinth) o.visible = small
                 this.setProduct(root)
                 const {softbox} = spot.config
                 if (softbox) {
@@ -282,8 +323,7 @@ export async function openPlace(id, gl, samples = 4) {
         },
         /** The meshes of the product once more, for the shadows of the sun in the room */
         setProduct(root) {
-            const subject = layers.Subject,
-                into = new T.Matrix4().makeScale(scale, scale, scale).setPosition(origin),
+            const into = new T.Matrix4().makeScale(scale, scale, scale).setPosition(origin),
                 each = new T.Matrix4()
             glass = false
             subject.clear()

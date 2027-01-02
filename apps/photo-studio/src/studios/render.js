@@ -1,6 +1,7 @@
 // The renderer of the walk-in studios, from the set kit of Light Studio (README.md, Walk-in studios). Units are metres.
 import * as T from 'threepipe'
 import {lampGLSL} from './lamps.js'
+import {lampUniforms,shared} from './shared.js'
 import {build} from './room.js'
 import {transport} from './transport.js'
 import {gltfLoader} from '../loaders.js'
@@ -458,12 +459,12 @@ export async function create(gl,config={},samples=4){
  if(!config.indoor)scene.add(sky)
  const silks=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024)})
  U('silkDepth',silks.depthTexture);U('lamp',1);U('diffuser',1)
- U('sunPV',new T.Matrix4());U('L',V(-1,.3138,.39).normalize());U('mirrorPV',new T.Matrix4());U('depthTex',depth.depthTexture);U('daylight',3.56);U('seed',new T.Vector2());U('underAt',new T.Vector4());U('sunTint',new T.Color(...(config.tint||[1,1,1])));U('lamps',0);for(const k of ['lampAt','lampTo','lampTint'])U(k,Array.from({length:8},()=>V()));U('lampPV',Array.from({length:8},()=>new T.Matrix4()));U('lampSize',Array.from({length:8},()=>new T.Vector2()));U('staging',1);U('mirror',mirror.texture);U('displayTex',display.texture)
+ U('sunPV',new T.Matrix4());U('L',V(-1,.3138,.39).normalize());U('mirrorPV',new T.Matrix4());U('depthTex',depth.depthTexture);U('daylight',3.56);const lit=lampUniforms(gl,U,config.tint);U('staging',1);U('mirror',mirror.texture);U('displayTex',display.texture)
  const veil=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024)})
  const contact=new T.WebGLRenderTarget(512,512,{depthTexture:new T.DepthTexture(512,512)})
  const closeLight=new T.OrthographicCamera(-.24,.24,.24,-.24,.05,3)
  U('subjectPV',new T.Matrix4());U('subjectDepth',contact.depthTexture);U('veilDepth',veil.depthTexture)
- U('ice',1);U('copper',1);U('overhead',config.indoor?1:0);U('plinth',1);U('moved',0);U('silkPos',V(stands[1][0],1.47,stands[1][1]));U('cartPos',V(stands[3][0],0,stands[3][1]));U('flagPos',V(stands[2][0],0,stands[2][1]));U('tripodPos',V(stands[0][0],0,stands[0][1]))
+ U('ice',1);U('copper',1);U('overhead',config.indoor?1:0);U('moved',0);U('silkPos',V(stands[1][0],1.47,stands[1][1]));U('cartPos',V(stands[3][0],0,stands[3][1]));U('flagPos',V(stands[2][0],0,stands[2][1]));U('tripodPos',V(stands[0][0],0,stands[0][1]))
  U('linenAmount',.48);U('bounceStrength',1)
  // Look up from the slab. Store falloff at three heights for a filtered ground visibility map.
  let floorPass=()=>{}
@@ -495,10 +496,6 @@ export async function create(gl,config={},samples=4){
  U('hud',new T.CanvasTexture(overlay))
  if(config.lightField)U('villaBounce',await config.lightField(T,config.files))
  const colours={...palette,...config.palette}
- const under=new T.WebGLRenderTarget(512,512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
- const lampTile=gl.capabilities.maxTextureSize<8192?512:1024,lampMap=new T.WebGLRenderTarget(4*lampTile,2*lampTile,{depthTexture:new T.DepthTexture(4*lampTile,2*lampTile,T.UnsignedIntType)})
- U('lampDepth',lampMap.depthTexture)
- U('under',under.texture) // before the materials, which copy the list
  const materials={}
  scene.traverse(o=>{
    if(!o.userData.finish)return
@@ -513,26 +510,12 @@ export async function create(gl,config={},samples=4){
  shootCam.position.set(stands[0][0],1.4,stands[0][1]-.24)
  const reflCam=new T.PerspectiveCamera()
  function pass(camera,rt){gl.setRenderTarget(rt);gl.clear();gl.render(scene,camera)}
- // The product: what its shadow is drawn of, and who draws the product itself into a picture of the room (places.js)
- const aim={center:V(4.5,.91,2.7),half:.24,draw:null}
- // The product from below, by its height over the ground: for the contact shadow
- const upward=new T.OrthographicCamera()
- const height=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{underAt:u.underAt},vertexShader:'varying float h;uniform vec4 underAt;void main(){vec4 p=modelMatrix*vec4(position,1.);h=max(0.,p.y-underAt.y)/underAt.w*2.8;gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:'varying float h;void main(){gl_FragColor=vec4(exp(-h*36.),exp(-h*8.),exp(-h*1.55),1.);}'})
- function groundShadow(){
-  const {x,y,z,w}=u.underAt.value,before=gl.getClearColor(new T.Color()),alpha=gl.getClearAlpha(),shown=layers.Subject.visible
-  Object.assign(upward,{left:-w/2,right:w/2,top:w/2,bottom:-w/2,near:0,far:w*2});upward.updateProjectionMatrix()
-  upward.position.set(x,y-.01*w,z);upward.up.set(0,0,1);upward.lookAt(x,y+1,z);upward.updateMatrixWorld()
-  layers.Subject.visible=true;gl.setClearColor(0,0)
-  layers.Subject.traverse(o=>{if(o.isMesh)o.material=height})
-  gl.setRenderTarget(under);gl.clear();gl.render(layers.Subject,upward);gl.setRenderTarget(null)
-  gl.setClearColor(before,alpha);layers.Subject.visible=shown
- }
- function aimProduct(center,length,ground){
-  if(ground!==undefined){u.underAt.value.set(center.x,ground,center.z,length*2.8);groundShadow()}
-  aim.center.copy(center);aim.half=Math.max(.03,length*.9)
-  Object.assign(closeLight,{left:-aim.half,right:aim.half,top:aim.half,bottom:-aim.half,far:Math.max(3,aim.half*6)});closeLight.updateProjectionMatrix()
- }
+ // The product's shadow in the sun
+ const {aim,aimProduct,lampShadows,surroundings}=shared(gl,scene,u,lit,{subject:layers.Subject,
+  open:o=>o===sky||o===layers.Exterior||o===layers.Trees||['glass','linen'].includes(o.userData.finish),
+  reflect:camera=>{if(!config.noMirror)reflectRoom(camera)},own:o=>!!config.hidden?.includes(o.userData.finish)})
  function productShadow(){
+   Object.assign(closeLight,{left:-aim.half,right:aim.half,top:aim.half,bottom:-aim.half,far:Math.max(3,aim.half*6)});closeLight.updateProjectionMatrix()
    closeLight.position.copy(aim.center).addScaledVector(u.L.value,Math.max(1.36,aim.half*2));closeLight.lookAt(aim.center);closeLight.updateMatrixWorld()
    u.subjectPV.value.multiplyMatrices(closeLight.projectionMatrix,closeLight.matrixWorldInverse)
    const prev=scene.overrideMaterial
@@ -570,7 +553,8 @@ export async function create(gl,config={},samples=4){
    scene.traverse(o=>{if(o.userData.finish==='lcd'){lcd.push(o);o.visible=false}})
    const shown=layers.Head.visible
    shootCam.lookAt(aim.center);shootCam.fov=2*Math.atan(aim.half*.95/shootCam.position.distanceTo(aim.center))*180/Math.PI;shootCam.updateProjectionMatrix()
-   layers.Head.visible=false;u.displayTex.value=null;pass(shootCam,display);aim.draw?.(shootCam,display);u.displayTex.value=display.texture;layers.Head.visible=shown;lcd.forEach(o=>o.visible=true)
+   const subject=layers.Subject.visible
+   layers.Subject.visible=false;layers.Head.visible=false;u.displayTex.value=null;pass(shootCam,display);aim.draw?.(shootCam,display);u.displayTex.value=display.texture;layers.Head.visible=shown;layers.Subject.visible=subject;lcd.forEach(o=>o.visible=true)
    gl.setRenderTarget(null)
  }
  function reflectRoom(cam){
@@ -601,45 +585,6 @@ export async function create(gl,config={},samples=4){
    gl.setRenderTarget(null);gl.render(scr,eye)
    f.img.value=main.texture
  }
- // The depth of the room and the product as lamp `i` sees them
- const lampEye=new T.PerspectiveCamera(100,1,.01,16)
- function lampShadows(i,at,to){
-  lampEye.position.copy(at);lampEye.up.set(0,Math.abs(to.y)>.99?0:1,Math.abs(to.y)>.99?1:0);lampEye.lookAt(V().copy(at).add(to));lampEye.updateMatrixWorld()
-  u.lampPV.value[i].multiplyMatrices(lampEye.projectionMatrix,lampEye.matrixWorldInverse)
-  const hidden=[],before=gl.getRenderTarget(),clears=gl.autoClear
-  scene.traverse(o=>{if(o.visible&&(o===sky||o===layers.Exterior||o===layers.Trees||['glass','linen'].includes(o.userData.finish)))hidden.push(o)})
-  for(const o of hidden)o.visible=false
-  const subject=layers.Subject.visible;layers.Subject.visible=true;scene.overrideMaterial=depthMaterial
-  u.lampDepth.value=null
-  lampMap.viewport.set(i%4*lampTile,Math.floor(i/4)*lampTile,lampTile,lampTile);lampMap.scissor.copy(lampMap.viewport);lampMap.scissorTest=true
-  gl.autoClear=true;gl.setRenderTarget(lampMap);gl.render(scene,lampEye)
-  u.lampDepth.value=lampMap.depthTexture
-  gl.autoClear=clears;gl.setRenderTarget(before);scene.overrideMaterial=null;layers.Subject.visible=subject
-  for(const o of hidden)o.visible=true
- }
- // What one sees from a point, all around: 512 × 256 pixels of light, the first row at the bottom
- function surroundings(at){
-  const cube=new T.WebGLCubeRenderTarget(512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),six=new T.CubeCamera(.02,120,cube)
-  six.coordinateSystem=gl.coordinateSystem;six.updateCoordinateSystem()
-  const out=new T.WebGLRenderTarget(512,256,{type:T.FloatType,depthBuffer:false}),{draw}=aim,before=gl.getRenderTarget(),clears=gl.autoClear
-  const unfold=new T.FullScreenQuad(new T.ShaderMaterial({uniforms:{cube:{value:cube.texture}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-   fragmentShader:'varying vec2 v;uniform samplerCube cube;void main(){float a=(v.x-.5)*6.28318531,b=(v.y-.5)*3.14159265;gl_FragColor=vec4(textureCube(cube,vec3(-cos(b)*cos(a),sin(b),cos(b)*sin(a))).rgb,1.);}'}))
-  const data=new Float32Array(512*256*4),own=[]
-  try{
-   aim.draw=null;gl.autoClear=true
-   scene.traverse(o=>{if(o.visible&&config.hidden?.includes(o.userData.finish)){o.visible=false;own.push(o)}})
-   six.children.forEach((face,i)=>{
-    face.position.copy(at);face.updateMatrixWorld()
-    if(!config.noMirror)reflectRoom(face);gl.setRenderTarget(cube,i);gl.render(scene,face)
-   })
-   gl.setRenderTarget(out);unfold.render(gl);gl.readRenderTargetPixels(out,0,0,512,256,data)
-  }finally{
-   for(const o of own)o.visible=true
-   aim.draw=draw;gl.autoClear=clears;gl.setRenderTarget(before)
-   for(const it of [cube,out,unfold.material,unfold])it.dispose()
-  }
-  return data
- }
  // How much of the sun reaches the product, 0 to 1: past the window bars, the leaves, the linen and the silk
  const meter=new T.WebGLRenderTarget(1,1,{type:T.FloatType,depthBuffer:false})
  const gauge=new T.FullScreenQuad(new T.ShaderMaterial({uniforms:{...u,at:{value:aim.center},half:{value:0}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
@@ -659,5 +604,7 @@ export async function create(gl,config={},samples=4){
   gl.setRenderTarget(meter);gauge.render(gl);gl.readRenderTargetPixels(meter,0,0,1,1,px);gl.setRenderTarget(before)
   return px[0]
  }
- return {lampShadows,aim,aimProduct,productShadow,expose,develop,surroundings,sunSeen,shootCam,scene,final,u,layers,refresh}
+ for(const name of ['Camera','Head','Lead'])layers[name].visible=false // the camera is the person's
+ const gear=['Grip','Flag','Cart',...Array.from({length:8},(_,i)=>'Stand'+i)].map(name=>layers[name]).filter(o=>o.children.length)
+ return {lampShadows,aim,aimProduct,productShadow,expose,develop,surroundings,sunSeen,scene,final,u,layers,refresh,subject:layers.Subject,gear,plinth:layers.Shoot.children.filter(o=>o.userData.finish==='stone')}
 }
