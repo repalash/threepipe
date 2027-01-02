@@ -880,6 +880,26 @@ test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     expect(result.camerasAfterRemove).toEqual([result.mainCamera])
 })
 
+test('alternating-fit', async({page}) => {
+    await expect(page.locator('#status')).toContainText('Ready')
+    await page.selectOption('#preset', {label: 'Hall · surveyed control'})
+    await btnClick(page, 'Run three rounds')
+    await expect(page.locator('#status')).toContainText('Camera calibrated', {timeout: 90000})
+    await expect(page.locator('#values tr')).toHaveCount(5)
+    const [file] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+    const {diagnostics, result} = JSON.parse(await readFile(await file.path(), 'utf8'))
+    expect(result.pose.fov).toBe(30)
+    expect(diagnostics[4].metres).toBeLessThan(0.2)
+    expect(diagnostics[4].trials).toBeGreaterThan(0)
+    for (const [i, row] of diagnostics.entries()) {
+        if (i) expect(row.evidence.score).toBeGreaterThanOrEqual(diagnostics[i - 1].evidence.score)
+    }
+    await page.selectOption('#preset', {label: 'Blank reference'})
+    await expect(page.locator('#save')).toBeDisabled()
+    await btnClick(page, 'Run three rounds')
+    await expect(page.locator('#status')).toContainText('Not enough to go on', {timeout: 90000})
+})
+
 test('automatic-landmarks', async({page}) => {
     await expect(page.locator('#status')).toContainText('Ready')
     await btnClick(page, 'Find matches')

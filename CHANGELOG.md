@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Alternating fit](https://threepipe.org/examples/#alternating-fit/) compares camera and generator updates round by round. It distinguishes approximate framing from calibration checked against independent measurements.
 - [Automatic landmarks](https://threepipe.org/examples/#automatic-landmarks/) matches visible 3D points to picture pixels from a rough camera pose and rejects views with insufficient agreement.
 - [Generator fit](https://threepipe.org/examples/#generator-fit/) calibrates reference views and fits selected numeric RuntimeGeneratorPlugin controls to their silhouettes. The example compares a hall, a house and a mismatched villa.
 - [Photo fit](https://threepipe.org/examples/#photo-fit/) isolates a product on a plain background, extracts edges, and fits the example camera without reference landmarks. Export the mask and measurements or open a local image.
