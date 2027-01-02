@@ -186,6 +186,7 @@ The core is `threepipe`. Add what you need:
 | **Scene and services** | |
 | [@threepipe/rapier](https://threepipe.org/package/rapier.html), [@threepipe/cannon](https://threepipe.org/package/cannon.html) | Physics |
 | [@threepipe/plugin-geometry-generator](https://threepipe.org/package/plugin-geometry-generator.html) | Text geometry |
+| [@threepipe/mesh-kernel](https://threepipe.org/package/mesh-kernel.html) | Editable polygon meshes and mesh operators, ported from Blender |
 | [@threepipe/plugin-cloud](https://threepipe.org/package/plugin-cloud.html) | Feedback dialog, sign-in, file storage and sharing |
 | [@threepipe/plugin-network](https://threepipe.org/package/plugin-network.html) | Uploads to S3 and other storage |
 
