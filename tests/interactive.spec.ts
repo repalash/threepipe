@@ -2825,6 +2825,32 @@ test('agent-player', async({page}) => {
     expect((await gone).did[0]).toMatch(/^Not done: the person does not look at the page/)
     await page.evaluate(() => delete (document as any).hidden)
     expect((await tool('/state')).moves).toBe(before)
+    // names in any script, and of signs only
+    await page.evaluate(() => {
+        for (const name of ['开始', '设置', 'की', 'को', '★', '♥']) {
+            const button = document.getElementById('hud')!.appendChild(Object.assign(document.createElement('button'), {textContent: name, className: 'named'}))
+            button.onclick = () => { (window as any).pressedName = name }
+        }
+    })
+    for (const name of ['设置', 'को', '♥']) {
+        await tool('/do', {steps: [{tap: name}]})
+        expect(await page.evaluate(() => (window as any).pressedName)).toBe(name)
+    }
+    expect((await tool('/do', {steps: [{tap: '☂'}]})).did[0]).toMatch(/^Not done: there is no "☂"/)
+    await page.evaluate(() => document.querySelectorAll('.named').forEach(o => o.remove()))
+    // the picture has the canvas where it is on the page
+    await page.evaluate(() => { document.getElementById('canvas-container')!.style.width = '50%' })
+    await page.waitForTimeout(500)
+    const {image} = await tool('/screenshot')
+    const [beside, back] = await page.evaluate(async(src: string) => {
+        const img = Object.assign(new Image(), {src}), pen = document.createElement('canvas').getContext('2d')!
+        await img.decode()
+        pen.drawImage(img, img.width * 0.7, img.height * 0.6, 1, 1, 0, 0, 1, 1)
+        return [[...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)], getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number)]
+    }, image)
+    beside.forEach((v, i) => expect(Math.abs(v - back[i])).toBeLessThan(5))
+    await page.evaluate(() => { document.getElementById('canvas-container')!.style.width = '' })
+    await page.waitForTimeout(500)
     // what something covers cannot be pressed
     await page.getByRole('button', {name: 'Play with an AI'}).click()
     expect((await tool('/do', {steps: [{tap: 'lamp B2'}]})).did[0]).toMatch(/^Not done: "lamp B2" is behind "Play with an AI"/)

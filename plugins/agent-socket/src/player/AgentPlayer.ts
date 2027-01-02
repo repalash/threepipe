@@ -40,7 +40,7 @@ export interface AgentGame {
     hold(on: boolean): void
     /** The view was moved, as the person could have done it */
     looked(): void
-    /** The picture as it is now (a data URL) */
+    /** The picture in the canvas of `field` as it is now (a data URL) */
     shot(): Promise<string>
     /** More for the AI to know: how one does things here with a hand */
     hints?: string
@@ -56,7 +56,8 @@ interface Step {say?: string, why?: string, tap?: Where, right?: boolean, write?
 /** What the cursor goes to. `isAt` says whether a click there would get it */
 interface Target {id: string, page: () => Point, isAt: (el: Element | null) => boolean, control?: Control, thing?: AgentThing, bring?: () => Place}
 const round = (p: Point) => [Math.round(p.x), Math.round(p.y)]
-const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9+ ]/g, '').replace(/\s+/g, ' ').trim()
+/** Small letters without accents and signs, in any script (the vowels of Hindi or Thai are marks too, and stay) */
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]|[^\p{L}\p{M}\p{N}+ ]/gu, '').replace(/\s+/g, ' ').trim()
 
 export class AgentPlayer {
     protected _hand: AgentHand
@@ -288,7 +289,13 @@ export class AgentPlayer {
         const url = await this._game.shot(), img = new Image()
         await new Promise((resolve, reject) => Object.assign(img, {onload: resolve, onerror: reject, src: url}))
         const k = Math.min(1, Math.max(300, Math.min(1600, max)) / Math.max(innerWidth, innerHeight)), out = Object.assign(document.createElement('canvas'), {width: Math.round(innerWidth * k), height: Math.round(innerHeight * k)}), pen = out.getContext('2d')!
-        pen.drawImage(img, 0, 0, out.width, out.height)
+        // where the canvas is on the page, which may be only a part of it
+        const r = this._game.field.canvas.getBoundingClientRect()
+        for (const color of ['#fff', getComputedStyle(document.body).backgroundColor]) {
+            pen.fillStyle = color
+            pen.fillRect(0, 0, out.width, out.height)
+        }
+        pen.drawImage(img, r.left * k, r.top * k, r.width * k, r.height * k)
         sketch(pen, k)
         return {width: out.width, height: out.height, image: out.toDataURL('image/jpeg', 0.8)}
     }
@@ -366,7 +373,7 @@ export class AgentPlayer {
     /** The thing of that name; or the first of its kind, or whose name begins so */
     protected _thing(name: string): AgentThing | undefined {
         const all = this._game.things(), n = plain(name)
-        return all.find(o => plain(o.id) === n) ?? all.find(o => plain(o.id).startsWith(n)) ?? all.find(o => plain(o.kind) === n)
+        return all.find(o => o.id === name) ?? (n ? all.find(o => plain(o.id) === n) ?? all.find(o => plain(o.id).startsWith(n)) ?? all.find(o => plain(o.kind) === n) : undefined)
     }
     /** A button or a thing with this name, or a point of the page */
     protected _target(at: Where): Target {
@@ -376,9 +383,9 @@ export class AgentPlayer {
             const el = document.elementFromPoint(p.x, p.y), control = controls().find(o => o.el.contains(el))
             return {id: control?.id ?? round(p).join(', '), page: () => p, isAt: () => true, control}
         }
-        const name = plain(String(at)), all = controls(), control = all.find(o => plain(o.id) === name), thing = control ? undefined : this._thing(String(at))
+        const name = plain(String(at)), all = controls(), control = all.find(o => o.id === at) ?? (name ? all.find(o => plain(o.id) === name) : undefined), thing = control ? undefined : this._thing(String(at))
         if (thing) return {id: thing.id, thing, page: () => this._pageOf(thing), isAt: el => this._isField(el), bring: () => thing.at()}
-        const like = control ?? all.find(o => plain(o.id).startsWith(name)) ?? all.find(o => plain(o.text).includes(name))
+        const like = control ?? (name ? all.find(o => plain(o.id).startsWith(name)) ?? all.find(o => plain(o.text).includes(name)) : undefined)
         if (!like) throw new Error(`there is no "${at}" on the screen. ${windows().length ? `"${windows()[0].id}" lies in front: what it covers one cannot press.` : 'Look again: it may have another name now.'}`)
         // it may have moved, or be drawn again meanwhile
         const el = () => like.el.isConnected ? like.el : controls().find(o => o.id === like.id)?.el
