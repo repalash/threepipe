@@ -73,6 +73,7 @@ button.onclick = () => ai.open() // the window with the link
 ```
 
 - **The person** clicks *Make a link* and pastes the text into their AI chat. *Stop* takes the link back.
+  The link goes on working after the page is loaded again, unless the page has no `sessionStorage` (a sandboxed frame): then it needs a new one.
 - **The AI** has five tools: `look`, `do` (click, drag, write, move the view, wait, and say something meanwhile), `ask`, `state` and `screenshot`. It finds
   the buttons by itself. What something covers it cannot press.
 - **What a game can add**, all optional (`AgentGame`): `state` in numbers, `about` (explains a thing the first time that it is used), `hold` (the game stands
