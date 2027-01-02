@@ -732,7 +732,7 @@ export function buildSet(onEdit, select, roomData) {
             for (const [i, light] of bank.entries())
                 light.intensity *= i === 0 ? (furnished === 'foliage' ? 0.012 : furnished === 'blinds' ? 0.082 : 0.39) : 0.18
         }
-        s.extent = place ? 3.4 / place.scale : furnished ? 6.9 * d : Math.max(0.165, extent)
+        s.extent = place ? place.plan : furnished ? 6.9 * d : Math.max(0.165, extent)
         dirty = true
     }
     /** The light of the walk-in studio, for the equipment and the product in it */
@@ -798,7 +798,7 @@ export function buildSet(onEdit, select, roomData) {
             furnished === 'skylight'
                 ? [-0.29, -0.04, 15.65, 40, 1.38]
                 : place
-                  ? [0.42, 0.13, 3.3 / (place.scale * d), 50, 0.9]
+                  ? place.walk.map((x, i) => (i === 2 || i === 4 ? x / d : x))
                   : furnished
                   ? [-0.332, 0.118, 15.55, 41, 1.39]
                   : s.lamps[0]?.source && !wide && !macro
