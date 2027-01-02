@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Automatic Landmarks</title>
+<script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+<script type="module" src="./script.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;color-scheme:dark;background:#111618;color:#eef2f3;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1280px;padding:28px;margin:auto}header,nav,footer,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}h1{font-weight:580;font-size:clamp(26px,4vw,38px);letter-spacing:-1px;margin:0}
+p,small,details,footer{color:#adbdc4}small{font-size:13px}p{margin:4px 0 20px}button,select{font:inherit;background:#212a2e;border:1px solid #41525b;padding:9px 13px;border-radius:8px;cursor:pointer}
+button:disabled,select:disabled{opacity:.45;cursor:default}#run{background:#c3f891;color:#142519;font-weight:650;border-color:transparent}#save{margin-left:auto}
+#stage{position:fixed;left:-700px;top:0;width:640px;height:480px}#mcanvas{width:100%;height:100%}
+section,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+article{border-radius:12px;background:#1c2529;overflow:hidden}canvas{width:100%;display:block}.row{padding:10px 15px;font-size:14px}
+input{accent-color:#b4f884}label,summary{cursor:pointer}.metrics{grid-template-columns:repeat(4,1fr)}.metrics div{padding:10px 0;border-top:1px solid #41525b}strong{display:block;font-size:24px;font-weight:530;font-variant-numeric:tabular-nums}
+#status{color:#c3f891}#status[data-state=warning]{color:#ffd097}footer,details{font-size:14px}details{margin:16px 0}summary,a{color:#e4edf1}#photoTitle{overflow-wrap:anywhere}
+@media(max-width:740px){main{padding:14px}section{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}nav{gap:7px}button,select{font-size:14px;padding:8px}#save{margin:0}strong{font-size:20px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+<header><h1>Automatic landmarks</h1><select id="preset" aria-label="Experiment" disabled></select></header>
+<p>Find points shared by a model and a picture, discard inconsistent pairs and recover the camera.</p>
+<nav><button id="run" disabled>Find matches</button>
+<select id="offset" disabled aria-label="Starting offset"><option value="1">Rough start</option><option value="0.5">Closer start</option><option value="3">Farther start</option></select>
+<button id="open" disabled>Open photo</button><input id="file" type="file" accept="image/jpeg,image/png" hidden>
+<button id="reset" disabled>Reset</button><button id="save" disabled>Save JSON</button></nav>
+<section>
+<article><div class="row"><b id="title">Starting view</b><label><input type="checkbox" id="fitted" disabled> Fitted view</label></div><canvas id="model" width="640" height="480"></canvas></article>
+<article><div class="row"><b id="photoTitle">Reference</b><label><input type="checkbox" id="marks" checked disabled> Show inliers</label></div><canvas id="photo" width="640" height="480"></canvas></article>
+</section>
+<div class="metrics">
+<div><small>Inliers / candidates</small><strong id="count">—</strong></div>
+<div><small>Rotation error</small><strong id="angle">—</strong></div>
+<div><small>Position error</small><strong id="distance">—</strong></div>
+<div><small>Matching + pose</small><strong id="elapsed">—</strong></div>
+</div>
+<footer><span role="status" id="status">Preparing views…</span><span>640 × 480 · <span id="reference">Fixed lens</span></span></footer>
+<details><summary>What the measurements mean</summary>
+<p>Green dots are accepted pairs. A larger dot means higher confidence. Toggle Fitted view to compare with the start.
+The camera errors compare against the benchmark poses. The three photos have approximate poses from the same scan as the textured model. Reprojection RMS measures agreement within the accepted pairs.
+Time excludes rendering, asset download and image decoding. Try the blank image or wrong model to see the refusal.</p>
+<p>Open photo uses the selected model, starting view and lens. Use a 4:3 image of that object. Local files stay on this device and have no known camera error.</p>
+</details>
+<small>Feature detection and consensus adapted from <a href="https://github.com/inspirit/jsfeat">JSFeat</a> · <a href="https://github.com/Matt1Up/drone-building-scans-dataset">Drone Building Scans</a> by Matthew Guertin · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · resized photos and simplified model</small>
+</main>
+</body></html>

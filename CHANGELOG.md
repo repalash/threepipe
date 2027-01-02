@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Automatic landmarks](https://threepipe.org/examples/#automatic-landmarks/) matches visible 3D points to picture pixels from a rough camera pose and rejects views with insufficient agreement.
 - [Generator fit](https://threepipe.org/examples/#generator-fit/) calibrates reference views and fits selected numeric RuntimeGeneratorPlugin controls to their silhouettes. The example compares a hall, a house and a mismatched villa.
 - [Photo fit](https://threepipe.org/examples/#photo-fit/) isolates a product on a plain background, extracts edges, and fits the example camera without reference landmarks. Export the mask and measurements or open a local image.
 - [Reference fit](https://threepipe.org/examples/#reference-fit/) aligns a perspective camera to landmarks, then searches for lens and shutter positions that reduce the pixel difference. The example exports the fitted view and search history.

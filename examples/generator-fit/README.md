@@ -1,5 +1,8 @@
 # Generator fit
 
+**Good for** fitting the dimensions of a generated object to silhouettes from one or more calibrated cameras.<br>
+**Limit** It cannot invent geometry missing from the generator or judge visual quality.
+
 Run `npm run build:all`, `npm run build:generators` and `npm run serve`. Open `/examples/generator-fit/`. Choose the number of reference views, enable the controls to search and click **Fit generator**. Orange shows missing silhouette, cyan shows excess. **Save JSON** records the selected metadata, calibrated poses, landmark errors, every distinct trial, its per-view overlap and timing, and the winning patch.
 
 | Experiment | Reference | Candidate |

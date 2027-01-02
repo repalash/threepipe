@@ -1,6 +1,9 @@
 # Reference fit
 
-This experiment builds on ThreePipe PR #506 at `9a8bfa209363a572a133bb792e1f6a8d4659c0c6`. Run `npm run build:all`, then `npm run serve`. Open `/examples/reference-fit/`. The three presets generate independent synthetic targets with different angles and part positions. Save JSON records the input points, fitted view, tested parameter combinations and scores. No portrait data is included.
+**Good for** estimating a camera from known 3D points and their pixels, then tuning shape parameters.<br>
+**Limit** It cannot discover the point pairs or judge the artistic quality of a result.
+
+Run `npm run build:all`, then `npm run serve`. Open `/examples/reference-fit/`. The three presets generate independent synthetic targets with different angles and part positions. Save JSON records the input points, fitted view, tested parameter combinations and scores.
 
 ## Using another model
 
