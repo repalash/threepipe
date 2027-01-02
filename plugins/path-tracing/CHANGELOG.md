@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Lamps (point, spot, directional and area lights) and the environment map lit rough surfaces up to a quarter too little: the surface shadowed itself
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
