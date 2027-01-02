@@ -133,8 +133,10 @@ const glb = await viewer.exportScene()
 
 ### With a coding agent
 
-Give it [threepipe.org/llms.txt](https://threepipe.org/llms.txt), or start from
-[this prompt](https://threepipe.org/guide/getting-started.html#start-with-an-agent).
+Give it [threepipe.org/llms.txt](https://threepipe.org/llms.txt) (or [llms-full.txt](https://threepipe.org/llms-full.txt),
+all the docs in one file), or start from [this prompt](https://threepipe.org/guide/getting-started.html#start-with-an-agent).
+The npm package has an [Agent Skill](https://agentskills.io/); for Claude Code to load it in a project:
+`mkdir -p .claude/skills && ln -s ../../node_modules/threepipe/skills/threepipe .claude/skills/threepipe`.
 
 ## Made with threepipe
 

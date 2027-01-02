@@ -1,4 +1,14 @@
 import {defineConfig} from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
+
+function absoluteLinks<T>(items: T): T {
+  if (Array.isArray(items)) return items.map(absoluteLinks) as T
+  if (!items || typeof items !== 'object') return items
+  const item = {...items} as {link?: string, items?: unknown}
+  if (item.link && !/^(\/|https?:)/.test(item.link)) item.link = '/' + item.link
+  if (item.items) item.items = absoluteLinks(item.items)
+  return item as T
+}
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
@@ -9,6 +19,36 @@ export default defineConfig({
   description: "The open cloud for 3D: an asset catalog, a drive, a photo studio for 3D models, and a framework on three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
+  },
+  vite: {
+    // llms.txt, llms-full.txt and a Markdown copy of each page, for agents
+    plugins: [llmstxt({
+      domain: 'https://threepipe.org',
+      // the sidebar's links have no leading slash, which the plugin needs to match them to the pages
+      sidebar: (sidebar) => absoluteLinks(sidebar),
+      customLLMsTxtTemplate: `# threepipe
+
+> A 3D web framework built on three.js: load a model, add plugins, render. Rendering, materials, post-processing,
+> importers and exporters, UI and editors come as plugins.
+
+## Use threepipe
+
+- \`npm install threepipe\`, or start a project with \`npm create threepipe@latest\`.
+- Import three.js classes from \`threepipe\`: it bundles its own three.js (the fork \`three-modded\`). With an import map,
+  map \`three\` to threepipe too.
+- Use threepipe's viewer, plugins and classes (\`ThreeViewer\`, \`PhysicalMaterial\`, the plugins below) instead of
+  writing the same feature again in plain three.js.
+
+## For agents
+
+- All of these docs in one file: https://threepipe.org/llms-full.txt
+- The examples and how to get their source: https://threepipe.org/examples/llms.txt
+- API reference: https://threepipe.org/docs/
+- In the npm package, an Agent Skill: \`node_modules/threepipe/skills/threepipe/SKILL.md\`
+
+{toc}
+`,
+    })],
   },
   // the threepipe logo's icons (website/public, made by npm run brand:icons), under the site's base: `head` links are
   // not rebased, and a preview built with --base had none
