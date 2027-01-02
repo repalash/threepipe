@@ -2,6 +2,7 @@ import {AViewerPluginSync, IViewerEvent, Plane, Raycaster, ThreeViewer, UiObject
 import {AgentGame, AgentPlayer} from './AgentPlayer'
 import {AgentField} from './hand'
 import {agentPanel} from './panel'
+import {textOf} from './screen'
 
 /** What a game says of itself: its name and what it is. The rest has a default, see {@link agentGame} */
 export type AgentGameOptions = Partial<AgentGame> & Pick<AgentGame, 'name' | 'is'>
@@ -52,7 +53,7 @@ export function agentGame(viewer: ThreeViewer, options: AgentGameOptions): Agent
         room: () => ({top: 0, bottom: 0}),
         screen: () => ({
             selected: [], pointer: matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse',
-            says: [...document.querySelectorAll<HTMLElement>('[role=status]:not(#agent-hand *)')].map(o => o.innerText.trim()).filter(Boolean).join(' '),
+            says: [...document.querySelectorAll<HTMLElement>('[role=status]')].map(o => textOf(o, 300)).filter(Boolean).join(' '),
         }),
         things: () => [],
         top: () => ({}),

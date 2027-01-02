@@ -23,8 +23,8 @@ const line = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').tr
 let WINDOWS = 'main, section, dialog, [role=dialog]'
 /** What on this page is a window that lies over the rest, and a part that belongs together (selectors) */
 export function reads(isWindow: string) { WINDOWS = isWindow }
-/** What nobody else shall read or press: `data-private` on it, or around it */
-const isPrivate = (el: Element) => !!el.closest('[data-private]')
+/** What nobody else shall read or press: `data-private` on it, or around it. What its own cursor says and asks is for the person too */
+const isPrivate = (el: Element) => !!el.closest('[data-private], #agent-hand')
 
 function isVisible(el: Element): boolean {
     const r = el.getBoundingClientRect()
@@ -40,11 +40,13 @@ export function pressAt(el: Element): Spot | undefined {
     return undefined
 }
 const nameOf = (el: Element) => {
+    if (isPrivate(el)) return ''
     const head = el.matches('h1, h2, h3') ? el : el.querySelector('h1, h2, h3, legend')
     return line(el.getAttribute('aria-label')) || (head ? textOf(head as HTMLElement, 60) : '') || line(el.id)
 }
 /** What is written there, without what is private */
-function textOf(el: HTMLElement, longest: number, without = ''): string {
+export function textOf(el: HTMLElement, longest: number, without = ''): string {
+    if (isPrivate(el) || !isVisible(el)) return ''
     const out: string[] = [], walk = (n: Node) => {
         if (n.nodeType === 3) out.push(n.textContent ?? '')
         else if (n instanceof HTMLElement && !n.hidden && !isPrivate(n) && n.tagName !== 'TEXTAREA' && !(without && n.matches(without)) && isVisible(n)) {
@@ -61,7 +63,7 @@ function textOf(el: HTMLElement, longest: number, without = ''): string {
 export function controls(): Control[] {
     const names = new Map<string, number>()
     return [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button]')].flatMap((el): Control[] => {
-        if (isPrivate(el) || el.closest('#agent-hand') || (el as HTMLButtonElement).disabled || !isVisible(el)) return []
+        if (isPrivate(el) || (el as HTMLButtonElement).disabled || !isVisible(el)) return []
         const at = pressAt(el)
         if (!at) return []
         const input = el instanceof HTMLInputElement ? el : undefined, text = textOf(el, 160)
@@ -77,11 +79,11 @@ export function controls(): Control[] {
     })
 }
 /** The windows that lie over the rest, the one in front first */
-export const windows = (): OpenWindow[] => [...document.querySelectorAll<HTMLElement>(WINDOWS)].filter(el => !el.hidden && isVisible(el) && line(el.textContent)).reverse().map(el => ({id: nameOf(el.querySelector('h1, h2') ?? el) || nameOf(el), el, text: textOf(el, 700)}))
-/** What is at this point of the page, and what that belongs to */
-export function inFront(p: Spot): {el: Element | null, name: string} {
+export const windows = (): OpenWindow[] => [...document.querySelectorAll<HTMLElement>(WINDOWS)].filter(el => !el.hidden && isVisible(el) && !isPrivate(el) && line(el.textContent)).reverse().map(el => ({id: nameOf(el.querySelector('h1, h2') ?? el) || nameOf(el), el, text: textOf(el, 700)}))
+/** What is at this point of the page, and what that belongs to. `mine`: nobody else may press it */
+export function inFront(p: Spot): {el: Element | null, name: string, mine: boolean} {
     const el = document.elementFromPoint(p.x, p.y), box = el?.closest(WINDOWS), part = el?.closest('[aria-label], [role=group]')
-    return {el, name: box ? nameOf(box.querySelector('h1, h2') ?? box) || nameOf(box) : part ? nameOf(part) : ''}
+    return {el, mine: !!el && isPrivate(el), name: box ? nameOf(box.querySelector('h1, h2') ?? box) || nameOf(box) : part ? nameOf(part) : ''}
 }
 
 /** The pointer of this hand */
@@ -99,7 +101,7 @@ function send(el: Element, e: PointerEvent) {
 /** A click at this point, on whatever is in front there */
 export function press(p: Spot, how: {pointer: 'mouse' | 'touch', right?: boolean}) {
     const el = document.elementFromPoint(p.x, p.y)
-    if (!el) return
+    if (!el || isPrivate(el)) return
     const button = how.right ? 2 : 0, all = {clientX: p.x, clientY: p.y, bubbles: true, cancelable: true, pointerId: HAND, pointerType: how.pointer, isPrimary: true, button}
     send(el, new PointerEvent('pointerdown', {...all, buttons: how.right ? 2 : 1}))
     send(el, new PointerEvent('pointerup', {...all, buttons: 0}))
@@ -109,7 +111,7 @@ export function press(p: Spot, how: {pointer: 'mouse' | 'touch', right?: boolean
 /** Pressed here, moved along and let go of there. `at` gives the place at every moment; `along` moves the cursor to the next one */
 export async function drag(along: (() => Promise<void>)[], at: () => Spot, pointer: 'mouse' | 'touch') {
     const from = at(), el = document.elementFromPoint(from.x, from.y)
-    if (!el) return
+    if (!el || isPrivate(el)) return
     const moves = (type: string, buttons: number) => { const p = at(); send(el, new PointerEvent(type, {clientX: p.x, clientY: p.y, bubbles: true, cancelable: true, pointerId: HAND, pointerType: pointer, isPrimary: true, button: 0, buttons})) }
     moves('pointerdown', 1)
     const timer = setInterval(() => moves('pointermove', 1), 30)

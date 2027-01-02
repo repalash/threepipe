@@ -404,7 +404,9 @@ export class AgentPlayer {
             await this._hand.bring(to.bring, far)
         }
         await this._hand.to(to.page)
-        const p = to.page(), {el, name} = inFront(p)
+        const p = to.page(), {el, name, mine} = inFront(p)
+        if (!this._session) throw new Error('the person ended this.')
+        if (mine) throw new Error(`what is at "${to.id}" is only for the person to press.`)
         if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) throw new Error(`"${to.id}" is not on the screen: the person moves the view just now.`)
         if (!to.isAt(el)) throw new Error(`"${to.id}" is behind "${name || 'something'}". ${windows().length ? 'Close that window first, if the person does not need it.' : 'Move the view, or tap another point.'}`)
     }

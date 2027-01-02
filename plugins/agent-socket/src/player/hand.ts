@@ -61,6 +61,8 @@ export class AgentHand {
     name = 'AI'
     /** What it explains, in place of its name */
     protected _title = ''
+    /** Ends the question that it asks now, without an answer */
+    protected _asks?: () => void
     /** So far its words are moved to be on the page */
     protected _shift = [0, 0]
 
@@ -85,7 +87,12 @@ export class AgentHand {
         this._el.hidden = !on
         if (on) this._busy = this._time
         this._follows = undefined
-        if (!on) this._at = {x: innerWidth + 60, y: innerHeight * 0.4}
+        if (on) return
+        // it goes: nobody waits for an answer, or for it to arrive
+        this._asks?.()
+        this._view?.done(false)
+        this._way?.done()
+        this._at = {x: innerWidth + 60, y: innerHeight * 0.4}
     }
     /** Where it is on the page */
     get at(): Point { return {...this._at} }
@@ -104,17 +111,17 @@ export class AgentHand {
         this._said.lasts = seconds
         return new Promise(resolve => {
             const end = (answer?: string) => {
+                clearTimeout(timer)
+                this._asks = undefined
                 this._choices.replaceChildren()
                 this._said.lasts = 0
                 resolve(answer)
             }
             const timer = setTimeout(() => end(), seconds * 1000)
+            this._asks = end
             this._choices.replaceChildren(...options.slice(0, 4).map(o => {
                 const b = Object.assign(document.createElement('button'), {type: 'button', textContent: o.slice(0, 40)})
-                b.onclick = () => {
-                    clearTimeout(timer)
-                    end(o)
-                }
+                b.onclick = () => end(o)
                 return b
             }))
         })

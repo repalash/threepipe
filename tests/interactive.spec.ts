@@ -2812,9 +2812,39 @@ test('agent-player', async({page}) => {
     await page.getByRole('button', {name: 'Play with an AI'}).click()
     expect((await tool('/do', {steps: [{tap: 'lamp B2'}]})).did[0]).toMatch(/^Not done: "lamp B2" is behind "Play with an AI"/)
 
+    await page.locator('#agent-player').getByRole('button', {name: 'Close'}).click()
+    // what is private it neither reads nor presses, also not by a point of the page
+    await page.evaluate(() => {
+        const w = window as any, button = document.getElementById('new-game')!
+        document.querySelector('#hud [role=status]')!.insertAdjacentHTML('beforeend', '<span data-private> PIN 1234</span>')
+        button.dataset.private = ''
+        button.addEventListener('click', () => { w.pressedPrivate = true })
+    })
+    const at = (await page.locator('#new-game').boundingBox())!
+    expect((await tool('/do', {steps: [{tap: [at.x + 20, at.y + 20]}]})).did[0]).toMatch(/^Not done: .* only for the person to press/)
+    expect(JSON.stringify(await tool('/look'))).not.toMatch(/PIN 1234|New game/)
+    expect(await page.evaluate(() => (window as any).pressedPrivate)).toBeUndefined()
+
+    // Stop, while it explains something: the game goes on at once
+    await page.evaluate(() => {
+        const w = window as any, player = w.threeViewers[0].getPlugin('AgentPlayerPlugin').player
+        w.held = []
+        player._game.hold = (on: boolean) => w.held.push(on)
+        player._explained.clear()
+    })
+    const unfinished = tool('/do', {steps: [{tap: 'lamp A3'}]})
+    await expect(page.getByRole('button', {name: 'Not this'})).toBeVisible()
+    await page.getByRole('button', {name: 'Play with an AI'}).click()
     await page.getByRole('button', {name: 'Stop'}).click()
+    expect((await unfinished).did[0]).toMatch(/^Not done/)
+    expect(await page.evaluate(() => (window as any).held.slice(0, 2))).toEqual([true, false])
     await expect.poll(async() => page.evaluate(() => [(window as any).revoked, (window as any).sessionClosed])).toEqual(['as_test', true])
     await expect(page.locator('#agent-hand')).toBeHidden()
+    // and Stop while its cursor is on the way, which ends the call too
+    await page.evaluate(async() => (window as any).threeViewers[0].getPlugin('AgentPlayerPlugin').player.connect())
+    const onTheWay = tool('/do', {steps: [{point: 'lamp A1'}]})
+    await page.evaluate(() => new Promise<void>(resolve => setTimeout(() => { (window as any).threeViewers[0].getPlugin('AgentPlayerPlugin').player.stop(); resolve() }, 200)))
+    expect((await onTheWay).did[0]).toBe('Not done: the person ended this.')
     // and nothing of it stays when the plugin goes
     await page.evaluate(() => { const v = (window as any).threeViewers[0]; v.removePluginSync(v.getPlugin('AgentPlayerPlugin')) })
     await expect(page.locator('#agent-hand, #agent-player')).toHaveCount(0)
