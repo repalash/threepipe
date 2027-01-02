@@ -27,10 +27,10 @@ export async function create(gl, config, samples = 4) {
             void main(){vec3 c=max(textureLod(light,v,0.).rgb*exposure,0.);gl_FragColor=vec4(pow(c/(knee+c),gamma),1.);}`,
     })
     const sheet = new T.FullScreenQuad(film)
-    function put(light, exposure, rt) {
+    function put(light, exposure, rt, face) {
         film.uniforms.light.value = light
         film.uniforms.exposure.value = exposure
-        gl.setRenderTarget(rt)
+        gl.setRenderTarget(rt, face)
         sheet.render(gl)
     }
     /** What a mirror or a screen of the room shows: the room and the product, on film */
@@ -42,17 +42,35 @@ export async function create(gl, config, samples = 4) {
         aim.draw?.(camera, draft)
         put(draft.texture, config.exposure ?? 1, rt)
     }
+    /** What one sees from a point all around, without the product, on film: for the metals of a room */
+    function shootAround(at, cube) {
+        const six = new T.CubeCamera(0.03, config.far ?? 120, cube),
+            {width} = cube
+        six.coordinateSystem = gl.coordinateSystem
+        six.updateCoordinateSystem()
+        if (draft.width !== width || draft.height !== width) draft.setSize(width, width)
+        six.children.forEach((face, i) => {
+            face.position.copy(at)
+            face.updateMatrixWorld()
+            gl.setRenderTarget(draft)
+            gl.clear()
+            gl.render(scene, face)
+            put(draft.texture, config.exposure ?? 1, cube, i)
+        })
+        gl.setRenderTarget(null)
+    }
     const {aim, aimProduct, lampShadows, surroundings, ownShadow} = shared(gl, scene, u, lit, {
         subject,
         open: o => room.open?.(o),
         own: o => !!room.lamp?.includes(o),
         reflect: (camera, around) => room.reflect?.(camera, shoot, around),
+        far: config.far,
     })
     function refresh() {
         const shown = subject.visible
         subject.visible = false // the product draws itself into the pictures
-        room.refresh?.(gl, shoot, aim)
-        if (room.sun) ownShadow(u.L.value)
+        if (room.sun) ownShadow(u.L.value) // first: the pictures of the room have it
+        room.refresh?.(gl, shoot, aim, shootAround)
         subject.visible = shown
     }
     return {
@@ -62,6 +80,8 @@ export async function create(gl, config, samples = 4) {
         camera: room.camera,
         refresh,
         productShadow: refresh,
+        /** The colour of the main light now, as a share of what it is where the first lamp begins */
+        cast: () => room.cast?.() ?? [1, 1, 1],
         sunSeen: length => room.sunSeen?.(gl, aim.center, length) ?? 1,
         expose(camera, w, h, turn = 0, aside = []) {
             const n = turn ? 0 : samples

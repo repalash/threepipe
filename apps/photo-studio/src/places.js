@@ -122,6 +122,28 @@ export const places = {
         power: 'key',
         bg: '#d8486a',
     },
+    rooftop: {
+        ...hall,
+        name: 'Rooftop',
+        short: 'Rooftop',
+        files: 'https://files.threepipe.org/a/f6dd21bb7e998795/',
+        load: async () => (await import('./studios/rooftop.js')).rooftop,
+        stand: [0, 0.48, 0],
+        top: 0.7,
+        floor: 0.002,
+        room: 2,
+        low: [-8.5, 0, -9.5],
+        high: [8.5, 7, 9.5],
+        front: -9.3,
+        cut: 3,
+        plan: 5,
+        walk: [0.35, 0.1, 4.6, 58, 0.4],
+        key: ['Sun', 161.11986246766224, 11.503368932353021, 3.4, 0.8, 0.8, 4.4, '#ff8a37'],
+        light: [161.11986246766224, 11.503368932353021],
+        night: true, // the sun can set
+        power: 'key',
+        bg: '#b98a6a',
+    },
     villa: {
         ...hall,
         name: 'Mediterranean Villa',
@@ -178,6 +200,7 @@ export async function openPlace(id, gl, samples = 4) {
         unit = 1,
         glass = false,
         reached = 1,
+        cast = [1, 1, 1],
         turn = 0,
         sun = '',
         others = '',
@@ -239,6 +262,7 @@ export async function openPlace(id, gl, samples = 4) {
         fn()
         subject.visible = false
         reached = studio.sunSeen(unit)
+        cast = studio.cast()
     }
     return {
         id,
@@ -299,6 +323,10 @@ export async function openPlace(id, gl, samples = 4) {
         get reached() {
             return reached
         },
+        /** The colour of the sun at its height, red, green and blue, as a share of what the first lamp begins with */
+        get cast() {
+            return cast
+        },
         /**
          * Puts the product on its stand, and the sun where the first lamp is. `settled`: also what takes longer, the new surroundings.
          * Answers with `{moved}`, when the light in the room is another one.
@@ -358,7 +386,9 @@ export async function openPlace(id, gl, samples = 4) {
             sun = now
             const [, angle, elevation, , , , ev] = spot.key,
                 a = T.MathUtils.degToRad(spot.light[0] + l.angle - angle),
-                b = T.MathUtils.degToRad(T.MathUtils.clamp(spot.light[1] + l.elevation - elevation, 2, 89))
+                high = spot.light[1] + l.elevation - elevation,
+                // outside it gets dark below the horizon: three degrees for one of the lamp, whose slider ends at -8
+                b = T.MathUtils.degToRad(T.MathUtils.clamp(spot.night && high < 0 ? 3 * high : high, spot.night ? -30 : 2, 89))
             u.L.value.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
             u[spot.power].value = on ? noon.power * 2 ** (l.ev - ev) : 0
             const tint = new T.Color(l.color)
@@ -406,7 +436,7 @@ export async function openPlace(id, gl, samples = 4) {
                 eye.copy(camera, false)
                 eye.position.multiplyScalar(scale).add(origin)
                 eye.near = T.MathUtils.clamp(camera.position.length() * scale * 0.1, 0.002, 0.025)
-                eye.far = 120
+                eye.far = config.far ?? 120
             }
             eye.updateProjectionMatrix()
             eye.updateMatrixWorld()

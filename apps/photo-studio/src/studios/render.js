@@ -606,5 +606,5 @@ export async function create(gl,config={},samples=4){
  }
  for(const name of ['Camera','Head','Lead'])layers[name].visible=false // the camera is the person's
  const gear=['Grip','Flag','Cart',...Array.from({length:8},(_,i)=>'Stand'+i)].map(name=>layers[name]).filter(o=>o.children.length)
- return {lampShadows,aim,aimProduct,productShadow,expose,develop,surroundings,sunSeen,scene,final,u,layers,refresh,subject:layers.Subject,gear,plinth:layers.Shoot.children.filter(o=>o.userData.finish==='stone')}
+ return {lampShadows,aim,aimProduct,productShadow,expose,develop,surroundings,sunSeen,cast:()=>[1,1,1],scene,final,u,layers,refresh,subject:layers.Subject,gear,plinth:layers.Shoot.children.filter(o=>o.userData.finish==='stone')}
 }
