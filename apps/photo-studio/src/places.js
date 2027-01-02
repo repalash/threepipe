@@ -9,6 +9,7 @@ const hall = {
     stand: [4.5, 0.856, 2.7],
     top: 0.4,
     room: 2.2,
+    ground: 0,
     low: [0, 0, 0],
     high: [9, 4.8, 12],
     front: 0.95,
@@ -20,7 +21,7 @@ export const places = {
     // `files`: its textures, light data and picture. `load`: its room, when it is opened (studios/)
     // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it, its height or a place. `room`: how large one can be
     // `key`: the first lamp, which is the sun or the main lamp of the room: [angle, elevation, distance, width, height, EV, colour]
-    // `low`, `high`: the corners of the room. `front`: how close to the back wall a photo is taken. `cut`: the height of its plan, which shows
+    // `ground`: what the lamps and the camera stand on. `low`, `high`: the corners of the room. `front`: how close to the back wall a photo is taken. `cut`: the height of its plan, which shows
     // `plan` metres around the product; `walk`: how one first stands in the set view:
     // the angle around the product and above it, metres from it, the field of view, and the height looked at, above the ground of the product
     // `light`: where that light comes from in the room, when the lamp is there; `power`: what it drives
@@ -58,6 +59,27 @@ export const places = {
         light: [-68.7, 60.6],
         power: 'overhead',
         bg: '#17171a',
+    },
+    atelier: {
+        ...hall,
+        name: 'Jewellery Atelier',
+        short: 'Jewellery atelier',
+        files: 'https://files.threepipe.org/a/663e7c50a34b8ec5/',
+        load: async () => (await import('./studios/atelier.js')).atelier,
+        stand: [1.8, 0.8822, 0.48],
+        top: 0.2,
+        floor: [1.8, 0.8702, 0.6],
+        room: 0.5,
+        ground: 0.87,
+        high: [3.6, 2.65, 3.4],
+        front: 0.345,
+        cut: 1.34,
+        plan: 1.1,
+        walk: [0.5, 0.42, 1, 50, 0.08],
+        key: ['Side panel', 90, 30, 1.3, 2.5, 2.1, -2.7, '#ffe5c8'],
+        light: [90, 30],
+        power: 'key',
+        bg: '#2a2320',
     },
     automotive: {
         ...hall,
@@ -170,7 +192,7 @@ export const unitIn = (id, d) => Math.min(d, places[id].room)
 export async function openPlace(id, gl, samples = 4) {
     const spot = places[id],
         config = {...(await spot.load()), files: spot.files},
-        {create} = await (config.film ? import('./studios/hall.js') : import('./studios/render.js')),
+        {create} = await (config.build ? import('./studios/hall.js') : import('./studios/render.js')),
         studio = await create(gl, config, samples),
         {scene: room, subject, u} = studio
     subject.clear()
@@ -269,7 +291,7 @@ export async function openPlace(id, gl, samples = 4) {
         studio,
         /** The floor of the room, as the product has it */
         get floorY() {
-            return -origin.y / scale
+            return (spot.ground - origin.y) / scale
         },
         /** The plinth or the floor below the product, in metres of the product: [width, height] */
         get stand() {
