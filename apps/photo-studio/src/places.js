@@ -3,11 +3,60 @@
 // curve. Lamp 1 is the sun of the room, and the product is lit by the room too: the environment `place:<id>` is what one sees from its stand.
 import * as T from 'threepipe'
 import {loft} from './studios/loft.js'
+import {black, white} from './studios/stages.js'
+import {villa} from './studios/villa.js'
 
 const v = (...a) => new T.Vector3(...a)
+/** Of every room so far: the plinth in the middle of a floor of 9 by 12 metres, and how close to the back wall a photo is taken */
+const hall = {stand: [4.5, 0.856, 2.7], top: 0.4, room: 2.2, size: [9, 4.8, 12], cut: 3.2, front: 0.95}
 export const places = {
-    // `stand`: the middle of the plinth's top, in metres. `floor`: where a product too large for the plinth stands, and how large it can be
-    loft: {name: 'Daylight Loft', short: 'Daylight loft', config: loft, stand: [4.5, 0.856, 2.7], top: 0.4, floor: [4.5, 0.006, 2.7], room: 2.2, size: [9, 4.8, 12], cut: 3.2, front: 0.95},
+    // `stand`: the middle of the plinth's top, in metres. `floor`: the ground for a product too large for it. `room`: how large one can be
+    // `key`: the first lamp, which is the sun or the main lamp of the room: [angle, elevation, distance, width, height, EV, colour]
+    // `light`: where that light comes from in the room, when the lamp is there; `power`: what it drives
+    loft: {
+        ...hall,
+        name: 'Daylight Loft',
+        short: 'Daylight loft',
+        config: loft,
+        floor: 0.006,
+        key: ['Afternoon sun', -68.6942, 17, 3.4, 0.8, 0.8, 5, '#ffd8ab'],
+        light: [-68.6942, 17],
+        power: 'daylight',
+    },
+    white: {
+        ...hall,
+        name: 'White Cyclorama',
+        short: 'White cyclorama',
+        config: white,
+        floor: 0.006,
+        key: ['Overhead softbox', 0, 78.3, 6, 6.6, 4.4, -1.7, '#ffffff'],
+        light: [-68.7, 60.6],
+        power: 'overhead',
+        bg: '#eeeeec',
+    },
+    black: {
+        ...hall,
+        name: 'Black Stage',
+        short: 'Black stage',
+        config: black,
+        floor: 0.006,
+        key: ['Overhead softbox', 0, 78.3, 6, 6.6, 4.4, -1.7, '#fff1e0'],
+        light: [-68.7, 60.6],
+        power: 'overhead',
+        bg: '#17171a',
+    },
+    villa: {
+        ...hall,
+        name: 'Mediterranean Villa',
+        short: 'Seaside villa',
+        config: villa,
+        floor: 0.002,
+        key: ['Sun over the sea', 167.8, 17, 3.4, 0.8, 0.8, 3.7, '#ffebd9'],
+        light: [167.8, 17],
+        power: 'overhead',
+        front: 0.35,
+        bg: '#d8cfc2',
+    },
 }
 export const placeIDs = Object.keys(places)
 export const placePicture = id => places[id].config.files + 'picture.webp'
@@ -27,6 +76,7 @@ export async function openPlace(id, gl, samples = 4) {
     const plinth = layers.Shoot.children.filter(o => o.userData.finish === 'stone')
     layers.Subject.clear()
     layers.Subject.visible = false
+    const noon = {power: u[spot.power].value, tint: u.sunTint.value.clone(), lamp: new T.Color(spot.key[7])}
     const eye = new T.PerspectiveCamera(), // the camera in metres of the room
         seen = new T.PerspectiveCamera(), // a camera of the room in metres of the product: the same picture, the same depths
         behind = new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false}),
@@ -178,9 +228,17 @@ export async function openPlace(id, gl, samples = 4) {
                 stood = where
                 shadow = true
                 scale = unit / d
-                origin.fromArray(small ? spot.stand : spot.floor)
+                origin.fromArray(spot.stand)
+                if (!small) origin.y = spot.floor
+                if (u.plinth.value !== +small) sun = '' // the shadows of the room are others without it
+                u.plinth.value = +small
                 for (const o of plinth) o.visible = small
                 this.setProduct(root)
+                const {softbox} = spot.config
+                if (softbox) {
+                    u.lampSize.value[7].set(...softbox.size)
+                    studio.lampShadows(7, v(...softbox.at), v(0, -1, 0))
+                }
                 studio.aimProduct(origin.clone().add(v(0, unit / 2, 0)), unit, origin.y)
             }
             // The other lamps light the room as well
@@ -212,11 +270,13 @@ export async function openPlace(id, gl, samples = 4) {
                 return {moved: elsewhere || relit}
             }
             sun = now
-            const a = T.MathUtils.degToRad(l.angle),
-                b = T.MathUtils.degToRad(Math.max(2, l.elevation))
+            const [, angle, elevation, , , , ev] = spot.key,
+                a = T.MathUtils.degToRad(spot.light[0] + l.angle - angle),
+                b = T.MathUtils.degToRad(T.MathUtils.clamp(spot.light[1] + l.elevation - elevation, 2, 89))
             u.L.value.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
-            u.daylight.value = on ? 3.56 * 2 ** (l.ev - SUN) : 0
-            u.sunTint.value.set(l.color)
+            u[spot.power].value = on ? noon.power * 2 ** (l.ev - ev) : 0
+            const tint = new T.Color(l.color)
+            for (const c of ['r', 'g', 'b']) u.sunTint.value[c] = noon.tint[c] * (tint[c] / noon.lamp[c])
             withSubject(studio.refresh)
             return {moved: true}
         },
@@ -279,13 +339,11 @@ export async function openPlace(id, gl, samples = 4) {
         warm: () => gl.compileAsync(room, eye),
     }
 }
-/** The power of lamp 1, in EV, at which the sun is as strong as the studio was made for */
-const SUN = 5
-/** The lighting of each studio. The room itself is the fill, so there are few lamps. */
+/** The lighting of each studio: its first lamp. The room itself is the fill. */
 export function makePlaces(panel, rig, settings, last) {
-    const add = (id, bg, lamps) => {
-        rig(places[id].name, bg, 1, lamps, 0, 0, 'paper', 0.5, 0)
+    for (const [id, {name, bg = '#d9ccb8', key}] of Object.entries(places)) {
+        const sun = {...panel(...key), kind: 'spot', pattern: 0, cone: 60, feather: 0.1, shift: 0, roll: 0}
+        rig(name, bg, 1, [key[4] > 1 ? {...panel(...key), kind: 'silk'} : sun], 0, 0, 'paper', 0.5, 0)
         Object.assign(settings.get(last()), {place: id, room: placeRoom(id)})
     }
-    add('loft', '#d9ccb8', [{...panel('Afternoon sun', -68.6942, 17, 3.4, 0.8, 0.8, SUN, '#ffd8ab'), kind: 'spot', pattern: 0, cone: 60, feather: 0.1, shift: 0, roll: 0}])
 }

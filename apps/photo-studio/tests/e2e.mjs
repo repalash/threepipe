@@ -313,7 +313,7 @@ const scenarios = {
         const ctx = await browser.newContext({viewport: {width: 1100, height: 420}}), page = await open(ctx)
         const room = () => page.$eval('#room', e => e.textContent)
         await click(page, '#rail [data-panel=set]')
-        equal(await page.$$eval('#setTiles button', b => b.length), 15, 'four studios, ten sets and a walk-in studio')
+        equal(await page.$$eval('#setTiles button', b => b.length), 18, 'four studios, ten sets and four walk-in studios')
         // the note and the picture at once, the page not held up, and the view and the panel as they were
         const pick = async value => {
             await click(page, `[data-set="${value}"]`)
@@ -395,6 +395,32 @@ const scenarios = {
         assert(apart(before, await look()) < 3, 'the first light is as it was before the loft')
         await pick('Tabletop')
         equal(await page.$eval('#pickStage', e => e.value), 'Tabletop', 'back in a studio for the own lights')
+        return [page]
+    },
+    // every other walk-in studio: it opens, each is another picture, and its main lamp drives the room
+    async places(browser) {
+        const ctx = await browser.newContext({viewport: {width: 900, height: 420}}), page = await open(ctx)
+        const mean = () => page.evaluate(() => {
+            const c = document.createElement('canvas')
+            c.width = c.height = 1
+            const draw = c.getContext('2d')
+            draw.imageSmoothingQuality = 'high'
+            draw.drawImage(document.getElementById('beauty'), 0, 0, 1, 1)
+            return [...draw.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        })
+        const settled = async () => { await page.waitForTimeout(1200); await page.waitForFunction(() => document.getElementById('load').hidden, null, {timeout: 90000}); await page.waitForTimeout(1500) }
+        const seen = []
+        for (const [id, name] of [['white', 'White Cyclorama'], ['black', 'Black Stage'], ['villa', 'Mediterranean Villa']]) {
+            await page.$eval('#pickStage', (s, v) => { s.value = v; s.dispatchEvent(new Event('change')) }, 'place:' + id)
+            await settled()
+            equal(await page.$eval('#room', e => e.textContent), name, 'its name')
+            const bright = await mean()
+            assert(seen.every(other => other.some((x, i) => Math.abs(x - bright[i]) > 5)), name + ' is a picture of its own')
+            seen.push(bright)
+            await setPower(page, -5)
+            await settled()
+            assert((await mean()).reduce((a, x) => a + x) < bright.reduce((a, x) => a + x) - 6, name + ': darker without its main lamp')
+        }
         return [page]
     },
     // a film is part of the project; a preset opens from a link of the catalog

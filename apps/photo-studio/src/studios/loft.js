@@ -1,6 +1,6 @@
 // The Daylight Loft: what it adds to the room of the kit, and its materials
 export const loft={
- files:'https://files.threepipe.org/a/31391826294e1e85/',level:8,
+ files:'https://files.threepipe.org/a/31391826294e1e85/',tint:[1,.69,.409],
  palette:{stone:0xe3dbcf,oak:0x98775e,linen:0xfff2dc},
  buildSet({T,box,zone,add,rod,wire,rand}){
   zone('Lounge')
